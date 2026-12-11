@@ -60,7 +60,7 @@ $('passwordForm').addEventListener('submit',async e=>{
  const {data,error}=await client.auth.updateUser({password});
  if(error){say('পাসওয়ার্ড আপডেট হয়নি: '+error.message);return;}
  e.currentTarget.reset();say('পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে। এখন Admin ড্যাশবোর্ড খুলছে।');
- showSession(data.session);
+ const {data:sessionData}=await client.auth.getSession();showSession(sessionData.session);
 });
 client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')showRecovery();});
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');const {data,error}=await client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error){say('লগইন ব্যর্থ: '+error.message);return;}showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')});
