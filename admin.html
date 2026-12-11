@@ -26,6 +26,15 @@ label{font-weight:650;font-size:14px}
 <h2>Admin লগইন</h2><p class="muted">শুধু Supabase Auth-এ আগে থেকে তৈরি Admin অ্যাকাউন্ট ব্যবহার করুন। এখানে নতুন Admin তৈরি করা যাবে না।</p>
 <form id="loginForm"><label>ইমেইল</label><input name="email" type="email" autocomplete="username" required><label>পাসওয়ার্ড</label><input name="password" type="password" autocomplete="current-password" required><button>নিরাপদে লগইন</button></form>
 </section>
+<section id="passwordReset" class="panel hidden">
+<h2>নতুন পাসওয়ার্ড সেট করুন</h2>
+<p class="muted">নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন এবং নিশ্চিত করুন।</p>
+<form id="passwordForm">
+<label>নতুন পাসওয়ার্ড</label><input name="password" type="password" autocomplete="new-password" minlength="8" required>
+<label>পাসওয়ার্ড নিশ্চিত করুন</label><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+<button>পাসওয়ার্ড সংরক্ষণ</button>
+</form>
+</section>
 <section id="dashboard" class="hidden">
 <div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">লগআউট</button></div></div>
 <div class="row"><h2>দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div>
@@ -40,8 +49,20 @@ const $=id=>document.getElementById(id);
 function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function showSession(session){$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();}}
+function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
+function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();}}
 async function checkSession(){const {data,error}=await client.auth.getSession();if(error){say('Session যাচাই ব্যর্থ: '+error.message);return;}showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}
+$('passwordForm').addEventListener('submit',async e=>{
+ e.preventDefault();const f=new FormData(e.currentTarget);const password=String(f.get('password')||'');const confirmPassword=String(f.get('confirmPassword')||'');
+ if(password.length<8){say('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
+ if(password!==confirmPassword){say('দুটি পাসওয়ার্ড মিলছে না।');return;}
+ say('নতুন পাসওয়ার্ড সংরক্ষণ হচ্ছে…');
+ const {data,error}=await client.auth.updateUser({password});
+ if(error){say('পাসওয়ার্ড আপডেট হয়নি: '+error.message);return;}
+ e.currentTarget.reset();say('পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে। এখন Admin ড্যাশবোর্ড খুলছে।');
+ showSession(data.session);
+});
+client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')showRecovery();});
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');const {data,error}=await client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error){say('লগইন ব্যর্থ: '+error.message);return;}showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')});
 async function loadApplications(){
  $('applications').innerHTML='<div class="panel">আবেদন লোড হচ্ছে…</div>';
@@ -69,5 +90,5 @@ async function review(id,status){
 }
 $('refresh').addEventListener('click',loadApplications);
 $('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
-checkSession();
+if(new URLSearchParams(location.hash.slice(1)).get('type')==='recovery'){showRecovery();}else{checkSession();}
 </script></body></html>
