@@ -1,0 +1,28 @@
+name: Validate app files
+
+on:
+  push:
+    branches:
+      - feature/supabase-admin-approval
+  pull_request:
+    branches:
+      - feature/supabase-admin-approval
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Validate inline JavaScript in HTML files
+        run: python scripts/validate_html_scripts.py
+      - name: Validate Wrangler JSON configuration
+        run: node -e "JSON.parse(require('fs').readFileSync('wrangler.jsonc','utf8')); console.log('wrangler.jsonc: valid JSON')"
