@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5b3cc4">
+<title>Monisha Shopping Hub — Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--p:#5b3cc4;--ink:#201b2e;--muted:#716b7d;--bg:#f6f4fb;--line:#e9e4f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,'Noto Sans Bengali',sans-serif}
+main{max-width:760px;margin:auto;padding:18px 14px 48px}.head{background:linear-gradient(135deg,#5134b5,#8568e8);color:white;padding:20px;border-radius:18px}
+h1{font-size:21px;margin:0}.sub{opacity:.9;font-size:13px;margin-top:5px}
+.panel,.application{background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;margin:13px 0}
+input,button,textarea{font:inherit}input{width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px}
+button{border:0;border-radius:10px;padding:10px 13px;background:var(--p);color:white;font-weight:650}button.secondary{background:#fff;color:var(--p);border:1px solid #d8cef6}button.danger{background:#a52d3a}button:disabled{opacity:.55}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.muted{color:var(--muted);font-size:13px}.status{background:#f0ebfb;border-radius:9px;padding:10px;margin:10px 0;font-size:13px;white-space:pre-wrap}
+.hidden{display:none}.tag{font-size:12px;padding:4px 8px;border-radius:99px;background:#fff2d9;color:#895900}
+label{font-weight:650;font-size:14px}
+</style>
+</head>
+<body><main>
+<header class="head"><h1>🛡️ Monisha Shopping Hub — Admin</h1><div class="sub">দোকানের আবেদন যাচাই ও সিদ্ধান্ত</div></header>
+<div id="message" class="status">Supabase-এ নিরাপদে সংযোগের চেষ্টা করা হচ্ছে…</div>
+<section id="login" class="panel hidden">
+<h2>Admin লগইন</h2><p class="muted">শুধু Supabase Auth-এ আগে থেকে তৈরি Admin অ্যাকাউন্ট ব্যবহার করুন। এখানে নতুন Admin তৈরি করা যাবে না।</p>
+<form id="loginForm"><label>ইমেইল</label><input name="email" type="email" autocomplete="username" required><label>পাসওয়ার্ড</label><input name="password" type="password" autocomplete="current-password" required><button>নিরাপদে লগইন</button></form>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">লগআউট</button></div></div>
+<div class="row"><h2>দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div>
+<div id="applications"></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL='https://ssmmwvzmrxmpvteamhgo.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_T-FniBYJwyE5cx3YQ0Oilg_u8CGzy7d';
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=id=>document.getElementById(id);
+function say(s){$('message').textContent=s}
+function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showSession(session){$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();}}
+async function checkSession(){const {data,error}=await client.auth.getSession();if(error){say('Session যাচাই ব্যর্থ: '+error.message);return;}showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');const {data,error}=await client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error){say('লগইন ব্যর্থ: '+error.message);return;}showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')});
+async function loadApplications(){
+ $('applications').innerHTML='<div class="panel">আবেদন লোড হচ্ছে…</div>';
+ // RLS must restrict this table to authenticated Admins only.
+ const {data,error}=await client.from('shop_applications').select('*').order('created_at',{ascending:false});
+ if(error){$('applications').innerHTML='<div class="panel">আবেদন দেখা যাচ্ছে না। '+escapeHtml(error.message)+'</div>';say('Supabase/RLS অনুমতি বা টেবিলের নাম যাচাই প্রয়োজন। কোনো নিরাপত্তা সীমা বাইপাস করা হয়নি।');return;}
+ $('count').textContent=bn(data.length)+'টি';
+ if(!data.length){$('applications').innerHTML='<div class="panel">এখনও কোনো আবেদন নেই।</div>';say('আবেদন তালিকা লোড হয়েছে।');return;}
+ $('applications').innerHTML=data.map(a=>{
+ const id=escapeHtml(a.id),status=String(a.status??a.approval_status??'pending');
+ const details=[['আবেদনকারী',a.applicant_name],['ফোন',a.phone],['ইমেইল',a.email],['দোকান',a.shop_name],['বিবরণ',a.description],['ঠিকানা',a.address],['জমার সময়',a.created_at]];
+ return '<article class="application"><div class="row"><b>'+escapeHtml(a.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+escapeHtml(status)+'</span></div>'+details.filter(x=>x[1]).map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+
+ (['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(status)?'<div class="row"><button data-id="'+id+'" data-status="approved">অনুমোদন</button><button class="danger" data-id="'+id+'" data-status="rejected">প্রত্যাখ্যান</button></div>':'')+'</article>';
+ }).join('');
+ $('applications').querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click',()=>review(b.dataset.id,b.dataset.status)));
+ say('আবেদন তালিকা লোড হয়েছে।');
+}
+async function review(id,status){
+ const label=status==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('এই আবেদনটি '+label+' করবেন?'))return;
+ // Status update is protected by Supabase RLS; the browser has no service-role key.
+ const {error}=await client.from('shop_applications').update({status}).eq('id',id);
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ say('সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadApplications();
+}
+$('refresh').addEventListener('click',loadApplications);
+$('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
+checkSession();
+</script></body></html>
