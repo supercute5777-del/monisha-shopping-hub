@@ -90,5 +90,19 @@ async function review(id,status){
 }
 $('refresh').addEventListener('click',loadApplications);
 $('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
-if(new URLSearchParams(location.hash.slice(1)).get('type')==='recovery'){showRecovery();}else{checkSession();}
+async function boot(){
+ const hashParams=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);
+ const queryParams=new URLSearchParams(location.search);
+ const isRecovery=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery';
+ if(isRecovery){
+   // Supabase JS detects the recovery tokens in the URL and establishes a temporary session.
+   const {data,error}=await client.auth.getSession();
+   if(data.session){showRecovery();return;}
+   $('login').classList.add('hidden');$('dashboard').classList.add('hidden');$('passwordReset').classList.add('hidden');
+   say('পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ/অসম্পূর্ণ, অথবা এই পেজে সঠিকভাবে ফেরেনি। Supabase Auth-এর Site URL-এ এই admin.html ঠিকানা দিন, তারপর নতুন recovery email পাঠান।');
+   return;
+ }
+ await checkSession();
+}
+boot();
 </script></body></html>
