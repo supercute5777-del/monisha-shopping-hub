@@ -38,17 +38,27 @@ WHERE view_class.relnamespace = 'public'::regnamespace
   AND ns.nspname = 'public'
 ORDER BY view_class.relname, base_class.relname;
 
--- 4) RLS state and policies for the referenced base tables.
--- If the previous query returns table names, substitute those exact names below.
+-- 4) RLS state and policies for the base tables discovered in query 3.
+WITH guest_view_bases AS (
+  SELECT DISTINCT base_class.oid AS base_oid
+  FROM pg_rewrite rw
+  JOIN pg_class view_class ON view_class.oid = rw.ev_class
+  JOIN pg_depend dep ON dep.objid = rw.oid
+  JOIN pg_class base_class ON base_class.oid = dep.refobjid
+  JOIN pg_namespace ns ON ns.oid = base_class.relnamespace
+  WHERE view_class.relnamespace = 'public'::regnamespace
+    AND view_class.relname IN ('public_guest_shops', 'public_guest_products')
+    AND base_class.oid <> view_class.oid
+    AND ns.nspname = 'public'
+)
 SELECT c.relname AS table_name,
        c.relrowsecurity AS rls_enabled,
        c.relforcerowsecurity AS force_rls,
        p.policyname, p.roles, p.cmd, p.qual, p.with_check
-FROM pg_class c
+FROM guest_view_bases b
+JOIN pg_class c ON c.oid = b.base_oid
 LEFT JOIN pg_policies p
   ON p.schemaname = 'public' AND p.tablename = c.relname
-WHERE c.relnamespace = 'public'::regnamespace
-  AND c.relname IN ('shops', 'products')
 ORDER BY c.relname, p.policyname;
 
 -- 5) Confirm only the expected public read grants exist on the guest views
