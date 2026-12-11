@@ -71,3 +71,17 @@ This audit is documentation only. It does not change the app code, database, Clo
 ## Next safest development task
 
 Do not wire the customer page directly to guessed table names. First capture the current live schema and RLS policy results for the product, shop, cart, and order tables. Then implement one verified read path (approved shops/products) before adding checkout writes.
+## Update — guest catalogue integration added
+
+After the read-only checks of the two existing guest views, the customer page (index.html) was updated on feature/supabase-admin-approval to fetch:
+- public_guest_shops
+- public_guest_products
+
+The page uses the existing Supabase project URL and browser publishable key, sends read-only REST requests, maps product shop_id values to their shop, renders HTTPS product images, and displays loading/success/error status. On a read failure it clears the hard-coded sample catalogue instead of presenting sample inventory as real approved listings. Existing cart/order localStorage logic was not migrated by this change.
+
+### Verification boundary
+
+- The code is committed to the feature branch.
+- Static source checks confirmed the two view names, product-to-shop mapping, HTTPS image rendering, error handling, and that the existing cart storage code remains.
+- No browser runtime test or Cloudflare deployment test has yet been completed. Do not describe this as live/production verified until the test site is opened and the catalogue successfully loads.
+- Cart, checkout, customer authentication, orders, reviews, manager tools, delivery workflows, and admin approval are still not made server-backed by this catalogue-only change.
