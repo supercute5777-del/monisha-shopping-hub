@@ -51,7 +51,7 @@ async function loadApplications(){
  $('count').textContent=bn(data.length)+'টি';
  if(!data.length){$('applications').innerHTML='<div class="panel">এখনও কোনো আবেদন নেই।</div>';say('আবেদন তালিকা লোড হয়েছে।');return;}
  $('applications').innerHTML=data.map(a=>{
- const id=escapeHtml(a.id),status=String(a.status??a.approval_status??'pending');
+ const id=escapeHtml(a.id),status=String(a.application_status??'pending');
  const details=[['আবেদনকারী',a.applicant_name],['ফোন',a.phone],['ইমেইল',a.email],['দোকান',a.shop_name],['বিবরণ',a.description],['ঠিকানা',a.address],['জমার সময়',a.created_at]];
  return '<article class="application"><div class="row"><b>'+escapeHtml(a.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+escapeHtml(status)+'</span></div>'+details.filter(x=>x[1]).map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+
  (['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(status)?'<div class="row"><button data-id="'+id+'" data-status="approved">অনুমোদন</button><button class="danger" data-id="'+id+'" data-status="rejected">প্রত্যাখ্যান</button></div>':'')+'</article>';
@@ -63,7 +63,7 @@ async function review(id,status){
  const label=status==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
  if(!confirm('এই আবেদনটি '+label+' করবেন?'))return;
  // Status update is protected by Supabase RLS; the browser has no service-role key.
- const {error}=await client.from('shop_applications').update({status}).eq('id',id);
+ const {error}=await client.rpc('admin_review_shop_application',{p_application_id:id,p_decision:status,p_admin_note:null});
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
  say('সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadApplications();
 }
