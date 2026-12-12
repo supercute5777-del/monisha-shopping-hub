@@ -115,3 +115,12 @@ Evidence: eight newly uploaded Supabase CSV exports:
 Do NOT run blanket REVOKE statements yet. RLS policies and table grants must be reconciled table-by-table with the app's actual client operations. In particular, orders and order_items currently have customer INSERT policies; products and shops have owner INSERT policies; complaint and delivery tables have role-specific INSERT policies; admin management tables use ALL policies guarded by is_admin(). Removing INSERT/UPDATE broadly before the frontend is migrated could break existing flows. DELETE grants are broader than the visible policy set, but revocation should still be validated against actual app behavior and any service/admin workflow.
 
 Safe next engineering task: create a least-privilege permission migration only after the column-grant export is complete (the current CSV has exactly 100 rows and may be truncated), the table owners/default-privilege owners are confirmed, and frontend mutations are mapped. Preserve Supabase Data API and do not alter main branch. No SQL in this audit pass changed database data, schema, grants, policies, or functions.
+
+
+## Follow-up audit work — 2026-12-12
+
+The 17:08:43 column-privilege CSV contains exactly 100 rows and covers only audit_logs, cod_ledger, complaint_responses, and complaints. It is therefore a partial export, not a complete column-grant inventory. No conclusions about column grants on the remaining tables should be drawn from it.
+
+A grouped, read-only query was added at `docs/supabase-column-grants-complete-audit.sql`. It aggregates granted column names by table, grantee and privilege, and separately reports table owners/RLS flags. This is intended to avoid the SQL Editor's 100-row display/export cap. It has NOT been run yet.
+
+No permission-remediation migration has been created or applied. The current grants/policies are not sufficiently mapped to frontend operations, and changing defaults owned by supabase_admin may be unsafe. Next prerequisite: run the grouped audit query and inspect the complete results before drafting narrowly scoped revokes. Preserve Data API and the feature branch only.
