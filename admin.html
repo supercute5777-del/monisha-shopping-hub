@@ -153,7 +153,7 @@ async function loadCodOrders(){
    '<p>Admin সিদ্ধান্ত: <b>'+escapeHtml(o.admin_order_decision||'অপেক্ষমাণ')+'</b></p>'+
    '<p>গ্রাহক: <b>'+escapeHtml(o.customer_confirmation_status||'pending')+'</b></p>'+
    (canDecide?'<div class="row"><button data-cod-id="'+id+'" data-cod-decision="confirm">Confirm + চার্জ ঠিক করুন</button><button class="danger" data-cod-id="'+id+'" data-cod-decision="cancel">Cancel</button></div>':'')+
-   ((o.customer_confirmation_status==='confirmed'||o.customer_confirmation_status==='cancelled'||o.customer_confirmation_status==='not_required')?'<button class="secondary" data-push-retry="'+id+'">Push Notification আবার পাঠান</button>':'')+
+   ((o.customer_confirmation_status==='confirmed'||o.customer_confirmation_status==='cancelled')?'<button class="secondary" data-push-retry="'+id+'">Push Notification আবার পাঠান</button>':'')+
    '</article>';
  }).join('');
  box.querySelectorAll('button[data-cod-id]').forEach(b=>b.addEventListener('click',()=>adminDecideCodOrder(b.dataset.codId,b.dataset.codDecision)));
