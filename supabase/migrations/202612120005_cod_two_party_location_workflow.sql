@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS public.customer_push_tokens (
 ALTER TABLE public.customer_push_tokens ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.customer_push_tokens FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.customer_push_tokens TO authenticated;
+DROP POLICY IF EXISTS customer_manages_own_push_tokens ON public.customer_push_tokens;
 CREATE POLICY customer_manages_own_push_tokens ON public.customer_push_tokens
   FOR ALL TO authenticated
   USING (customer_id = (SELECT auth.uid()))
