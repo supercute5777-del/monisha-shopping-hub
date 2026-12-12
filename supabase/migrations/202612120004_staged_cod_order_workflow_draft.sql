@@ -7,9 +7,9 @@
 -- 2) Order is created as processing; inventory is NOT decremented yet.
 -- 3) Shop manager records Available / Not Available.
 -- 4) Admin records Confirm / Cancel and sets a delivery fee based on map distance.
--- 5) Only when BOTH decisions are Confirm/Available does the order become confirmed.
---    If either side cancels / marks unavailable, the order is cancelled.
--- 6) A single final customer message is queued (SMS provider integration is separate).
+-- 5) Customer is notified only after BOTH decisions are recorded. Both must approve;
+--    if either cancels / marks unavailable, the order is cancelled.
+-- 6) Exactly one final customer message is queued after both decisions (SMS provider integration is separate).
 --
 -- Existing orders.delivery_latitude / delivery_longitude already exist.
 -- Existing order_status CHECK is expanded to include processing.
@@ -235,7 +235,9 @@ BEGIN
     RAISE EXCEPTION 'Shop availability decision already recorded' USING ERRCODE = '23505';
   END IF;
 
+  -- Wait for BOTH the merchant and Admin to decide before notifying the customer.
   v_final_status := CASE
+    WHEN v_order.admin_decision IS NULL THEN 'processing'
     WHEN p_decision='unavailable' OR v_order.admin_decision='cancel' THEN 'cancelled'
     WHEN p_decision='available' AND v_order.admin_decision='confirm'
       AND v_order.delivery_fee_set_at IS NOT NULL THEN 'confirmed'
@@ -308,7 +310,9 @@ BEGIN
     RAISE EXCEPTION 'Admin decision already recorded' USING ERRCODE = '23505';
   END IF;
 
+  -- Admin decision alone is not final; wait until the shop has also responded.
   v_final_status := CASE
+    WHEN v_order.merchant_availability IS NULL THEN 'processing'
     WHEN p_decision='cancel' OR v_order.merchant_availability='unavailable' THEN 'cancelled'
     WHEN p_decision='confirm' AND v_order.merchant_availability='available' THEN 'confirmed'
     ELSE 'processing'
