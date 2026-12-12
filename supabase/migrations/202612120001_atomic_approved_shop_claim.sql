@@ -69,7 +69,7 @@ BEGIN
   v_email := lower(btrim(p_verified_email));
 
   -- Only the trusted Edge Function (service_role) may call this RPC.
-  IF current_user <> 'service_role' THEN
+  IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'Trusted server execution required'
       USING ERRCODE = '42501';
   END IF;
