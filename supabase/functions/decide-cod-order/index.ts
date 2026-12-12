@@ -146,6 +146,11 @@ Deno.serve(async (req: Request) => {
     });
     if (error) return reply(error.code === "42501" ? 403 : 400, { error: error.message });
     rpcResult = data;
+  } else if (actor === "admin" && input.action === "retry_push") {
+    // Manual retry is limited to a verified Admin and does not change order decisions.
+    const { data: isAdmin, error: adminCheckError } = await caller.rpc("is_admin");
+    if (adminCheckError || isAdmin !== true) return reply(403, { error: "Admin permission required" });
+    rpcResult = { success: true, status: "push_retry_requested" };
   } else if (actor === "admin") {
     if (!["confirm", "cancel"].includes(decision)) return reply(400, { error: "Invalid admin decision" });
     const fee = input.delivery_fee;
