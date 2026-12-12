@@ -183,8 +183,8 @@ Deno.serve(async (req: Request) => {
     console.error("Push outbox lookup failed", queueError.message);
     return reply(200, { success: true, decision: rpcResult, push: "queued_but_not_dispatched" });
   }
-  if (!queued || queued.delivery_status === "sent") {
-    return reply(200, { success: true, decision: rpcResult, push: queued ? "already_sent" : "waiting_for_second_decision" });
+  if (!queued) {
+    return reply(200, { success: true, decision: rpcResult, push: "waiting_for_second_decision" });
   }
 
   const { data: devices, error: tokenError } = await service
@@ -193,51 +193,116 @@ Deno.serve(async (req: Request) => {
     .eq("customer_id", queued.customer_id);
 
   if (tokenError || !devices?.length) {
-    // Keep pending so a later explicit retry can deliver it after device registration.
     return reply(200, { success: true, decision: rpcResult, push: "pending_no_registered_device" });
   }
 
+  // Create one delivery record per device. Existing rows (including sent rows)
+  // are preserved so retries never resend to a device that already succeeded.
+  const { error: seedError } = await service.from("order_push_deliveries").upsert(
+    devices.map((device) => ({ outbox_id: queued.id, token_id: device.id })),
+    { onConflict: "outbox_id,token_id", ignoreDuplicates: true },
+  );
+  if (seedError) {
+    console.error("Push delivery ledger initialization failed", seedError.message);
+    return reply(200, { success: true, decision: rpcResult, push: "queued_but_not_dispatched" });
+  }
+
+  const { data: deliveries, error: deliveryReadError } = await service
+    .from("order_push_deliveries")
+    .select("id,token_id,delivery_status,attempt_count")
+    .eq("outbox_id", queued.id);
+  if (deliveryReadError || !deliveries) {
+    console.error("Push delivery ledger read failed", deliveryReadError?.message);
+    return reply(200, { success: true, decision: rpcResult, push: "queued_but_not_dispatched" });
+  }
+
+  const tokenById = new Map(devices.map((device) => [device.id, device.fcm_token]));
   const projectId = Deno.env.get("FIREBASE_PROJECT_ID");
   const clientEmail = Deno.env.get("FIREBASE_CLIENT_EMAIL");
   const privateKey = Deno.env.get("FIREBASE_PRIVATE_KEY");
-  if (!projectId || !clientEmail || !privateKey) {
-    return reply(200, { success: true, decision: rpcResult, push: "pending_firebase_setup_required" });
-  }
+  let googleToken: string | null = null;
+  let newlySent = 0;
+  let newlyFailed = 0;
 
-  try {
-    const googleToken = await googleAccessToken(projectId, clientEmail, privateKey);
-    let delivered = 0;
-    const failures: string[] = [];
-    for (const device of devices) {
-      const sent = await sendFcm(projectId, googleToken, device.fcm_token, queued.title, queued.body, orderId);
-      if (sent.ok) delivered++;
-      else failures.push("HTTP " + sent.status + ": " + JSON.stringify(sent.result).slice(0, 400));
-    }
+  for (const delivery of deliveries) {
+    if (!["pending", "failed"].includes(delivery.delivery_status)) continue;
+    const deviceToken = tokenById.get(delivery.token_id);
+    if (!deviceToken) continue;
 
-    if (delivered > 0) {
-      await service.from("order_push_outbox").update({
+    // Conditional update claims this device row; concurrent invocations cannot
+    // both send while its state is "sending".
+    const { data: claimed, error: claimError } = await service
+      .from("order_push_deliveries")
+      .update({
+        delivery_status: "sending",
+        attempt_count: Number(delivery.attempt_count || 0) + 1,
+        last_error: null,
+      })
+      .eq("id", delivery.id)
+      .in("delivery_status", ["pending", "failed"])
+      .select("id")
+      .maybeSingle();
+
+    if (claimError || !claimed) continue;
+
+    try {
+      if (!projectId || !clientEmail || !privateKey) {
+        throw new Error("Firebase service-account secrets are not configured");
+      }
+      if (!googleToken) googleToken = await googleAccessToken(projectId, clientEmail, privateKey);
+      const sent = await sendFcm(projectId, googleToken, deviceToken, queued.title, queued.body, orderId);
+      if (!sent.ok) {
+        throw new Error("FCM HTTP " + sent.status + ": " + JSON.stringify(sent.result).slice(0, 400));
+      }
+      const { error: markSentError } = await service.from("order_push_deliveries").update({
         delivery_status: "sent",
         sent_at: new Date().toISOString(),
-        attempt_count: Number(queued.attempt_count || 0) + 1,
-        last_error: failures.length ? failures.join(" | ").slice(0, 1500) : null,
-      }).eq("id", queued.id);
-      return reply(200, { success: true, decision: rpcResult, push: "sent", devices_sent: delivered, devices_failed: failures.length });
+        last_error: null,
+      }).eq("id", delivery.id);
+      if (markSentError) throw new Error("Could not save device delivery status: " + markSentError.message);
+      newlySent++;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "FCM delivery failed";
+      await service.from("order_push_deliveries").update({
+        delivery_status: "failed",
+        last_error: message.slice(0, 1000),
+      }).eq("id", delivery.id);
+      newlyFailed++;
     }
-
-    await service.from("order_push_outbox").update({
-      delivery_status: "failed",
-      attempt_count: Number(queued.attempt_count || 0) + 1,
-      last_error: failures.join(" | ").slice(0, 1500) || "No device accepted the message",
-    }).eq("id", queued.id);
-    return reply(200, { success: true, decision: rpcResult, push: "failed", devices_sent: 0 });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "FCM delivery failed";
-    await service.from("order_push_outbox").update({
-      delivery_status: "failed",
-      attempt_count: Number(queued.attempt_count || 0) + 1,
-      last_error: message.slice(0, 1500),
-    }).eq("id", queued.id);
-    console.error("FCM delivery error", message);
-    return reply(200, { success: true, decision: rpcResult, push: "failed", error: message });
   }
+
+  const { data: finalStates, error: finalReadError } = await service
+    .from("order_push_deliveries")
+    .select("delivery_status")
+    .eq("outbox_id", queued.id);
+  if (finalReadError || !finalStates) {
+    return reply(200, {
+      success: true, decision: rpcResult, push: "delivery_status_unknown",
+      devices_sent_this_attempt: newlySent, devices_failed_this_attempt: newlyFailed,
+    });
+  }
+
+  const failed = finalStates.filter((row) => row.delivery_status === "failed").length;
+  const pending = finalStates.filter((row) => row.delivery_status === "pending" || row.delivery_status === "sending").length;
+  const allSent = finalStates.length > 0 && failed === 0 && pending === 0;
+  const summary = allSent ? "sent" : failed > 0 ? "partial_or_failed" : "pending";
+
+  await service.from("order_push_outbox").update({
+    delivery_status: allSent ? "sent" : failed > 0 ? "failed" : "pending",
+    sent_at: allSent ? new Date().toISOString() : null,
+    attempt_count: Number(queued.attempt_count || 0) + 1,
+    last_error: failed > 0 ? failed + " device(s) still need retry" : null,
+  }).eq("id", queued.id);
+
+  return reply(200, {
+    success: true,
+    decision: rpcResult,
+    push: summary,
+    devices_total: finalStates.length,
+    devices_sent: finalStates.length - failed - pending,
+    devices_failed: failed,
+    devices_pending: pending,
+    devices_sent_this_attempt: newlySent,
+    devices_failed_this_attempt: newlyFailed,
+  });
 });
