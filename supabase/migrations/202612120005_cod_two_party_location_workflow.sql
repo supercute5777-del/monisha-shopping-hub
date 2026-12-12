@@ -92,6 +92,24 @@ CREATE POLICY customer_manages_own_push_tokens ON public.customer_push_tokens
   USING (customer_id = (SELECT auth.uid()))
   WITH CHECK (customer_id = (SELECT auth.uid()));
 
+-- Per-device delivery ledger: successful devices are never sent the same
+-- order notification again when another device needs a retry.
+CREATE TABLE IF NOT EXISTS public.order_push_deliveries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  outbox_id uuid NOT NULL REFERENCES public.order_push_outbox(id) ON DELETE CASCADE,
+  token_id uuid NOT NULL REFERENCES public.customer_push_tokens(id) ON DELETE CASCADE,
+  delivery_status text NOT NULL DEFAULT 'pending'
+    CHECK (delivery_status IN ('pending','sending','sent','failed')),
+  attempt_count integer NOT NULL DEFAULT 0,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  sent_at timestamptz,
+  UNIQUE(outbox_id, token_id)
+);
+ALTER TABLE public.order_push_deliveries ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.order_push_deliveries FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.order_push_deliveries TO service_role;
+
 CREATE OR REPLACE FUNCTION public.finalize_cod_order_decisions(p_order_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
