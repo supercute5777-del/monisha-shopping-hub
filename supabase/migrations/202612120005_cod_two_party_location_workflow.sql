@@ -311,7 +311,7 @@ COMMIT;
 -- 2) Confirm shops.owner_id and profiles.app_role/account_status names against live schema.
 -- 3) This draft adds nullable customer_name_snapshot/customer_phone_snapshot/delivery_landmark columns.
 -- 4) The outbox queues exactly one SMS row per order; a trusted server worker and SMS
---    provider are still required to actually send it. No SMS is sent by this SQL alone.
+--    provider are still required to actually send it. No Push is sent by this SQL alone.
 -- 5) Direct authenticated INSERT on orders/order_items is revoked; guarded RPCs create them.
 --    Existing UPDATE privileges are intentionally preserved for delivery workflows.
 -- 6) This is a working draft, not production-ready until reviewed and tested on staging.
