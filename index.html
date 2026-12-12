@@ -80,7 +80,7 @@ async function mshRestoreCustomerSession(){
   const saved=JSON.parse(localStorage.getItem('msh_customer_auth')||'null');if(!saved?.refresh_token)return;
   const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
   const auth=await response.json().catch(()=>({}));if(!response.ok)throw new Error(auth.message||'Session expired');
-  await mshSetCustomerSession(auth);
+  await mshSetCustomerSession(auth);if(tab==='orders')loadCustomerOrders();if(tab==='account')render();
  }catch(err){localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');customerUser=null;console.warn('Customer session restore:',err.message);}
 }
 async function mshCustomerApi(path,options={}){
