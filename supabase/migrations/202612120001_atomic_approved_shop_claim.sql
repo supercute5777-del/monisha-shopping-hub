@@ -143,6 +143,7 @@ BEGIN
   END IF;
 
   INSERT INTO public.shops (
+    id,
     owner_id,
     shop_name,
     description,
@@ -153,9 +154,12 @@ BEGIN
     opening_hours,
     approval_status,
     admin_note,
-    source_application_id
+    source_application_id,
+    created_at,
+    updated_at
   )
   VALUES (
+    gen_random_uuid(),
     p_user_id,
     v_application.shop_name,
     v_application.description,
@@ -166,7 +170,9 @@ BEGIN
     v_application.opening_hours,
     'approved',
     v_application.admin_note,
-    v_application.id
+    v_application.id,
+    now(),
+    now()
   )
   RETURNING * INTO v_existing;
 
