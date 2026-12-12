@@ -1,0 +1,87 @@
+# Monisha Shopping Hub — SQL Execution Register
+Date: 2026-12-12
+Repository: supercute5777-del/monisha-shopping-hub
+Branch: feature/supabase-admin-approval
+
+This register distinguishes database execution evidence from GitHub draft files and deployed Edge Functions. A CSV is a snapshot at its export time, not proof that a SQL migration ran unless it directly verifies the resulting database state.
+
+## Verified / applied
+
+| Item | Evidence | Status | Notes |
+|---|---|---|---|
+| Core database schema | Supabase schema CSV exports from 2026-12-12 (15:36–15:39) | Existing schema verified; original execution history not independently established from these CSVs | Current schema includes profiles, shops, products, orders, order_items and operational tables. |
+| Shop application review RPC | Prior project handoff and admin review evidence | Applied evidence reported; execution CSV not recovered in this audit pass | RPC is admin-gated and updates pending application status; it does not create a shop row. |
+| Approved-shop claim | Prior project handoff: function/migration evidence | Partially verified / do not rerun blindly | Existing function and source_application_id linkage reported. Recheck current function ACL and constraints before any reapplication. |
+| Guest View Security | Supabase CSV exports 16:57:21–16:58:04 | **Applied and verified** | Both guest views have security_barrier=true and security_invoker=true; anon SELECT policies exist for approved shops/products; views query successfully; 0 rows because shops/products were empty. |
+| Guest catalogue schema / policies | CSV exports 16:45–16:53 | Verified snapshot | Views select only approved products attached to approved shops. RLS is enabled on shops/products. |
+
+## Guest View Security — detailed evidence
+
+- Earlier snapshot 16:42:45: both views had security_barrier=true but security_invoker=false.
+- Earlier view config snapshot 16:55:11 also showed security_invoker absent.
+- Later snapshot 16:57:21: guest_anon_read_approved_shops and guest_anon_read_approved_products policies exist.
+- Later snapshot 16:57:30: both guest views returned without permission errors and had 0 visible rows.
+- Latest snapshot 16:58:04: both views have security_barrier=true and security_invoker=true.
+
+Interpretation: the later snapshot confirms the final view options and policies; the earlier exports document the pre-fix state.
+
+## Current checkout schema facts from Supabase exports
+
+- profiles.app_role accepts customer, shop_manager, delivery_partner, admin; account_status accepts active, pending, suspended, disabled.
+- orders includes customer_id, shop_id, assigned_partner_id, order_status, payment_method, payment_status, subtotal, delivery_fee, total_amount, delivery_address, delivery_latitude, delivery_longitude, nullable delivery_otp_hash, created_at, updated_at.
+- orders.delivery_fee is NOT NULL with default 0; no evidence in these schema exports establishes a ₹30 production delivery-fee policy.
+- order_items includes order_id, nullable product_id, product_name_snapshot, quantity, unit_price.
+- products includes updated_at, approval_status, selling_price, stock_quantity.
+- orders checks permit COD/online, payment status pending/paid/failed/refunded, and order states placed/accepted/packed/picked_up/out_for_delivery/delivered/cancelled/refunded.
+- delivery_otp_hash is nullable, so it is not a blocker for an initial COD order insert.
+- create_cod_order(...) was not present in the preflight function lookup result at the time of export (empty result set).
+
+## Security finding — action required before production checkout
+
+The Supabase privilege snapshots from 16:42:45 and 16:54:24 show authenticated still has table-level DELETE and INSERT on both shops and products (and SELECT). The 15:53:06 snapshot also shows broad authenticated table privileges across operational tables. These are snapshots and do not prove every privilege remains today, but the later 16:54:24 export confirms the shops/products DELETE and INSERT grants were still present at that point.
+
+This conflicts with the intended secure workflow (shop/product mutations should be constrained to approved manager flows and server/admin approval). Do not assume RLS alone makes broad table grants harmless. Re-audit current grants and policies before production. Do not run a blanket revoke script without reviewing required customer/manager operations.
+
+## COD checkout draft — NOT APPLIED
+
+GitHub file: supabase/migrations/202612120003_secure_cod_checkout_draft.sql
+
+The preflight CSVs establish that the draft's core referenced column names and types mostly match the inspected schema. The draft also correctly checks for an active customer profile, and customer is an allowed role. However:
+
+1. The draft hardcodes delivery fee INR 30. Database schema only proves a non-null numeric fee with default 0; it does not prove the business policy. Confirm policy before using that value.
+2. The draft creates nullable customer snapshot and landmark columns. These were not present in the inspected column export, so adding them is a schema change.
+3. Existing direct INSERT/DELETE grants on shops/products are separate security issues and are not fixed by this checkout RPC.
+4. The draft intentionally leaves direct order/order_item inserts untouched; before launch, customer checkout must use the RPC and direct client INSERT must be restricted only after frontend migration and tests.
+5. No real order test has been run. Shops/products had zero rows in the inspected snapshot; no real order should be created as a test.
+6. The draft uses a single-shop cart. Multi-shop carts must be split or rejected by UI.
+
+Status: **Do not apply yet.** The next safe work is to reconcile the current grants/policies and decide the delivery-fee rule, then update the draft and wire the customer app to Supabase Auth + RPC.
+
+## Legacy SQL scripts — DO NOT RERUN AS-IS
+
+The older delivery/compliance scripts conflict with the live schema naming:
+- live profile role column is app_role; legacy scripts refer to role / older role constraint naming.
+- live orders use assigned_partner_id and order_status; legacy script uses delivery_partner_id and status.
+- live delivery_location_updates uses partner_id; legacy script uses delivery_partner_id.
+- live partner_payouts uses amount, payout_status, payment_reference; legacy compliance version defines incompatible payout columns.
+
+These must be reconciled into a new migration, not rerun.
+
+## Not independently confirmed in this audit pass
+
+- Exact successful execution of the original Core Database SQL file.
+- Complete post-hardening privilege state for all 16 operational tables.
+- Current ACLs for all security-definer functions.
+- Current live status of the approved-shop claim migration and edge function beyond prior handoff evidence.
+- Full real-world guest approved-vs-pending filtering (no shops/products rows existed in the captured snapshot).
+
+## Evidence files recovered from Library
+
+- Supabase Snippet Untitled query - 2026-12-12T153606.819.csv — table columns.
+- Supabase Snippet Untitled query - 2026-12-12T153709.588.csv — remaining columns.
+- Supabase Snippet Untitled query - 2026-12-12T153822.329.csv and 153923.198.csv — constraints and foreign keys.
+- Supabase Snippet Untitled query - 2026-12-12T155306.919.csv — table grants snapshot.
+- Supabase Snippet Untitled query - 2026-12-12T164245.687.csv — guest view options before security_invoker fix.
+- Supabase Snippet Untitled query - 2026-12-12T165632.453.csv — guest anon policies.
+- Supabase Snippet Untitled query - 2026-12-12T165721.556.csv — guest view row counts.
+- Supabase Snippet Untitled query - 2026-12-12T165804.404.csv — final guest view options.
