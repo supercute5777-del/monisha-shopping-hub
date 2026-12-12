@@ -380,5 +380,5 @@ COMMIT;
 -- 4) The push outbox queues exactly one notification per order; a trusted Edge Function and Firebase
 --    service-account secrets are required for delivery. This SQL alone sends no push.
 -- 5) Direct authenticated INSERT on orders/order_items is revoked; guarded RPCs create them.
---    Existing UPDATE privileges are intentionally preserved for delivery workflows.
+--    Direct order_items UPDATE is also revoked; orders UPDATE grants remain unchanged.
 -- 6) This is a working draft, not production-ready until reviewed and tested on staging.
