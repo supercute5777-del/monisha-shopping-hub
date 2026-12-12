@@ -85,3 +85,33 @@ These must be reconciled into a new migration, not rerun.
 - Supabase Snippet Untitled query - 2026-12-12T165632.453.csv — guest anon policies.
 - Supabase Snippet Untitled query - 2026-12-12T165721.556.csv — guest view row counts.
 - Supabase Snippet Untitled query - 2026-12-12T165804.404.csv — final guest view options.
+
+## Latest read-only security audit — 2026-12-12 17:07–17:09
+
+Evidence: eight newly uploaded Supabase CSV exports:
+- 17:07:52 — RLS state (17 public tables).
+- 17:08:08 — RLS policies (39 rows).
+- 17:08:24 — table-level grants (65 rows).
+- 17:08:43 — column-level grants (100 rows; export is capped/incomplete for a full inventory).
+- 17:09:01 — effective table privileges (34 rows).
+- 17:09:19 — security-definer function ACLs (7 rows).
+- 17:09:36 — default privileges (6 rows).
+- 17:09:55 — guest view settings (2 rows).
+- The ninth function lookup returned “Success. No rows returned”; this is consistent with no matching create_cod_order function being found, not a migration success.
+
+### Findings supported by these exports
+
+1. RLS is enabled on all 17 listed public tables. FORCE RLS is false on all 17. This alone does not prove every operation is safe; table grants and policies must be considered together.
+2. There are 39 policies. Policies are present for admin-only management and owner/participant access, but several tables have no DELETE policy. RLS therefore blocks authenticated DELETE on those tables despite the broad table-level DELETE grant.
+3. Table-level grants show authenticated has broad INSERT/SELECT/UPDATE/DELETE on most operational tables. Specifically, shops and products have authenticated INSERT, SELECT, DELETE (no table-level UPDATE shown); profiles has INSERT, SELECT, DELETE; orders has INSERT, SELECT, DELETE (no UPDATE shown); order_items has INSERT, SELECT, DELETE (no UPDATE shown). Guest views have SELECT for anon and authenticated. shop_applications has SELECT for authenticated.
+4. Effective privilege output confirms authenticated can_delete=true for all 16 base tables represented; can_insert=true for most, with shop_applications false; can_update=true on most except orders/products/profiles/shops; can_truncate=false throughout. These are SQL privilege checks, not proof that RLS permits a particular row operation.
+5. Function ACL output lists seven SECURITY DEFINER functions. Six have restricted execute ACLs. rls_auto_enable() has PUBLIC:EXECUTE and search_path=pg_catalog; review whether this helper is still needed and whether PUBLIC execution is intentional before changing it.
+6. Default-privilege export shows a supabase_admin grantor entry giving anon and authenticated broad default privileges on future public sequences, functions and tables. A separate postgres grantor entry shows anon/authenticated default table privileges Dxtm (TRUNCATE, REFERENCES, TRIGGER), and no default function/sequence grants. Do not change Supabase-managed defaults without confirming ownership and intended platform behavior.
+7. Both guest views retain security_barrier=true and security_invoker=true, with anon/authenticated SELECT grants and the expected approved-only filters.
+8. create_cod_order was not found by the final lookup; the COD migration remains NOT APPLIED.
+
+### Remediation decision — no database mutation authorized or performed
+
+Do NOT run blanket REVOKE statements yet. RLS policies and table grants must be reconciled table-by-table with the app's actual client operations. In particular, orders and order_items currently have customer INSERT policies; products and shops have owner INSERT policies; complaint and delivery tables have role-specific INSERT policies; admin management tables use ALL policies guarded by is_admin(). Removing INSERT/UPDATE broadly before the frontend is migrated could break existing flows. DELETE grants are broader than the visible policy set, but revocation should still be validated against actual app behavior and any service/admin workflow.
+
+Safe next engineering task: create a least-privilege permission migration only after the column-grant export is complete (the current CSV has exactly 100 rows and may be truncated), the table owners/default-privilege owners are confirmed, and frontend mutations are mapped. Preserve Supabase Data API and do not alter main branch. No SQL in this audit pass changed database data, schema, grants, policies, or functions.
