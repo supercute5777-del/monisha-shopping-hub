@@ -40,6 +40,9 @@ label{font-weight:650;font-size:14px}
 <div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">লগআউট</button></div></div>
 <div class="row"><h2>দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div>
 <div id="applications"></div>
+<div class="row"><h2>পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
+<p class="muted">দোকান মালিকের জমা দেওয়া Pending পণ্য যাচাই করুন। অনুমোদিত পণ্যই Guest Catalogue-এ দেখানোর জন্য যোগ্য।</p>
+<div id="products"></div>
 </section>
 </main>
 <script>
@@ -51,7 +54,7 @@ function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
-function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();}}
+function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadPendingProducts();}}
 async function checkSession(){const {data,error}=await client.auth.getSession();if(error){say('Session যাচাই ব্যর্থ: '+error.message);return;}showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}
 $('passwordForm').addEventListener('submit',async e=>{
  e.preventDefault();const f=new FormData(e.currentTarget);const password=String(f.get('password')||'');const confirmPassword=String(f.get('confirmPassword')||'');
@@ -82,6 +85,36 @@ async function loadApplications(){
  $('applications').querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click',()=>review(b.dataset.id,b.dataset.status)));
  say('আবেদন তালিকা লোড হয়েছে।');
 }
+async function loadPendingProducts(){
+ $('products').innerHTML='<div class="panel">Pending পণ্য লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('products').select('*').eq('approval_status','pending').order('created_at',{ascending:false});
+ if(error){$('products').innerHTML='<div class="panel">পণ্যের তালিকা দেখা যাচ্ছে না। '+escapeHtml(error.message)+'</div>';say('Product SELECT/RLS যাচাই প্রয়োজন।');return;}
+ $('productCount').textContent=bn(data.length)+'টি অপেক্ষমাণ';
+ if(!data.length){$('products').innerHTML='<div class="panel">অনুমোদনের অপেক্ষায় কোনো পণ্য নেই।</div>';return;}
+ $('products').innerHTML=data.map(p=>{
+   const id=escapeHtml(p.id);
+   const details=[['বিভাগ',p.category],['বিবরণ',p.description],['বিক্রয়মূল্য',p.selling_price],['স্টক',p.stock_quantity],['দোকান ID',p.shop_id]];
+   const image=Array.isArray(p.image_urls)?p.image_urls[0]:(typeof p.image_urls==='string'?p.image_urls:'');
+   const safeImage=String(image||'');
+   const imageHtml=/^https:\/\//i.test(safeImage)?'<img src="'+escapeHtml(safeImage)+'" alt="পণ্যের ছবি" style="width:100%;max-height:190px;object-fit:contain;border-radius:10px;margin:8px 0">':'';
+   return '<article class="application"><div class="row"><b>'+escapeHtml(p.name||'নামহীন পণ্য')+'</b><span class="tag">pending</span></div>'+imageHtml+details.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+'<div class="row"><button data-product-id="'+id+'" data-product-status="approved">অনুমোদন</button><button class="danger" data-product-id="'+id+'" data-product-status="rejected">প্রত্যাখ্যান</button></div></article>';
+ }).join('');
+ $('products').querySelectorAll('button[data-product-id]').forEach(b=>b.addEventListener('click',()=>reviewProduct(b.dataset.productId,b.dataset.productStatus)));
+}
+async function reviewProduct(id,status){
+ const label=status==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('এই পণ্যটি '+label+' করবেন?'))return;
+ let note=null;
+ if(status==='rejected'){
+   note=prompt('প্রত্যাখ্যানের কারণ লিখুন (ঐচ্ছিক):');
+   if(note===null)return;
+ }
+ say('পণ্যের সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {error}=await client.rpc('admin_review_product',{p_product_id:id,p_decision:status,p_admin_note:note});
+ if(error){say('পণ্যের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ say('পণ্যের সিদ্ধান্ত সংরক্ষিত হয়েছে।');
+ await loadPendingProducts();
+}
 async function review(id,status){
  const label=status==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
  if(!confirm('এই আবেদনটি '+label+' করবেন?'))return;
@@ -90,7 +123,7 @@ async function review(id,status){
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
  say('সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadApplications();
 }
-$('refresh').addEventListener('click',loadApplications);
+$('refresh').addEventListener('click',()=>{loadApplications();loadPendingProducts();});
 $('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
 async function boot(){
  const hashParams=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);
