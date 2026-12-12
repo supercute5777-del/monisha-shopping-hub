@@ -258,25 +258,27 @@ async function mshSubmitManagerProduct(e){
  if(!managerUser?.shopId||!mshManagerSession?.accessToken){status.textContent='Manager session নেই। আবার Sign In করুন।';return;}
  const f=new FormData(form),name=String(f.get('name')||'').trim(),category=String(f.get('category')||'').trim();
  const cost=Number(f.get('cost_price')),price=Number(f.get('selling_price')),stock=Number(f.get('stock_quantity'));
- const imageFile=f.get('image_file');
+ const imageFiles=Array.from(f.getAll('image_files')).filter(file=>file&&file.size>0);
  if(!name||!category||!Number.isFinite(cost)||cost<0||!Number.isFinite(price)||price<=0||!Number.isInteger(stock)||stock<0){status.textContent='পণ্যের তথ্য সঠিকভাবে পূরণ করুন।';return;}
- if(imageFile&&imageFile.size>5*1024*1024){status.textContent='ছবির সাইজ সর্বোচ্চ 5 MB হতে পারবে।';return;}
- if(imageFile&&imageFile.size>0&&!['image/jpeg','image/png','image/webp','image/avif'].includes(imageFile.type)){status.textContent='শুধু JPEG, PNG, WebP অথবা AVIF ছবি নির্বাচন করুন।';return;}
- button.disabled=true;button.textContent='জমা হচ্ছে…';status.textContent='পণ্য নিরাপদে জমা হচ্ছে…';
+ if(imageFiles.length>5){status.textContent='একটি পণ্যের জন্য সর্বোচ্চ ৫টি ছবি নির্বাচন করুন।';return;}
+ if(imageFiles.some(file=>file.size>5*1024*1024)){status.textContent='প্রতিটি ছবির সাইজ সর্বোচ্চ 5 MB হতে পারবে।';return;}
+ if(imageFiles.some(file=>!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type))){status.textContent='শুধু JPEG, PNG, WebP অথবা AVIF ছবি নির্বাচন করুন।';return;}
+ button.disabled=true;button.textContent='জমা হচ্ছে…';status.textContent='পণ্য ও ছবি নিরাপদে জমা হচ্ছে…';
  try{
-  let uploadedPath=null,imageUrl='';
-  if(imageFile&&imageFile.size>0){
+  const uploadedPaths=[],imageUrls=[];
+  for(const imageFile of imageFiles){
    const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif'}[imageFile.type];
-   uploadedPath=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
+   const uploadedPath=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
    const uploadResponse=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+uploadedPath,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':imageFile.type,'x-upsert':'false'},body:imageFile});
    const uploadData=await uploadResponse.json().catch(()=>({}));
    if(!uploadResponse.ok)throw new Error(uploadData.message||uploadData.error||('ছবি আপলোড ব্যর্থ: HTTP '+uploadResponse.status));
-   imageUrl=MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+uploadedPath.split('/').map(encodeURIComponent).join('/');
+   uploadedPaths.push(uploadedPath);
+   imageUrls.push(MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+uploadedPath.split('/').map(encodeURIComponent).join('/'));
   }
-  const payload={shop_id:managerUser.shopId,name,category,description:String(f.get('description')||'').trim(),cost_price:cost,selling_price:price,stock_quantity:stock,image_urls:imageUrl?[imageUrl]:[],quality_declaration:f.get('quality_declaration')==='on'};
+  const payload={shop_id:managerUser.shopId,name,category,description:String(f.get('description')||'').trim(),cost_price:cost,selling_price:price,stock_quantity:stock,image_urls:imageUrls,quality_declaration:f.get('quality_declaration')==='on'};
   let result;
   try{result=await mshManagerApi('/rest/v1/products',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});}
-  catch(insertError){if(uploadedPath){try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+uploadedPath.split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){}}throw insertError;}
+  catch(insertError){for(const path of uploadedPaths){try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+path.split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){}}throw insertError;}
   if(!Array.isArray(result)||!result[0]?.id)throw new Error('পণ্য জমার নিশ্চিত ফল পাওয়া যায়নি।');
   status.textContent='পণ্য জমা হয়েছে। Admin Approval না হওয়া পর্যন্ত এটি Guest Catalogue-এ দেখা যাবে না।';
   form.reset();await mshLoadManagerProducts();
@@ -313,12 +315,12 @@ render=function(){
    '<label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" required>'+
    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" required>'+
    '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" required>'+
-   '<label>পণ্যের ছবি (ঐচ্ছিক · সর্বোচ্চ 5 MB)</label><input class="field" name="image_file" type="file" accept="image/jpeg,image/png,image/webp,image/avif">'+
+   '<label>পণ্যের ছবি (ঐচ্ছিক · সর্বোচ্চ ৫টি, প্রতিটি 5 MB)</label><input class="field" name="image_files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple>'+
    '<label><input type="checkbox" name="quality_declaration" required> পণ্যের তথ্য ও গুণমান সঠিক বলে ঘোষণা করছি</label>'+
    '<button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>'+
    '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
    '<div class="section">📦 আমার জমা দেওয়া পণ্য</div><div id="managerProducts" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+
-   '<div class="notice">এই ধাপে পণ্য জমা ও তালিকা দেখা চালু হচ্ছে। সরাসরি Product Edit, ছবি Storage Upload, Order ও Stock পরিবর্তন এখনো চালু নয়।</div>'+
+   '<div class="notice">একটি পণ্যে সর্বোচ্চ ৫টি ছবি Storage-এ আপলোড হবে। Product Edit, Order ও Stock পরিবর্তন পরবর্তী ধাপে যুক্ত হবে।</div>'+
    '<button class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button>';
   mshLoadManagerProducts();
  }
