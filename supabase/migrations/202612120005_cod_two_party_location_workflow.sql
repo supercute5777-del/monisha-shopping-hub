@@ -27,7 +27,7 @@ ALTER TABLE public.orders
 
 -- Add this column only once. Backfill legacy orders only when the column is
 -- first created; rerunning this migration must not change newly placed orders.
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -39,7 +39,7 @@ BEGIN
     UPDATE public.orders
       SET customer_confirmation_status='not_required';
   END IF;
-END $;
+END $$;
 
 -- 'processing' is the visible initial state for this workflow; preserve all existing states.
 ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_order_status_check;
@@ -49,7 +49,7 @@ ALTER TABLE public.orders ADD CONSTRAINT orders_order_status_check
     'out_for_delivery','delivered','cancelled','refunded'
   ]));
 
-DO $$
+DO $$$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='orders_shop_availability_decision_check' AND conrelid='public.orders'::regclass) THEN
     ALTER TABLE public.orders ADD CONSTRAINT orders_shop_availability_decision_check
