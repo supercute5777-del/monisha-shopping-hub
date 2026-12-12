@@ -49,7 +49,7 @@ ALTER TABLE public.orders ADD CONSTRAINT orders_order_status_check
     'out_for_delivery','delivered','cancelled','refunded'
   ]));
 
-DO $$$
+DO $
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='orders_shop_availability_decision_check' AND conrelid='public.orders'::regclass) THEN
     ALTER TABLE public.orders ADD CONSTRAINT orders_shop_availability_decision_check
