@@ -208,6 +208,8 @@ DECLARE
   v_user uuid := auth.uid();
   v_order public.orders%ROWTYPE;
   v_shop_owner uuid;
+  v_final_status text;
+  v_message text;
 BEGIN
   IF v_user IS NULL OR p_decision NOT IN ('available','unavailable') THEN
     RAISE EXCEPTION 'Valid manager decision required' USING ERRCODE = '22023';
@@ -233,22 +235,41 @@ BEGIN
     RAISE EXCEPTION 'Shop availability decision already recorded' USING ERRCODE = '23505';
   END IF;
 
+  v_final_status := CASE
+    WHEN p_decision='unavailable' OR v_order.admin_decision='cancel' THEN 'cancelled'
+    WHEN p_decision='available' AND v_order.admin_decision='confirm'
+      AND v_order.delivery_fee_set_at IS NOT NULL THEN 'confirmed'
+    ELSE 'processing'
+  END;
+
   UPDATE public.orders
   SET merchant_availability=p_decision,
-      workflow_status=CASE WHEN p_decision='unavailable' THEN 'cancelled' ELSE workflow_status END,
-      order_status=CASE WHEN p_decision='unavailable' THEN 'cancelled' ELSE order_status END,
-      workflow_completed_at=CASE WHEN p_decision='unavailable' THEN now() ELSE workflow_completed_at END,
+      workflow_status=v_final_status,
+      order_status=CASE WHEN v_final_status='confirmed' THEN 'accepted'
+                        WHEN v_final_status='cancelled' THEN 'cancelled'
+                        ELSE 'processing' END,
+      total_amount=CASE WHEN v_final_status='confirmed' THEN subtotal+delivery_fee ELSE subtotal END,
+      workflow_completed_at=CASE WHEN v_final_status IN ('confirmed','cancelled') THEN now() ELSE workflow_completed_at END,
       updated_at=now()
   WHERE id=p_order_id;
 
-  IF p_decision='unavailable' THEN
+  IF v_final_status='cancelled' THEN
+    v_message := 'দুঃখিত, আপনার অর্ডারটি বাতিল করা হয়েছে।';
+  ELSIF v_final_status='confirmed' THEN
+    v_message := 'আপনার অর্ডার Confirm হয়েছে। COD-তে মোট দিতে হবে ₹'
+      || to_char(v_order.subtotal+v_order.delivery_fee,'FM999999990.00') || '।';
+  ELSE
+    v_message := NULL;
+  END IF;
+
+  IF v_message IS NOT NULL THEN
     INSERT INTO public.order_customer_message_outbox(order_id,customer_id,phone,message_body)
-    VALUES(v_order.id,v_order.customer_id,v_order.customer_phone_snapshot,
-      'দুঃখিত, আপনার অর্ডারের পণ্যটি বর্তমানে দোকানে উপলব্ধ নেই। অর্ডারটি বাতিল করা হয়েছে।')
+    VALUES(v_order.id,v_order.customer_id,v_order.customer_phone_snapshot,v_message)
     ON CONFLICT(order_id) DO NOTHING;
   END IF;
 
-  RETURN jsonb_build_object('success',true,'merchant_availability',p_decision);
+  RETURN jsonb_build_object('success',true,'merchant_availability',p_decision,
+    'workflow_status',v_final_status);
 END;
 $function$;
 
