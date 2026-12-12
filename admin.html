@@ -134,7 +134,7 @@ async function loadCodOrders(){
  const box=$('codOrders');
  if(!box)return;
  box.innerHTML='<div class="panel">COD অর্ডার লোড হচ্ছে…</div>';
- const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,shop_availability_decision,admin_order_decision,customer_confirmation_status,created_at';
+ const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,shop_availability_decision,admin_order_decision,customer_confirmation_status,delivery_fee_set_at,created_at';
  const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).limit(100);
  if(error){box.innerHTML='<div class="panel">অর্ডার লোড হয়নি: '+escapeHtml(error.message)+'</div>';return;}
  $('codOrderCount').textContent=bn(data.length)+'টি';
