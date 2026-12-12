@@ -248,10 +248,42 @@ async function mshLoadManagerProducts(){
  if(!box||!managerUser?.shopId)return;
  box.textContent='পণ্যের তালিকা লোড হচ্ছে…';
  try{
-  const rows=await mshManagerApi('/rest/v1/products?select=id,name,category,selling_price,stock_quantity,approval_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
+  const rows=await mshManagerApi('/rest/v1/products?select=id,name,category,description,cost_price,selling_price,stock_quantity,approval_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
   if(!Array.isArray(rows))throw new Error('পণ্যের তালিকা সঠিক নয়।');
-  box.innerHTML=rows.length?rows.map(p=>'<div style="padding:10px 0;border-bottom:1px solid #eee"><b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · ₹'+mshEscape(p.selling_price)+' · Stock: '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span></div>').join(''):'এখনও কোনো পণ্য জমা দেওয়া হয়নি।';
+  box.innerHTML=rows.length?rows.map(p=>{
+   const id=mshEscape(p.id),approved=p.approval_status==='approved';
+   return '<div style="padding:12px 0;border-bottom:1px solid #eee"><b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+
+   '<form class="panel" style="margin-top:10px" onsubmit="mshUpdateManagerProduct(event)" data-product-id="'+id+'">'+
+   (approved?'<div class="muted">অনুমোদিত পণ্যের নাম ও দাম পরিবর্তন করতে Admin-এর পুনরায় যাচাই প্রয়োজন। আপাতত শুধু স্টক আপডেট করা যাবে।</div>':
+   '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" value="'+mshEscape(p.name)+'" required>'+
+   '<label>বিভাগ</label><input class="field" name="category" maxlength="80" value="'+mshEscape(p.category||'')+'" required>'+
+   '<label>বিবরণ</label><textarea class="field" name="description" maxlength="2000" rows="2">'+mshEscape(p.description||'')+'</textarea>'+
+   '<label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" value="'+mshEscape(p.cost_price??0)+'" required>'+
+   '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" value="'+mshEscape(p.selling_price)+'" required>')+
+   '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required>'+
+   '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form></div>';
+  }).join(''):'এখনও কোনো পণ্য জমা দেওয়া হয়নি।';
  }catch(err){box.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;}
+}
+async function mshUpdateManagerProduct(e){
+ e.preventDefault();
+ const form=e.currentTarget,status=form.querySelector('[data-update-status]'),button=form.querySelector('button[type="submit"]');
+ if(!managerUser?.shopId||!mshManagerSession?.accessToken){status.textContent='Manager session নেই। আবার Sign In করুন।';return;}
+ const f=new FormData(form),stock=Number(f.get('stock_quantity'));
+ if(!Number.isInteger(stock)||stock<0){status.textContent='স্টক ০ বা তার বেশি পূর্ণসংখ্যা হতে হবে।';return;}
+ const payload={stock_quantity:stock};
+ if(f.has('name')){
+  const name=String(f.get('name')||'').trim(),category=String(f.get('category')||'').trim(),cost=Number(f.get('cost_price')),price=Number(f.get('selling_price'));
+  if(!name||!category||!Number.isFinite(cost)||cost<0||!Number.isFinite(price)||price<=0){status.textContent='পণ্যের তথ্য সঠিকভাবে পূরণ করুন।';return;}
+  payload.name=name;payload.category=category;payload.description=String(f.get('description')||'').trim();payload.cost_price=cost;payload.selling_price=price;
+ }
+ button.disabled=true;status.textContent='পরিবর্তন সংরক্ষণ হচ্ছে…';
+ try{
+  const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(form.dataset.productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
+  if(!Array.isArray(rows)||rows.length!==1)throw new Error('পণ্য আপডেট নিশ্চিত করা যায়নি। নিজের দোকানের পণ্য কি না যাচাই করুন।');
+  status.textContent='পরিবর্তন সংরক্ষিত হয়েছে।';await mshLoadManagerProducts();
+ }catch(err){status.textContent='আপডেট হয়নি: '+err.message;}
+ finally{button.disabled=false;}
 }
 async function mshSubmitManagerProduct(e){
  e.preventDefault();
@@ -321,7 +353,7 @@ render=function(){
    '<button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>'+
    '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
    '<div class="section">📦 আমার জমা দেওয়া পণ্য</div><div id="managerProducts" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+
-   '<div class="notice">একটি পণ্যে সর্বোচ্চ ৫টি ছবি Storage-এ আপলোড হবে। Product Edit, Order ও Stock পরিবর্তন পরবর্তী ধাপে যুক্ত হবে।</div>'+
+   '<div class="notice">Pending/Rejected পণ্যের তথ্য সম্পাদনা এবং সব পণ্যের স্টক পরিবর্তন করা যাবে। Approved পণ্যের নাম ও দাম Admin পুনরায় যাচাই না করা পর্যন্ত অপরিবর্তিত থাকবে। ছবি পরিবর্তন ও অর্ডার ব্যবস্থাপনা পরবর্তী ধাপে যুক্ত হবে।</div>'+
    '<button class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button>';
   mshLoadManagerProducts();
  }
