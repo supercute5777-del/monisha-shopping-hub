@@ -566,5 +566,5 @@ render=function(){
  }
 };
 
-if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();mshRestoreManagerSession();mshRestoreCustomerSession();
+if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();mshRestoreManagerSession();mshRestoreCustomerSession();if(new URLSearchParams(location.search).get('tab')==='orders')go('orders');
 </script></body></html>
