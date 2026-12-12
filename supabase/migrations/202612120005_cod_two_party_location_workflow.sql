@@ -152,6 +152,37 @@ BEGIN
     RETURN jsonb_build_object('success',true,'status','waiting_for_delivery_fee');
   END IF;
 
+  -- Revalidate the cart at final confirmation: products/shops may have been
+  -- suspended or removed after checkout. Never confirm an empty or broken order.
+  IF NOT EXISTS (
+       SELECT 1 FROM public.order_items oi WHERE oi.order_id=p_order_id
+     )
+     OR EXISTS (
+       SELECT 1
+       FROM public.order_items oi
+       LEFT JOIN public.products p ON p.id=oi.product_id
+       LEFT JOIN public.shops s ON s.id=p.shop_id
+       WHERE oi.order_id=p_order_id
+         AND (
+           oi.product_id IS NULL
+           OR p.id IS NULL
+           OR p.approval_status IS DISTINCT FROM 'approved'
+           OR s.approval_status IS DISTINCT FROM 'approved'
+         )
+     ) THEN
+    UPDATE public.orders
+    SET customer_confirmation_status='cancelled',
+        customer_confirmed_at=now(),
+        order_status='cancelled'
+    WHERE id=p_order_id;
+    v_title:='অর্ডার বাতিল হয়েছে';
+    v_body:='দুঃখিত, পণ্য বা দোকানের অবস্থা পরিবর্তিত হওয়ায় আপনার অর্ডার #'||left(p_order_id::text,8)||' বাতিল করা হয়েছে।';
+    INSERT INTO public.order_push_outbox(order_id,customer_id,title,body)
+    VALUES(p_order_id,v_order.customer_id,v_title,v_body)
+    ON CONFLICT(order_id) DO NOTHING;
+    RETURN jsonb_build_object('success',true,'status','cancelled','reason','product_or_shop_unavailable','notification_queued',true);
+  END IF;
+
   -- Both parties approved and Admin set the fee: confirm immediately.
   -- Lock stock rows in a stable order to prevent overselling/deadlocks.
   FOR v_item IN
