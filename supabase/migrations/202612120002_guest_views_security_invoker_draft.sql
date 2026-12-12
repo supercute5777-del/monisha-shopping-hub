@@ -25,8 +25,8 @@
 --   1) Confirm the two views still have the exact definitions described above.
 --   2) Confirm anon has no existing SELECT grant on base shops/products columns
 --      (otherwise the rollback REVOKE below may remove an existing grant).
---   3) Confirm no policies named guest_anon_read_approved_shops/products exist
---      with different definitions.
+--   3) Confirm there are no existing anon/public SELECT or ALL policies on
+--      shops/products. Latest policy audit found six policies, all authenticated.
 --   4) Confirm authenticated retains the necessary SELECT grants and policies.
 --
 -- This file contains a transaction and does not create or modify any business data.
@@ -58,7 +58,8 @@ GRANT SELECT (
 ) ON TABLE public.products TO anon;
 
 -- 2) Restrict anon at row level to approved shops only.
-DROP POLICY IF EXISTS guest_anon_read_approved_shops ON public.shops;
+--    Preflight found no anon/public SELECT/ALL policy on shops. CREATE will fail
+--    safely rather than silently replacing any unexpected same-name policy.
 CREATE POLICY guest_anon_read_approved_shops
 ON public.shops
 FOR SELECT
@@ -67,7 +68,7 @@ USING (approval_status = 'approved');
 
 -- 3) Restrict anon to approved products that belong to an approved shop.
 --    The subquery is itself subject to the anon SELECT policy on shops.
-DROP POLICY IF EXISTS guest_anon_read_approved_products ON public.products;
+--    Preflight found no anon/public SELECT/ALL policy on products.
 CREATE POLICY guest_anon_read_approved_products
 ON public.products
 FOR SELECT
