@@ -6,7 +6,7 @@
 --   2) Shop manager decides available / unavailable.
 --   3) Admin decides confirm / cancel and sets the delivery fee manually.
 --   4) Both decisions must exist before the customer receives the final proposal.
---   5) Customer accepts the displayed total or cancels.
+--   5) Customer sees Confirmed/Cancelled after both internal decisions; no extra customer approval step.
 --   6) Stock is decremented only after customer acceptance.
 --   7) One SMS outbox record per order; actual SMS delivery requires a provider worker.
 -- No live rows are changed by saving this draft in GitHub.
@@ -62,28 +62,67 @@ GRANT SELECT, INSERT, UPDATE ON public.order_sms_outbox TO service_role;
 CREATE OR REPLACE FUNCTION public.finalize_cod_order_decisions(p_order_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
-DECLARE v_order public.orders%ROWTYPE; v_phone text; v_message text;
+DECLARE
+  v_order public.orders%ROWTYPE;
+  v_item record;
+  v_phone text;
+  v_message text;
 BEGIN
   SELECT * INTO v_order FROM public.orders WHERE id=p_order_id FOR UPDATE;
   IF NOT FOUND OR v_order.shop_availability_decision IS NULL OR v_order.admin_order_decision IS NULL THEN
     RETURN jsonb_build_object('success',true,'status','processing');
   END IF;
+  IF v_order.customer_confirmation_status<>'pending' THEN
+    RETURN jsonb_build_object('success',true,'status',v_order.customer_confirmation_status);
+  END IF;
+
+  SELECT customer_phone_snapshot INTO v_phone
+  FROM public.orders WHERE id=p_order_id;
+
   IF v_order.shop_availability_decision='unavailable' OR v_order.admin_order_decision='cancel' THEN
     UPDATE public.orders SET customer_confirmation_status='not_required',order_status='cancelled'
     WHERE id=p_order_id;
-    SELECT customer_phone_snapshot INTO v_phone FROM public.orders WHERE id=p_order_id;
     v_message:='দুঃখিত, আপনার অর্ডার #'||p_order_id::text||' নিশ্চিত করা যায়নি এবং বাতিল করা হয়েছে।';
     INSERT INTO public.order_sms_outbox(order_id,customer_id,phone,message)
     VALUES(p_order_id,v_order.customer_id,v_phone,v_message)
     ON CONFLICT(order_id) DO NOTHING;
     RETURN jsonb_build_object('success',true,'status','cancelled','sms_queued',true);
   END IF;
+
   IF v_order.delivery_fee_set_at IS NULL THEN
     RETURN jsonb_build_object('success',true,'status','waiting_for_delivery_fee');
   END IF;
-  UPDATE public.orders SET customer_confirmation_status='awaiting_customer'
+
+  -- Both parties approved and Admin set the fee: confirm immediately.
+  -- Lock stock rows in a stable order to prevent overselling/deadlocks.
+  FOR v_item IN
+    SELECT oi.product_id,oi.quantity,p.stock_quantity
+    FROM public.order_items oi JOIN public.products p ON p.id=oi.product_id
+    WHERE oi.order_id=p_order_id ORDER BY oi.product_id FOR UPDATE OF p
+  LOOP
+    IF v_item.stock_quantity<v_item.quantity THEN
+      UPDATE public.orders SET customer_confirmation_status='not_required',order_status='cancelled'
+      WHERE id=p_order_id;
+      v_message:='দুঃখিত, স্টক শেষ হওয়ায় আপনার অর্ডার #'||p_order_id::text||' বাতিল করা হয়েছে।';
+      INSERT INTO public.order_sms_outbox(order_id,customer_id,phone,message)
+      VALUES(p_order_id,v_order.customer_id,v_phone,v_message)
+      ON CONFLICT(order_id) DO NOTHING;
+      RETURN jsonb_build_object('success',true,'status','cancelled','reason','insufficient_stock','sms_queued',true);
+    END IF;
+  END LOOP;
+
+  UPDATE public.products p
+  SET stock_quantity=p.stock_quantity-x.quantity,updated_at=now()
+  FROM public.order_items x
+  WHERE x.order_id=p_order_id AND x.product_id=p.id;
+
+  UPDATE public.orders SET customer_confirmation_status='confirmed',order_status='accepted'
   WHERE id=p_order_id;
-  RETURN jsonb_build_object('success',true,'status','awaiting_customer','total_amount',v_order.subtotal+v_order.delivery_fee);
+  v_message:='আপনার অর্ডার #'||p_order_id::text||' নিশ্চিত হয়েছে। মোট দিতে হবে ₹'||to_char(v_order.subtotal+v_order.delivery_fee,'FM999999990.00')||' (COD)।';
+  INSERT INTO public.order_sms_outbox(order_id,customer_id,phone,message)
+  VALUES(p_order_id,v_order.customer_id,v_phone,v_message)
+  ON CONFLICT(order_id) DO NOTHING;
+  RETURN jsonb_build_object('success',true,'status','confirmed','total_amount',v_order.subtotal+v_order.delivery_fee,'sms_queued',true);
 END;
 $function$;
 
@@ -226,64 +265,14 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.customer_decide_cod_order(p_order_id uuid,p_decision text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $function$
-DECLARE
-  v_actor uuid:=auth.uid(); v_order public.orders%ROWTYPE; v_item record; v_phone text; v_message text;
-BEGIN
-  IF v_actor IS NULL OR p_decision NOT IN ('accept','cancel') THEN
-    RAISE EXCEPTION 'Invalid customer decision' USING ERRCODE='22023';
-  END IF;
-  SELECT * INTO v_order FROM public.orders
-  WHERE id=p_order_id AND customer_id=v_actor FOR UPDATE;
-  IF NOT FOUND OR v_order.shop_availability_decision IS NULL OR v_order.admin_order_decision IS NULL
-     OR v_order.shop_availability_decision<>'available'
-     OR v_order.admin_order_decision<>'confirm'
-     OR v_order.customer_confirmation_status<>'awaiting_customer' THEN
-    RAISE EXCEPTION 'Order is not awaiting your confirmation' USING ERRCODE='42501';
-  END IF;
-
-  IF p_decision='cancel' THEN
-    UPDATE public.orders SET customer_confirmation_status='cancelled',customer_confirmed_at=now(),order_status='cancelled'
-    WHERE id=p_order_id;
-    v_message:='আপনার অর্ডার #'||p_order_id::text||' বাতিল করা হয়েছে।';
-  ELSE
-    FOR v_item IN
-      SELECT oi.product_id,oi.quantity,p.stock_quantity
-      FROM public.order_items oi JOIN public.products p ON p.id=oi.product_id
-      WHERE oi.order_id=p_order_id ORDER BY oi.product_id FOR UPDATE OF p
-    LOOP
-      IF v_item.stock_quantity<v_item.quantity THEN
-        RAISE EXCEPTION 'এক বা একাধিক পণ্যের স্টক আর উপলব্ধ নেই।';
-      END IF;
-      UPDATE public.products SET stock_quantity=stock_quantity-v_item.quantity,updated_at=now()
-      WHERE id=v_item.product_id;
-    END LOOP;
-    UPDATE public.orders SET customer_confirmation_status='confirmed',customer_confirmed_at=now(),order_status='accepted'
-    WHERE id=p_order_id;
-    v_message:='আপনার অর্ডার #'||p_order_id::text||' নিশ্চিত হয়েছে। মোট দিতে হবে ₹'||to_char(v_order.subtotal+v_order.delivery_fee,'FM999999990.00')||' (COD)।';
-  END IF;
-
-  SELECT customer_phone_snapshot INTO v_phone FROM public.orders WHERE id=p_order_id;
-  INSERT INTO public.order_sms_outbox(order_id,customer_id,phone,message)
-  VALUES(p_order_id,v_actor,v_phone,v_message)
-  ON CONFLICT(order_id) DO NOTHING;
-
-  RETURN jsonb_build_object('success',true,'decision',p_decision,'sms_queued',true);
-END;
-$function$;
-
 REVOKE ALL ON FUNCTION public.finalize_cod_order_decisions(uuid) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.create_cod_order_with_location(jsonb,text,text,text,double precision,double precision,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.shop_decide_cod_order(uuid,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.admin_decide_cod_order(uuid,text,numeric) FROM PUBLIC,anon;
-REVOKE ALL ON FUNCTION public.customer_decide_cod_order(uuid,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.refresh_cod_order_decision_state(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_cod_order_with_location(jsonb,text,text,text,double precision,double precision,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.shop_decide_cod_order(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_decide_cod_order(uuid,text,numeric) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.customer_decide_cod_order(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.refresh_cod_order_decision_state(uuid) TO authenticated;
 
 COMMIT;
