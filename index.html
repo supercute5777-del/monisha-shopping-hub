@@ -94,7 +94,7 @@ const MSH_FIREBASE_CONFIG={
   "messagingSenderId": "931076129636",
   "appId": "1:931076129636:web:2364c9042956776602b071"
 };
-const MSH_FIREBASE_VAPID_KEY="REPLACE_WITH_FIREBASE_WEB_PUSH_CERTIFICATE_KEY_PAIR";
+const MSH_FIREBASE_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
 function mshFirebaseReady(){
  return Object.values(MSH_FIREBASE_CONFIG).every(v=>typeof v==="string"&&!v.startsWith("REPLACE_"))&&
  typeof MSH_FIREBASE_VAPID_KEY==="string"&&!MSH_FIREBASE_VAPID_KEY.startsWith("REPLACE_");
