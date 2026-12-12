@@ -21,16 +21,25 @@ ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS shop_decided_at timestamptz,
   ADD COLUMN IF NOT EXISTS admin_order_decision text,
   ADD COLUMN IF NOT EXISTS admin_decided_at timestamptz,
-  ADD COLUMN IF NOT EXISTS customer_confirmation_status text NOT NULL DEFAULT 'pending',
   ADD COLUMN IF NOT EXISTS customer_confirmed_at timestamptz,
   ADD COLUMN IF NOT EXISTS delivery_fee_set_by uuid,
   ADD COLUMN IF NOT EXISTS delivery_fee_set_at timestamptz;
 
--- Existing orders predate the two-party workflow. Keep them out of the new
--- decision queue; only orders created after this migration start as pending.
-UPDATE public.orders
-SET customer_confirmation_status='not_required'
-WHERE customer_confirmation_status='pending';
+-- Add this column only once. Backfill legacy orders only when the column is
+-- first created; rerunning this migration must not change newly placed orders.
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='orders'
+      AND column_name='customer_confirmation_status'
+  ) THEN
+    ALTER TABLE public.orders
+      ADD COLUMN customer_confirmation_status text NOT NULL DEFAULT 'pending';
+    UPDATE public.orders
+      SET customer_confirmation_status='not_required';
+  END IF;
+END $;
 
 -- 'processing' is the visible initial state for this workflow; preserve all existing states.
 ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_order_status_check;
@@ -163,7 +172,7 @@ BEGIN
   END LOOP;
 
   UPDATE public.products p
-  SET stock_quantity=p.stock_quantity-x.quantity,updated_at=now()
+  SET stock_quantity=p.stock_quantity-x.quantity
   FROM public.order_items x
   WHERE x.order_id=p_order_id AND x.product_id=p.id;
 
@@ -283,7 +292,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE v_actor uuid:=auth.uid(); v_shop uuid; v_role text;
 BEGIN
-  IF v_actor IS NULL OR p_decision NOT IN ('available','unavailable') THEN
+  IF v_actor IS NULL OR p_decision IS NULL OR p_decision NOT IN ('available','unavailable') THEN
     RAISE EXCEPTION 'Invalid request' USING ERRCODE='22023';
   END IF;
   SELECT p.app_role INTO v_role FROM public.profiles p WHERE p.id=v_actor AND p.account_status='active';
@@ -309,7 +318,7 @@ BEGIN
   IF v_actor IS NULL OR NOT public.is_admin() THEN
     RAISE EXCEPTION 'Admin permission required' USING ERRCODE='42501';
   END IF;
-  IF p_decision NOT IN ('confirm','cancel') THEN RAISE EXCEPTION 'Invalid Admin decision' USING ERRCODE='22023'; END IF;
+  IF p_decision IS NULL OR p_decision NOT IN ('confirm','cancel') THEN RAISE EXCEPTION 'Invalid Admin decision' USING ERRCODE='22023'; END IF;
   IF p_decision='confirm' AND (p_delivery_fee IS NULL OR p_delivery_fee<0 OR p_delivery_fee>100000) THEN
     RAISE EXCEPTION 'A valid delivery fee is required' USING ERRCODE='22023';
   END IF;
