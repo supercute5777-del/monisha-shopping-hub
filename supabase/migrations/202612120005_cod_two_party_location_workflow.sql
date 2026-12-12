@@ -138,7 +138,7 @@ BEGIN
   END IF;
 
   IF v_order.shop_availability_decision='unavailable' OR v_order.admin_order_decision='cancel' THEN
-    UPDATE public.orders SET customer_confirmation_status='not_required',order_status='cancelled'
+    UPDATE public.orders SET customer_confirmation_status='cancelled',customer_confirmed_at=now(),order_status='cancelled'
     WHERE id=p_order_id;
     v_title:='অর্ডার বাতিল হয়েছে';
     v_body:='দুঃখিত, আপনার অর্ডার #'||left(p_order_id::text,8)||' নিশ্চিত করা যায়নি এবং বাতিল করা হয়েছে।';
