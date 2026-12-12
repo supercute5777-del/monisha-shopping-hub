@@ -84,9 +84,10 @@ async function sendFcm(projectId: string, accessToken: string, token: string, ti
       body: JSON.stringify({
         message: {
           token,
-          notification: { title, body },
           data: {
             order_id: orderId,
+            title,
+            body,
             url: "/?tab=orders",
           },
           webpush: {
