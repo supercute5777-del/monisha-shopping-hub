@@ -1,0 +1,24 @@
+{
+  "name": "Monisha Shopping Hub",
+  "short_name": "Monisha Hub",
+  "description": "Local shopping and COD order tracking",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f4fb",
+  "theme_color": "#5b3cc4",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
