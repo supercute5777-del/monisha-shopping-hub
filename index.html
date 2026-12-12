@@ -116,6 +116,17 @@ async function mshEnablePushNotifications(){
   if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
   const messaging=firebase.messaging();
   if(typeof messaging.isSupported==="function"&&!await messaging.isSupported())throw new Error("এই ডিভাইসে Firebase Web Push সমর্থিত নয়।");
+  // Foreground notifications are shown by the page; background notifications
+  // are shown by the service worker. The data-only payload prevents duplicates.
+  if(!window.mshForegroundPushListenerAttached){
+   messaging.onMessage(async payload=>{
+    const title=payload.data?.title||"Monisha Shopping Hub";
+    const options={body:payload.data?.body||"আপনার অর্ডারের অবস্থা আপডেট হয়েছে।",icon:"/icons/icon-192.svg",data:{url:payload.data?.url||"/?tab=orders"},tag:payload.data?.order_id?"msh-order-"+payload.data.order_id:"msh-order-update",renotify:false};
+    const sw=await navigator.serviceWorker.ready;
+    await sw.showNotification(title,options);
+   });
+   window.mshForegroundPushListenerAttached=true;
+  }
   const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
   if(!token)throw new Error("Firebase Push Token পাওয়া যায়নি।");
   await mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=fcm_token",{
@@ -144,7 +155,7 @@ async function loadCustomerOrders(){
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
   if(!rows.length){box.textContent='এখনও কোনো লাইভ অর্ডার নেই।';return;}
   box.innerHTML=rows.map(o=>{
-   const status=o.customer_confirmation_status==='confirmed'?'অর্ডার নিশ্চিত হয়েছে':o.customer_confirmation_status==='cancelled'||o.order_status==='cancelled'?'অর্ডার বাতিল হয়েছে':'Admin ও দোকানদারের সিদ্ধান্তের অপেক্ষায়';
+   const status=o.customer_confirmation_status==='confirmed'?'অর্ডার নিশ্চিত হয়েছে':o.customer_confirmation_status==='cancelled'||o.customer_confirmation_status==='not_required'||o.order_status==='cancelled'?'অর্ডার বাতিল হয়েছে':'Admin ও দোকানদারের সিদ্ধান্তের অপেক্ষায়';
    const id=mshEscape(o.id),gps=Number.isFinite(Number(o.delivery_latitude))&&Number.isFinite(Number(o.delivery_longitude));
    return '<article style="padding:12px 0;border-bottom:1px solid #eee"><b>অর্ডার #'+id.slice(0,8)+'</b>'+
     '<div class="statusline">'+status+'</div><div class="muted">তারিখ: '+mshEscape(new Date(o.created_at).toLocaleString('bn-IN'))+
