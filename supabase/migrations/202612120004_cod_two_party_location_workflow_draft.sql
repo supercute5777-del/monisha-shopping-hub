@@ -14,6 +14,9 @@
 BEGIN;
 
 ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS customer_name_snapshot text,
+  ADD COLUMN IF NOT EXISTS customer_phone_snapshot text,
+  ADD COLUMN IF NOT EXISTS delivery_landmark text,
   ADD COLUMN IF NOT EXISTS shop_availability_decision text,
   ADD COLUMN IF NOT EXISTS shop_decided_at timestamptz,
   ADD COLUMN IF NOT EXISTS admin_order_decision text,
@@ -55,6 +58,34 @@ CREATE TABLE IF NOT EXISTS public.order_sms_outbox (
 ALTER TABLE public.order_sms_outbox ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.order_sms_outbox FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.order_sms_outbox TO service_role;
+
+CREATE OR REPLACE FUNCTION public.finalize_cod_order_decisions(p_order_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+DECLARE v_order public.orders%ROWTYPE; v_phone text; v_message text;
+BEGIN
+  SELECT * INTO v_order FROM public.orders WHERE id=p_order_id FOR UPDATE;
+  IF NOT FOUND OR v_order.shop_availability_decision IS NULL OR v_order.admin_order_decision IS NULL THEN
+    RETURN jsonb_build_object('success',true,'status','processing');
+  END IF;
+  IF v_order.shop_availability_decision='unavailable' OR v_order.admin_order_decision='cancel' THEN
+    UPDATE public.orders SET customer_confirmation_status='not_required',order_status='cancelled'
+    WHERE id=p_order_id;
+    SELECT customer_phone_snapshot INTO v_phone FROM public.orders WHERE id=p_order_id;
+    v_message:='দুঃখিত, আপনার অর্ডার #'||p_order_id::text||' নিশ্চিত করা যায়নি এবং বাতিল করা হয়েছে।';
+    INSERT INTO public.order_sms_outbox(order_id,customer_id,phone,message)
+    VALUES(p_order_id,v_order.customer_id,v_phone,v_message)
+    ON CONFLICT(order_id) DO NOTHING;
+    RETURN jsonb_build_object('success',true,'status','cancelled','sms_queued',true);
+  END IF;
+  IF v_order.delivery_fee_set_at IS NULL THEN
+    RETURN jsonb_build_object('success',true,'status','waiting_for_delivery_fee');
+  END IF;
+  UPDATE public.orders SET customer_confirmation_status='awaiting_customer'
+  WHERE id=p_order_id;
+  RETURN jsonb_build_object('success',true,'status','awaiting_customer','total_amount',v_order.subtotal+v_order.delivery_fee);
+END;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.create_cod_order_with_location(
   p_items jsonb,
@@ -165,7 +196,7 @@ BEGIN
   WHERE id=p_order_id AND shop_availability_decision IS NULL
     AND customer_confirmation_status='pending';
   IF NOT FOUND THEN RAISE EXCEPTION 'Shop decision already submitted or order closed'; END IF;
-  RETURN jsonb_build_object('success',true,'decision',p_decision);
+  RETURN public.finalize_cod_order_decisions(p_order_id);
 END;
 $function$;
 
@@ -191,7 +222,7 @@ BEGIN
   WHERE id=p_order_id AND admin_order_decision IS NULL
     AND customer_confirmation_status='pending';
   IF NOT FOUND THEN RAISE EXCEPTION 'Order not found, already decided or closed'; END IF;
-  RETURN jsonb_build_object('success',true,'decision',p_decision);
+  RETURN public.finalize_cod_order_decisions(p_order_id);
 END;
 $function$;
 
@@ -243,30 +274,7 @@ BEGIN
 END;
 $function$;
 
--- Both internal decisions are required before moving an order to customer confirmation.
-CREATE OR REPLACE FUNCTION public.refresh_cod_order_decision_state(p_order_id uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $function$
-DECLARE v_order public.orders%ROWTYPE;
-BEGIN
-  IF auth.uid() IS NULL OR NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Admin permission required' USING ERRCODE='42501';
-  END IF;
-  SELECT * INTO v_order FROM public.orders WHERE id=p_order_id FOR UPDATE;
-  IF NOT FOUND OR v_order.shop_availability_decision IS NULL OR v_order.admin_order_decision IS NULL THEN
-    RAISE EXCEPTION 'Both Admin and shop decisions are required';
-  END IF;
-  IF v_order.shop_availability_decision='unavailable' OR v_order.admin_order_decision='cancel' THEN
-    UPDATE public.orders SET customer_confirmation_status='not_required',order_status='cancelled'
-    WHERE id=p_order_id;
-    RETURN jsonb_build_object('success',true,'status','cancelled');
-  END IF;
-  IF v_order.delivery_fee_set_at IS NULL THEN RAISE EXCEPTION 'Delivery fee is not set'; END IF;
-  UPDATE public.orders SET customer_confirmation_status='awaiting_customer' WHERE id=p_order_id;
-  RETURN jsonb_build_object('success',true,'status','awaiting_customer','total_amount',v_order.subtotal+v_order.delivery_fee);
-END;
-$function$;
-
+REVOKE ALL ON FUNCTION public.finalize_cod_order_decisions(uuid) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.create_cod_order_with_location(jsonb,text,text,text,double precision,double precision,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.shop_decide_cod_order(uuid,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.admin_decide_cod_order(uuid,text,numeric) FROM PUBLIC,anon;
@@ -283,8 +291,7 @@ COMMIT;
 -- IMPORTANT REVIEW NOTES BEFORE APPLYING:
 -- 1) Confirm live order_status CHECK constraint accepts 'accepted' and 'cancelled'.
 -- 2) Confirm shops.owner_id and profiles.app_role/account_status names against live schema.
--- 3) Confirm orders.customer_name_snapshot/customer_phone_snapshot/delivery_landmark exist
---    (the earlier COD draft proposed these; add them only after verifying).
+-- 3) This draft adds nullable customer_name_snapshot/customer_phone_snapshot/delivery_landmark columns.
 -- 4) The outbox queues exactly one SMS row per order; a trusted server worker and SMS
 --    provider are still required to actually send it. No SMS is sent by this SQL alone.
 -- 5) This draft does not revoke old direct INSERT grants/policies. Do that only after
