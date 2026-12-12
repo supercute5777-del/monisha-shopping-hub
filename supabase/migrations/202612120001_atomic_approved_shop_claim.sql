@@ -68,6 +68,9 @@ BEGIN
 
   v_email := lower(btrim(p_verified_email));
 
+  -- Serialize claims by user so concurrent requests cannot create two shops.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0));
+
   -- Only the trusted Edge Function (service_role) may call this RPC.
   IF coalesce(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'Trusted server execution required'
