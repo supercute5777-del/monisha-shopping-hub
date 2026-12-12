@@ -90,15 +90,10 @@ async function sendFcm(projectId: string, accessToken: string, token: string, ti
             body,
             url: "/?tab=orders",
           },
+          // Data-only payload: firebase-messaging-sw.js displays exactly one
+          // notification with showNotification() while the page is in background.
           webpush: {
-            notification: {
-              title,
-              body,
-              icon: "/icons/icon-192.svg",
-              badge: "/icons/icon-192.svg",
-              tag: "msh-order-" + orderId,
-              renotify: false,
-            },
+            headers: { Urgency: "high" },
           },
         },
       }),
