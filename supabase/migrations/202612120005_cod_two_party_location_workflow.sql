@@ -346,7 +346,30 @@ GRANT EXECUTE ON FUNCTION public.admin_decide_cod_order(uuid,text,numeric) TO au
 -- New customer clients use the guarded RPC; block direct INSERT bypasses.
 -- UPDATE remains available for the existing delivery-status workflow.
 REVOKE INSERT ON public.orders FROM authenticated;
+REVOKE INSERT (
+  id, customer_id, shop_id, assigned_partner_id, order_status,
+  payment_method, payment_status, subtotal, delivery_fee, total_amount,
+  delivery_address, delivery_latitude, delivery_longitude, delivery_otp_hash,
+  created_at, updated_at, customer_name_snapshot, customer_phone_snapshot,
+  delivery_landmark, shop_availability_decision, shop_decided_at,
+  admin_order_decision, admin_decided_at, customer_confirmed_at,
+  delivery_fee_set_by, delivery_fee_set_at, customer_confirmation_status
+) ON public.orders FROM authenticated;
+
 REVOKE INSERT ON public.order_items FROM authenticated;
+REVOKE INSERT (
+  id, order_id, product_id, product_name_snapshot, quantity, unit_price
+) ON public.order_items FROM authenticated;
+REVOKE UPDATE ON public.order_items FROM authenticated;
+REVOKE UPDATE (
+  id, order_id, product_id, product_name_snapshot, quantity, unit_price
+) ON public.order_items FROM authenticated;
+
+-- Profiles are created by the trusted auth trigger, not by client INSERTs.
+REVOKE INSERT ON public.profiles FROM authenticated;
+REVOKE INSERT (
+  id, full_name, phone, app_role, account_status, created_at, updated_at
+) ON public.profiles FROM authenticated;
 
 COMMIT;
 
