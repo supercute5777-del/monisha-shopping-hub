@@ -141,5 +141,100 @@ render=function(){
   view.prepend(note);
 };
 
+
+/* Secure Supabase Manager onboarding. Legacy localStorage manager passwords are not used here. */
+let mshManagerSession=null;
+let mshManagerShop=null;
+const MSH_CLAIM_FUNCTION_SLUG='rapid-processor';
+function renderManagerAuth(){
+ const v=document.getElementById('view');
+ v.innerHTML='<button class="small outline" onclick="go(\'account\')">← অ্যাকাউন্টে ফিরুন</button>'+
+ '<div class="section">🏪 নিরাপদ Shop Manager Account</div>'+
+ '<div class="notice">Admin অনুমোদিত Application-এ দেওয়া একই ইমেল ব্যবহার করুন। Sign Up-এর পর ইমেল Verify করে Sign In করুন। শুধু Approved Application-ই Claim করা যাবে।</div>'+
+ '<div class="panel"><form onsubmit="managerAuthSubmit(event,\'signup\')"><b>নতুন Manager Account</b>'+
+ '<label>আপনার নাম</label><input class="field" name="full_name" autocomplete="name" required>'+
+ '<label>আবেদনে দেওয়া ইমেল</label><input class="field" name="email" type="email" autocomplete="email" required>'+
+ '<label>পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)</label><input class="field" name="password" type="password" minlength="8" autocomplete="new-password" required>'+
+ '<button type="submit" style="width:100%">অ্যাকাউন্ট তৈরি করুন</button></form></div>'+
+ '<div class="panel"><form onsubmit="managerAuthSubmit(event,\'signin\')"><b>আগে Account তৈরি থাকলে Sign In</b>'+
+ '<label>ইমেল</label><input class="field" name="email" type="email" autocomplete="email" required>'+
+ '<label>পাসওয়ার্ড</label><input class="field" name="password" type="password" autocomplete="current-password" required>'+
+ '<button type="submit" style="width:100%">সাইন ইন ও দোকান Claim করুন</button></form></div>'+
+ '<div class="notice" id="managerAuthStatus" role="status">আপনার পাসওয়ার্ড কাউকে দেবেন না।</div>';
+}
+async function managerAuthSubmit(e,mode){
+ e.preventDefault();
+ const f=new FormData(e.target);
+ const email=String(f.get('email')||'').trim().toLowerCase();
+ const password=String(f.get('password')||'');
+ const fullName=String(f.get('full_name')||'').trim();
+ const status=document.getElementById('managerAuthStatus');
+ const button=e.target.querySelector('button[type="submit"]');
+ if(button){button.disabled=true;button.textContent='অপেক্ষা করুন…';}
+ try{
+  const endpoint=mode==='signup'?MSH_SUPABASE_URL+'/auth/v1/signup':MSH_SUPABASE_URL+'/auth/v1/token?grant_type=password';
+  const payload=mode==='signup'?{email,password,data:{full_name:fullName}}:{email,password};
+  const authResponse=await fetch(endpoint,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const authData=await authResponse.json().catch(()=>({}));
+  if(!authResponse.ok)throw new Error(authData.msg||authData.message||authData.error_description||authData.error||'Supabase Auth ব্যর্থ হয়েছে');
+  if(mode==='signup'&&!authData.access_token){
+   if(status)status.textContent='অ্যাকাউন্ট তৈরি হয়েছে। ইমেলের Verification Link খুলে Email Verify করুন, তারপর Sign In করুন।';
+   alert('অ্যাকাউন্ট তৈরি হয়েছে। ইমেল Verify করে তারপর Sign In করুন।');
+   return;
+  }
+  if(!authData.access_token)throw new Error('Login session পাওয়া যায়নি। ইমেল Verify হয়েছে কি না দেখুন।');
+  if(!authData.user?.email_confirmed_at){
+   if(status)status.textContent='ইমেল এখনও Verify হয়নি। Verification Link খুলে আবার Sign In করুন।';
+   alert('প্রথমে ইমেল Verify করুন।');
+   return;
+  }
+  if(status)status.textContent='Verified Email দিয়ে Approved Shop যাচাই হচ্ছে…';
+  const claimResponse=await fetch(MSH_SUPABASE_URL+'/functions/v1/'+MSH_CLAIM_FUNCTION_SLUG,{
+   method:'POST',
+   headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+authData.access_token,'Content-Type':'application/json'},
+   body:'{}'
+  });
+  const claimData=await claimResponse.json().catch(()=>({}));
+  if(!claimResponse.ok){
+   if(claimResponse.status===404)throw new Error('এই ইমেলের সঙ্গে মেলা Approved Application পাওয়া যায়নি। Admin Approval না হওয়া পর্যন্ত Claim করা যাবে না।');
+   throw new Error(claimData.error||claimData.message||('Claim ব্যর্থ: HTTP '+claimResponse.status));
+  }
+  if(!claimData.success||!claimData.shop?.id)throw new Error('Shop Claim নিশ্চিত করা যায়নি।');
+  mshManagerShop=claimData.shop;
+  mshManagerSession={user:authData.user};
+  managerUser={backend:true,shopId:claimData.shop.id,shopName:claimData.shop.name,email:authData.user.email};
+  alert('Manager Account সফলভাবে Approved Shop-এর সঙ্গে যুক্ত হয়েছে।');
+  go('manager');
+ }catch(error){
+  if(status)status.textContent='সমস্যা: '+(error?.message||'অনুরোধ সম্পন্ন হয়নি');
+  alert('Manager Account সম্পন্ন হয়নি: '+(error?.message||'অজানা সমস্যা'));
+ }finally{
+  if(button){button.disabled=false;button.textContent=mode==='signup'?'অ্যাকাউন্ট তৈরি করুন':'সাইন ইন ও দোকান Claim করুন';}
+ }
+}
+managerSetup=function(){renderManagerAuth();};
+managerLogin=function(){renderManagerAuth();};
+const mshRenderWithManager=render;
+render=function(){
+ mshRenderWithManager();
+ const v=document.getElementById('view');
+ if(!v)return;
+ if(tab==='account'){
+  const panel=document.createElement('div');
+  panel.className='panel';
+  panel.innerHTML='<b>🏪 নিরাপদ Shop Manager</b><p class="muted">Admin অনুমোদনের পর আবেদনের একই Verified Email দিয়ে Manager Account তৈরি করুন। পুরোনো স্থানীয় Demo Password ব্যবহার করা হবে না।</p><button class="small" onclick="renderManagerAuth()">Manager Account তৈরি / Sign In</button>';
+  v.prepend(panel);
+ }
+ if(tab==='manager'&&managerUser?.backend===true){
+  v.innerHTML='<button class="small outline" onclick="go(\'account\')">← প্রোফাইলে ফিরুন</button>'+
+   '<div class="section">🏪 Shop Manager Dashboard</div>'+
+   '<div class="panel"><b>'+mshEscape(managerUser.shopName||'Approved Shop')+'</b>'+
+   '<div class="muted">Verified Account: '+mshEscape(managerUser.email||'')+'</div>'+
+   '<div class="statusline">Supabase Auth ও Approved Shop Claim সফল হয়েছে।</div>'+
+   '<div class="notice">Shop Account যুক্ত হয়েছে। পণ্য, অর্ডার, স্টক ও অন্যান্য Manager কাজের Backend/RLS সংযোগ এখনও বাকি; এগুলো এখনো চালু নয়।</div>'+
+   '<button class="small outline" onclick="mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem(\'msh_manager\');go(\'account\')">Manager Sign Out</button></div>';
+ }
+};
+
 if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();
 </script></body></html>
