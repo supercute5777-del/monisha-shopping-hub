@@ -26,6 +26,12 @@ ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS delivery_fee_set_by uuid,
   ADD COLUMN IF NOT EXISTS delivery_fee_set_at timestamptz;
 
+-- Existing orders predate the two-party workflow. Keep them out of the new
+-- decision queue; only orders created after this migration start as pending.
+UPDATE public.orders
+SET customer_confirmation_status='not_required'
+WHERE customer_confirmation_status='pending';
+
 -- 'processing' is the visible initial state for this workflow; preserve all existing states.
 ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_order_status_check;
 ALTER TABLE public.orders ADD CONSTRAINT orders_order_status_check
@@ -78,7 +84,7 @@ CREATE TABLE IF NOT EXISTS public.customer_push_tokens (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.customer_push_tokens ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.customer_push_tokens FROM PUBLIC, anon;
+REVOKE ALL ON public.customer_push_tokens FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.customer_push_tokens TO authenticated;
 DROP POLICY IF EXISTS customer_manages_own_push_tokens ON public.customer_push_tokens;
 CREATE POLICY customer_manages_own_push_tokens ON public.customer_push_tokens
