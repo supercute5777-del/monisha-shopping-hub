@@ -159,6 +159,7 @@ function renderManagerAuth(){
  '<div class="panel"><form onsubmit="managerAuthSubmit(event,\'signin\')"><b>আগে Account তৈরি থাকলে Sign In</b>'+
  '<label>ইমেল</label><input class="field" name="email" type="email" autocomplete="email" required>'+
  '<label>পাসওয়ার্ড</label><input class="field" name="password" type="password" autocomplete="current-password" required>'+
+ '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="remember_device" checked> এই ডিভাইসে লগইন মনে রাখুন</label>'+
  '<button type="submit" style="width:100%">সাইন ইন ও দোকান Claim করুন</button></form></div>'+
  '<div class="notice" id="managerAuthStatus" role="status">আপনার পাসওয়ার্ড কাউকে দেবেন না।</div>';
 }
@@ -201,7 +202,10 @@ async function managerAuthSubmit(e,mode){
   }
   if(!claimData.success||!claimData.shop?.id)throw new Error('Shop Claim নিশ্চিত করা যায়নি।');
   mshManagerShop=claimData.shop;
-  mshManagerSession={user:authData.user,accessToken:authData.access_token};
+  mshManagerSession={user:authData.user,accessToken:authData.access_token,refreshToken:authData.refresh_token||null};
+  if(mode==='signin'&&f.get('remember_device')==='on'&&authData.refresh_token){
+   localStorage.setItem('msh_manager_auth',JSON.stringify({refresh_token:authData.refresh_token}));
+  }else if(mode==='signin'){localStorage.removeItem('msh_manager_auth');}
   managerUser={backend:true,shopId:claimData.shop.id,shopName:claimData.shop.name,email:authData.user.email};
   alert('Manager Account সফলভাবে Approved Shop-এর সঙ্গে যুক্ত হয়েছে।');
   go('manager');
@@ -211,6 +215,24 @@ async function managerAuthSubmit(e,mode){
  }finally{
   if(button){button.disabled=false;button.textContent=mode==='signup'?'অ্যাকাউন্ট তৈরি করুন':'সাইন ইন ও দোকান Claim করুন';}
  }
+}
+async function mshRestoreManagerSession(){
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem('msh_manager_auth')||'null');}catch(e){localStorage.removeItem('msh_manager_auth');return;}
+ if(!saved?.refresh_token)return;
+ try{
+  const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
+  const auth=await response.json().catch(()=>({}));
+  if(!response.ok||!auth.access_token||!auth.refresh_token||!auth.user?.email_confirmed_at)throw new Error('Saved session expired');
+  const claimResponse=await fetch(MSH_SUPABASE_URL+'/functions/v1/'+MSH_CLAIM_FUNCTION_SLUG,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+auth.access_token,'Content-Type':'application/json'},body:'{}'});
+  const claim=await claimResponse.json().catch(()=>({}));
+  if(!claimResponse.ok||!claim.success||!claim.shop?.id)throw new Error(claim.error||'Approved Shop session could not be restored');
+  localStorage.setItem('msh_manager_auth',JSON.stringify({refresh_token:auth.refresh_token}));
+  mshManagerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
+  mshManagerShop=claim.shop;
+  managerUser={backend:true,shopId:claim.shop.id,shopName:claim.shop.name,email:auth.user.email};
+  if(tab==='account'||tab==='home')go('manager');
+ }catch(err){localStorage.removeItem('msh_manager_auth');console.warn('Manager session restore:',err.message);}
 }
 async function mshManagerApi(path,options={}){
  if(!mshManagerSession?.accessToken)throw new Error('Manager session নেই। আবার Sign In করুন।');
@@ -249,7 +271,7 @@ async function mshSubmitManagerProduct(e){
  }catch(err){status.textContent='পণ্য জমা হয়নি: '+err.message;}
  finally{button.disabled=false;button.textContent='পণ্য Admin Approval-এর জন্য জমা দিন';}
 }
-function mshManagerSignOut(){mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem('msh_manager');go('account');}
+function mshManagerSignOut(){mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');go('account');}
 managerSetup=function(){renderManagerAuth();};
 managerLogin=function(){renderManagerAuth();};
 const mshRenderWithManager=render;
@@ -290,5 +312,5 @@ render=function(){
  }
 };
 
-if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();
+if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();mshRestoreManagerSession();
 </script></body></html>
