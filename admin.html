@@ -167,9 +167,10 @@ async function adminDecideCodOrder(id,decision){
  }
  if(!confirm(decision==='confirm'?'Admin Confirm ও ডেলিভারি চার্জ সংরক্ষণ করবেন?':'এই অর্ডার Cancel করবেন?'))return;
  say('Admin সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
- const {data,error}=await client.rpc('admin_decide_cod_order',{p_order_id:id,p_decision:decision,p_delivery_fee:fee});
+ const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',order_id:id,decision,delivery_fee:fee}});
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
- say('Admin সিদ্ধান্ত সংরক্ষিত। দোকানদারের সিদ্ধান্তও প্রয়োজন।');
+ if(data?.error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+data.error);return;}
+ say('Admin সিদ্ধান্ত সংরক্ষিত। Push: '+(data?.push||'অপেক্ষমাণ')+'.');
  await loadCodOrders();
 }
 
