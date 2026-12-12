@@ -17,11 +17,11 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || "Monisha Shopping Hub";
+  const title = payload.data?.title || payload.notification?.title || "Monisha Shopping Hub";
   const options = {
-    body: payload.notification?.body || "আপনার অর্ডারের অবস্থা আপডেট হয়েছে।",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
+    body: payload.data?.body || payload.notification?.body || "আপনার অর্ডারের অবস্থা আপডেট হয়েছে।",
+    icon: "/icons/icon-192.svg",
+    badge: "/icons/icon-192.svg",
     data: payload.data || { url: "/?tab=orders" },
     tag: payload.data?.order_id ? "msh-order-" + payload.data.order_id : "msh-order-update",
     renotify: false
