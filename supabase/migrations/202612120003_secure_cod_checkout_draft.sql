@@ -112,7 +112,9 @@ BEGIN
   END IF;
 
   -- Validate and lock each product. Re-read authoritative prices from the DB.
-  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items)
+  FOR v_item IN
+    SELECT value FROM jsonb_array_elements(p_items)
+    ORDER BY (value->>'product_id')::uuid
   LOOP
     v_item_count := v_item_count + 1;
     IF coalesce(v_item->>'product_id','') = '' THEN
