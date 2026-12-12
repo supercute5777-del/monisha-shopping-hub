@@ -124,3 +124,25 @@ The 17:08:43 column-privilege CSV contains exactly 100 rows and covers only audi
 A grouped, read-only query was added at `docs/supabase-column-grants-complete-audit.sql`. It aggregates granted column names by table, grantee and privilege, and separately reports table owners/RLS flags. This is intended to avoid the SQL Editor's 100-row display/export cap. It has NOT been run yet.
 
 No permission-remediation migration has been created or applied. The current grants/policies are not sufficiently mapped to frontend operations, and changing defaults owned by supabase_admin may be unsafe. Next prerequisite: run the grouped audit query and inspect the complete results before drafting narrowly scoped revokes. Preserve Data API and the feature branch only.
+
+
+## RLS policy definition export — 2026-12-12 17:18:26
+
+Source: uploaded CSV `Supabase Snippet Untitled query - 2026-12-12T171826.401.csv`, 39 rows, columns include policy name, permissive, roles, command, USING and WITH CHECK expressions.
+
+Policy inventory confirms authenticated policies:
+- Admin-gated ALL policies: cod_ledger, partner_order_offers, partner_payouts, role_policies.
+- Customer INSERT policies: orders and order_items.
+- Related-party SELECT policies: orders, order_items, complaints/responses, delivery events/location, COD ledger, partner offers/payouts.
+- Shop owner INSERT/UPDATE policies: shops and products; read policies limit public/owner/admin visibility.
+- Profile self UPDATE; delivery partner profile self INSERT and admin UPDATE; policy acceptance self INSERT.
+- Complaint self INSERT and admin UPDATE.
+- Delivery location INSERT is restricted to the assigned partner and order states picked_up/out_for_delivery.
+- Delivery event INSERT checks actor_id=self; complaint response INSERT checks responder_id=self and involvement in the related complaint.
+- Guest anon SELECT policies exist only for approved shop/product records.
+
+No DELETE policy appears in this 39-row policy inventory. Thus the broad table-level DELETE grants seen in prior privilege exports are not paired with a permissive DELETE RLS policy in this snapshot; RLS should deny those row deletes for authenticated users, but unnecessary grants should still be reviewed and narrowed after checking all client/server workflows.
+
+Important: the order INSERT policy checks customer_id=self; order_items INSERT policy is scoped through ownership of the parent order. Those policies do not by themselves enforce server-calculated prices, stock locking, COD-only payment, or atomic checkout. A secure checkout RPC and frontend migration are still needed.
+
+No SQL changes were performed from this policy audit. This policy snapshot plus the table/column privilege snapshots are evidence for a future narrowly scoped permission migration, not authorization to apply blanket revokes.
