@@ -25,4 +25,5 @@ jobs:
       - name: Validate inline JavaScript in HTML files
         run: python scripts/validate_html_scripts.py
       - name: Validate Wrangler JSON configuration
-        run: node -e "JSON.parse(require('fs').readFileSync('wrangler.jsonc','utf8')); console.log('wrangler.jsonc: valid JSON')"
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('wrangler.jsonc','utf8')); console.log('wrangler.jsonc: valid JSON')"
