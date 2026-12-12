@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS public.order_push_deliveries (
   attempt_count integer NOT NULL DEFAULT 0,
   last_error text,
   created_at timestamptz NOT NULL DEFAULT now(),
+  claimed_at timestamptz,
   sent_at timestamptz,
   UNIQUE(outbox_id, token_id)
 );
