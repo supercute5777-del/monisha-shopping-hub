@@ -8,7 +8,7 @@
 --   4) Both decisions must exist before the customer receives the final proposal.
 --   5) Customer sees Confirmed/Cancelled only after both internal decisions.
 --   6) Stock is decremented atomically only when both parties approve and Admin sets the fee.
---   7) One SMS outbox record per order; actual SMS delivery requires a provider worker.
+--   7) One private push-notification outbox record per order; FCM delivery is handled by a trusted Edge Function.
 -- No live rows are changed by saving this draft in GitHub.
 
 BEGIN;
@@ -50,22 +50,40 @@ BEGIN
   END IF;
 END $$;
 
-CREATE TABLE IF NOT EXISTS public.order_sms_outbox (
+CREATE TABLE IF NOT EXISTS public.order_push_outbox (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE RESTRICT,
   customer_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
-  phone text NOT NULL,
-  message text NOT NULL,
+  title text NOT NULL,
+  body text NOT NULL,
   delivery_status text NOT NULL DEFAULT 'pending'
     CHECK (delivery_status IN ('pending','sent','failed')),
+  attempt_count integer NOT NULL DEFAULT 0,
+  last_error text,
   created_at timestamptz NOT NULL DEFAULT now(),
   sent_at timestamptz,
   UNIQUE(order_id)
 );
 
-ALTER TABLE public.order_sms_outbox ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.order_sms_outbox FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.order_sms_outbox TO service_role;
+ALTER TABLE public.order_push_outbox ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.order_push_outbox FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.order_push_outbox TO service_role;
+
+CREATE TABLE IF NOT EXISTS public.customer_push_tokens (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  customer_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  fcm_token text NOT NULL UNIQUE,
+  device_label text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.customer_push_tokens ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.customer_push_tokens FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.customer_push_tokens TO authenticated;
+CREATE POLICY customer_manages_own_push_tokens ON public.customer_push_tokens
+  FOR ALL TO authenticated
+  USING (customer_id = (SELECT auth.uid()))
+  WITH CHECK (customer_id = (SELECT auth.uid()));
 
 CREATE OR REPLACE FUNCTION public.finalize_cod_order_decisions(p_order_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
@@ -73,8 +91,8 @@ AS $function$
 DECLARE
   v_order public.orders%ROWTYPE;
   v_item record;
-  v_phone text;
-  v_message text;
+  v_title text;
+  v_body text;
 BEGIN
   SELECT * INTO v_order FROM public.orders WHERE id=p_order_id FOR UPDATE;
   IF NOT FOUND OR v_order.shop_availability_decision IS NULL OR v_order.admin_order_decision IS NULL THEN
@@ -84,17 +102,15 @@ BEGIN
     RETURN jsonb_build_object('success',true,'status',v_order.customer_confirmation_status);
   END IF;
 
-  SELECT customer_phone_snapshot INTO v_phone
-  FROM public.orders WHERE id=p_order_id;
-
   IF v_order.shop_availability_decision='unavailable' OR v_order.admin_order_decision='cancel' THEN
     UPDATE public.orders SET customer_confirmation_status='not_required',order_status='cancelled'
     WHERE id=p_order_id;
-    v_message:='দুঃখিত, আপনার অর্ডার #'||p_order_id::text||' নিশ্চিত করা যায়নি এবং বাতিল করা হয়েছে।';
-    INSERT INTO public.order_sms_outbox(order_id,customer_id,phone,message)
-    VALUES(p_order_id,v_order.customer_id,v_phone,v_message)
+    v_title:='অর্ডার বাতিল হয়েছে';
+    v_body:='দুঃখিত, আপনার অর্ডার #'||left(p_order_id::text,8)||' নিশ্চিত করা যায়নি এবং বাতিল করা হয়েছে।';
+    INSERT INTO public.order_push_outbox(order_id,customer_id,title,body)
+    VALUES(p_order_id,v_order.customer_id,v_title,v_body)
     ON CONFLICT(order_id) DO NOTHING;
-    RETURN jsonb_build_object('success',true,'status','cancelled','sms_queued',true);
+    RETURN jsonb_build_object('success',true,'status','cancelled','notification_queued',true);
   END IF;
 
   IF v_order.delivery_fee_set_at IS NULL THEN
@@ -111,11 +127,12 @@ BEGIN
     IF v_item.stock_quantity<v_item.quantity THEN
       UPDATE public.orders SET customer_confirmation_status='cancelled',customer_confirmed_at=now(),order_status='cancelled'
       WHERE id=p_order_id;
-      v_message:='দুঃখিত, স্টক শেষ হওয়ায় আপনার অর্ডার #'||p_order_id::text||' বাতিল করা হয়েছে।';
-      INSERT INTO public.order_sms_outbox(order_id,customer_id,phone,message)
-      VALUES(p_order_id,v_order.customer_id,v_phone,v_message)
+      v_title:='অর্ডার বাতিল হয়েছে';
+      v_body:='দুঃখিত, স্টক শেষ হওয়ায় আপনার অর্ডার #'||left(p_order_id::text,8)||' বাতিল করা হয়েছে।';
+      INSERT INTO public.order_push_outbox(order_id,customer_id,title,body)
+      VALUES(p_order_id,v_order.customer_id,v_title,v_body)
       ON CONFLICT(order_id) DO NOTHING;
-      RETURN jsonb_build_object('success',true,'status','cancelled','reason','insufficient_stock','sms_queued',true);
+      RETURN jsonb_build_object('success',true,'status','cancelled','reason','insufficient_stock','notification_queued',true);
     END IF;
   END LOOP;
 
@@ -126,11 +143,12 @@ BEGIN
 
   UPDATE public.orders SET customer_confirmation_status='confirmed',customer_confirmed_at=now(),order_status='accepted'
   WHERE id=p_order_id;
-  v_message:='আপনার অর্ডার #'||p_order_id::text||' নিশ্চিত হয়েছে। মোট দিতে হবে ₹'||to_char(v_order.subtotal+v_order.delivery_fee,'FM999999990.00')||' (COD)।';
-  INSERT INTO public.order_sms_outbox(order_id,customer_id,phone,message)
-  VALUES(p_order_id,v_order.customer_id,v_phone,v_message)
+  v_title:='আপনার অর্ডার নিশ্চিত হয়েছে';
+  v_body:='অর্ডার #'||left(p_order_id::text,8)||' নিশ্চিত হয়েছে। মোট দিতে হবে ₹'||to_char(v_order.subtotal+v_order.delivery_fee,'FM999999990.00')||' (COD)।';
+  INSERT INTO public.order_push_outbox(order_id,customer_id,title,body)
+  VALUES(p_order_id,v_order.customer_id,v_title,v_body)
   ON CONFLICT(order_id) DO NOTHING;
-  RETURN jsonb_build_object('success',true,'status','confirmed','total_amount',v_order.subtotal+v_order.delivery_fee,'sms_queued',true);
+  RETURN jsonb_build_object('success',true,'status','confirmed','total_amount',v_order.subtotal+v_order.delivery_fee,'notification_queued',true);
 END;
 $function$;
 
