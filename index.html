@@ -243,6 +243,39 @@ async function mshManagerApi(path,options={}){
  if(!response.ok)throw new Error(body?.message||body?.details||body?.hint||('HTTP '+response.status));
  return body;
 }
+
+async function mshLoadManagerCodOrders(){
+ const box=document.getElementById('managerCodOrders');
+ if(!box||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
+ box.textContent='দোকানের COD অর্ডার লোড হচ্ছে…';
+ try{
+  const fields='id,customer_name_snapshot,customer_phone_snapshot,delivery_address,delivery_latitude,delivery_longitude,subtotal,delivery_fee,shop_availability_decision,admin_order_decision,customer_confirmation_status,order_status,created_at';
+  const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
+  if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
+  box.innerHTML=rows.length?rows.map(o=>{
+   const id=mshEscape(o.id),hasGps=Number.isFinite(Number(o.delivery_latitude))&&Number.isFinite(Number(o.delivery_longitude));
+   const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 গ্রাহকের লোকেশন</a>':'GPS নেই';
+   const canDecide=!o.shop_availability_decision&&o.customer_confirmation_status==='pending';
+   return '<div style="padding:12px 0;border-bottom:1px solid #eee"><b>অর্ডার #'+id.slice(0,8)+'</b>'+
+    '<div class="muted">'+mshEscape(o.customer_name_snapshot||'')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'')+'<br>'+gps+'</div>'+
+    '<div class="statusline">আপনার সিদ্ধান্ত: '+mshEscape(o.shop_availability_decision||'অপেক্ষমাণ')+' · Admin: '+mshEscape(o.admin_order_decision||'অপেক্ষমাণ')+'</div>'+
+    '<div class="muted">অর্ডার: '+mshEscape(o.customer_confirmation_status||'pending')+'</div>'+
+    (canDecide?'<button class="small" data-shop-order="'+id+'" data-shop-decision="available">Available / Confirm</button> <button class="small outline" data-shop-order="'+id+'" data-shop-decision="unavailable">Not Available</button>':'')+
+    '</div>';
+  }).join(''):'এখনও কোনো COD অর্ডার নেই।';
+  box.querySelectorAll('button[data-shop-order]').forEach(b=>b.addEventListener('click',()=>mshShopDecideCodOrder(b.dataset.shopOrder,b.dataset.shopDecision)));
+ }catch(err){box.textContent='অর্ডার লোড হয়নি: '+err.message;}
+}
+async function mshShopDecideCodOrder(id,decision){
+ const label=decision==='available'?'পণ্য Available':'পণ্য Not Available';
+ if(!confirm('এই অর্ডারের জন্য "'+label+'" সিদ্ধান্ত দেবেন?'))return;
+ try{
+  const result=await mshManagerApi('/rest/v1/rpc/shop_decide_cod_order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:id,p_decision:decision})});
+  alert('দোকানের সিদ্ধান্ত সংরক্ষিত হয়েছে। Admin-এর সিদ্ধান্তের জন্য অপেক্ষা করুন।');
+  await mshLoadManagerCodOrders();
+ }catch(err){alert('সিদ্ধান্ত সংরক্ষণ হয়নি: '+err.message);}
+}
+
 async function mshLoadManagerProducts(){
  const box=document.getElementById('managerProducts');
  if(!box||!managerUser?.shopId)return;
@@ -353,9 +386,11 @@ render=function(){
    '<button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>'+
    '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
    '<div class="section">📦 আমার জমা দেওয়া পণ্য</div><div id="managerProducts" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+
+   '<div class="section">🧾 আমার দোকানের COD অর্ডার</div><div class="notice">প্রতিটি অর্ডারে পণ্য উপলব্ধ আছে কি না নিশ্চিত করুন। আপনার সিদ্ধান্ত Admin-এর সিদ্ধান্তের সঙ্গে মিললেই গ্রাহকের কাছে চূড়ান্ত প্রস্তাব যাবে।</div><div id="managerCodOrders" class="panel">অর্ডার লোড হচ্ছে…</div>'+
    '<div class="notice">Pending/Rejected পণ্যের তথ্য সম্পাদনা এবং সব পণ্যের স্টক পরিবর্তন করা যাবে। Approved পণ্যের নাম ও দাম Admin পুনরায় যাচাই না করা পর্যন্ত অপরিবর্তিত থাকবে। ছবি পরিবর্তন ও অর্ডার ব্যবস্থাপনা পরবর্তী ধাপে যুক্ত হবে।</div>'+
    '<button class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button>';
   mshLoadManagerProducts();
+  mshLoadManagerCodOrders();
  }
 };
 
