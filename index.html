@@ -225,6 +225,7 @@ render=function(){
   panel.innerHTML='<b>🏪 নিরাপদ Shop Manager</b><p class="muted">Admin অনুমোদনের পর আবেদনের একই Verified Email দিয়ে Manager Account তৈরি করুন। পুরোনো স্থানীয় Demo Password ব্যবহার করা হবে না।</p><button class="small" onclick="renderManagerAuth()">Manager Account তৈরি / Sign In</button>';
   v.prepend(panel);
  }
+ if(tab==='manager'&&managerUser?.backend!==true){v.innerHTML='<div class="notice">পুরোনো স্থানীয় Demo Manager Login আর গ্রহণ করা হয় না। নিরাপদ Supabase Account ব্যবহার করুন।</div><button class="small" onclick="renderManagerAuth()">নিরাপদ Manager Sign In</button>';return;}
  if(tab==='manager'&&managerUser?.backend===true){
   v.innerHTML='<button class="small outline" onclick="go(\'account\')">← প্রোফাইলে ফিরুন</button>'+
    '<div class="section">🏪 Shop Manager Dashboard</div>'+
