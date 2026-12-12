@@ -269,11 +269,9 @@ REVOKE ALL ON FUNCTION public.finalize_cod_order_decisions(uuid) FROM PUBLIC,ano
 REVOKE ALL ON FUNCTION public.create_cod_order_with_location(jsonb,text,text,text,double precision,double precision,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.shop_decide_cod_order(uuid,text) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.admin_decide_cod_order(uuid,text,numeric) FROM PUBLIC,anon;
-REVOKE ALL ON FUNCTION public.refresh_cod_order_decision_state(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.create_cod_order_with_location(jsonb,text,text,text,double precision,double precision,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.shop_decide_cod_order(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_decide_cod_order(uuid,text,numeric) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.refresh_cod_order_decision_state(uuid) TO authenticated;
 
 COMMIT;
 
