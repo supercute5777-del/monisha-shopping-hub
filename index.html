@@ -201,7 +201,7 @@ async function managerAuthSubmit(e,mode){
   }
   if(!claimData.success||!claimData.shop?.id)throw new Error('Shop Claim নিশ্চিত করা যায়নি।');
   mshManagerShop=claimData.shop;
-  mshManagerSession={user:authData.user};
+  mshManagerSession={user:authData.user,accessToken:authData.access_token};
   managerUser={backend:true,shopId:claimData.shop.id,shopName:claimData.shop.name,email:authData.user.email};
   alert('Manager Account সফলভাবে Approved Shop-এর সঙ্গে যুক্ত হয়েছে।');
   go('manager');
@@ -212,6 +212,44 @@ async function managerAuthSubmit(e,mode){
   if(button){button.disabled=false;button.textContent=mode==='signup'?'অ্যাকাউন্ট তৈরি করুন':'সাইন ইন ও দোকান Claim করুন';}
  }
 }
+async function mshManagerApi(path,options={}){
+ if(!mshManagerSession?.accessToken)throw new Error('Manager session নেই। আবার Sign In করুন।');
+ const headers={apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,Accept:'application/json',...(options.headers||{})};
+ const response=await fetch(MSH_SUPABASE_URL+path,{...options,headers});
+ const body=await response.json().catch(()=>null);
+ if(!response.ok)throw new Error(body?.message||body?.details||body?.hint||('HTTP '+response.status));
+ return body;
+}
+async function mshLoadManagerProducts(){
+ const box=document.getElementById('managerProducts');
+ if(!box||!managerUser?.shopId)return;
+ box.textContent='পণ্যের তালিকা লোড হচ্ছে…';
+ try{
+  const rows=await mshManagerApi('/rest/v1/products?select=id,name,category,selling_price,stock_quantity,approval_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
+  if(!Array.isArray(rows))throw new Error('পণ্যের তালিকা সঠিক নয়।');
+  box.innerHTML=rows.length?rows.map(p=>'<div style="padding:10px 0;border-bottom:1px solid #eee"><b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · ₹'+mshEscape(p.selling_price)+' · Stock: '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span></div>').join(''):'এখনও কোনো পণ্য জমা দেওয়া হয়নি।';
+ }catch(err){box.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;}
+}
+async function mshSubmitManagerProduct(e){
+ e.preventDefault();
+ const form=e.currentTarget,button=form.querySelector('button[type="submit"]'),status=document.getElementById('managerProductStatus');
+ if(!managerUser?.shopId||!mshManagerSession?.accessToken){status.textContent='Manager session নেই। আবার Sign In করুন।';return;}
+ const f=new FormData(form),name=String(f.get('name')||'').trim(),category=String(f.get('category')||'').trim();
+ const cost=Number(f.get('cost_price')),price=Number(f.get('selling_price')),stock=Number(f.get('stock_quantity'));
+ const image=String(f.get('image_url')||'').trim();
+ if(!name||!category||!Number.isFinite(cost)||cost<0||!Number.isFinite(price)||price<=0||!Number.isInteger(stock)||stock<0){status.textContent='পণ্যের তথ্য সঠিকভাবে পূরণ করুন।';return;}
+ if(image&&!mshSafeImage(image)){status.textContent='ছবির URL অবশ্যই HTTPS হতে হবে।';return;}
+ button.disabled=true;button.textContent='জমা হচ্ছে…';status.textContent='পণ্য নিরাপদে জমা হচ্ছে…';
+ try{
+  const payload={shop_id:managerUser.shopId,name,category,description:String(f.get('description')||'').trim(),cost_price:cost,selling_price:price,stock_quantity:stock,image_urls:image?[image]:[],quality_declaration:f.get('quality_declaration')==='on'};
+  const result=await mshManagerApi('/rest/v1/products',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
+  if(!Array.isArray(result)||!result[0]?.id)throw new Error('পণ্য জমার নিশ্চিত ফল পাওয়া যায়নি।');
+  status.textContent='পণ্য জমা হয়েছে। Admin Approval না হওয়া পর্যন্ত এটি Guest Catalogue-এ দেখা যাবে না।';
+  form.reset();await mshLoadManagerProducts();
+ }catch(err){status.textContent='পণ্য জমা হয়নি: '+err.message;}
+ finally{button.disabled=false;button.textContent='পণ্য Admin Approval-এর জন্য জমা দিন';}
+}
+function mshManagerSignOut(){mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem('msh_manager');go('account');}
 managerSetup=function(){renderManagerAuth();};
 managerLogin=function(){renderManagerAuth();};
 const mshRenderWithManager=render;
@@ -231,9 +269,24 @@ render=function(){
    '<div class="section">🏪 Shop Manager Dashboard</div>'+
    '<div class="panel"><b>'+mshEscape(managerUser.shopName||'Approved Shop')+'</b>'+
    '<div class="muted">Verified Account: '+mshEscape(managerUser.email||'')+'</div>'+
-   '<div class="statusline">Supabase Auth ও Approved Shop Claim সফল হয়েছে।</div>'+
-   '<div class="notice">Shop Account যুক্ত হয়েছে। পণ্য, অর্ডার, স্টক ও অন্যান্য Manager কাজের Backend/RLS সংযোগ এখনও বাকি; এগুলো এখনো চালু নয়।</div>'+
-   '<button class="small outline" onclick="mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem(\'msh_manager\');go(\'account\')">Manager Sign Out</button></div>';
+   '<div class="statusline">Supabase Auth ও Approved Shop Claim সফল হয়েছে।</div></div>'+
+   '<div class="section">➕ নতুন পণ্য জমা দিন</div>'+
+   '<div class="notice">আপনার পণ্য প্রথমে Pending হবে। Admin অনুমোদন না দেওয়া পর্যন্ত Guest Catalogue-এ দেখা যাবে না।</div>'+
+   '<form class="panel" id="managerProductForm" onsubmit="mshSubmitManagerProduct(event)">'+
+   '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" required>'+
+   '<label>বিভাগ / Category</label><input class="field" name="category" maxlength="80" required>'+
+   '<label>পণ্যের বিবরণ</label><textarea class="field" name="description" maxlength="2000" rows="3"></textarea>'+
+   '<label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" required>'+
+   '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" required>'+
+   '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" required>'+
+   '<label>পণ্যের ছবির HTTPS URL (ঐচ্ছিক)</label><input class="field" name="image_url" type="url" placeholder="https://...">'+
+   '<label><input type="checkbox" name="quality_declaration" required> পণ্যের তথ্য ও গুণমান সঠিক বলে ঘোষণা করছি</label>'+
+   '<button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>'+
+   '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
+   '<div class="section">📦 আমার জমা দেওয়া পণ্য</div><div id="managerProducts" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+
+   '<div class="notice">এই ধাপে পণ্য জমা ও তালিকা দেখা চালু হচ্ছে। সরাসরি Product Edit, ছবি Storage Upload, Order ও Stock পরিবর্তন এখনো চালু নয়।</div>'+
+   '<button class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button>';
+  mshLoadManagerProducts();
  }
 };
 
