@@ -190,8 +190,17 @@ BEGIN
      OR jsonb_array_length(p_items) NOT BETWEEN 1 AND 50 THEN
     RAISE EXCEPTION 'Cart must contain 1 to 50 items' USING ERRCODE='22023';
   END IF;
-  IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_items) x(item)
-             GROUP BY x.item->>'product_id' HAVING count(*)>1) THEN
+  -- Normalize UUIDs before duplicate detection so upper/lowercase variants
+  -- cannot bypass the one-line-per-product rule and evade stock validation.
+  IF EXISTS (
+    SELECT normalized.product_id
+    FROM (
+      SELECT (x.item->>'product_id')::uuid AS product_id
+      FROM jsonb_array_elements(p_items) AS x(item)
+    ) AS normalized
+    GROUP BY normalized.product_id
+    HAVING count(*) > 1
+  ) THEN
     RAISE EXCEPTION 'Duplicate product lines are not allowed' USING ERRCODE='22023';
   END IF;
 
@@ -252,7 +261,7 @@ BEGIN
     RAISE EXCEPTION 'Invalid request' USING ERRCODE='22023';
   END IF;
   SELECT p.app_role INTO v_role FROM public.profiles p WHERE p.id=v_actor AND p.account_status='active';
-  IF v_role<>'shop_manager' THEN RAISE EXCEPTION 'Shop manager permission required' USING ERRCODE='42501'; END IF;
+  IF v_role IS DISTINCT FROM 'shop_manager' THEN RAISE EXCEPTION 'Shop manager permission required' USING ERRCODE='42501'; END IF;
   SELECT o.shop_id INTO v_shop FROM public.orders o WHERE o.id=p_order_id FOR UPDATE;
   IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.shops s WHERE s.id=v_shop AND s.owner_id=v_actor) THEN
     RAISE EXCEPTION 'Order not found for this shop' USING ERRCODE='42501';
