@@ -99,7 +99,6 @@ async function sendFcm(projectId: string, accessToken: string, token: string, ti
               tag: "msh-order-" + orderId,
               renotify: false,
             },
-            fcm_options: { link: "/?tab=orders" },
           },
         },
       }),
