@@ -153,9 +153,19 @@ async function loadCodOrders(){
    '<p>Admin সিদ্ধান্ত: <b>'+escapeHtml(o.admin_order_decision||'অপেক্ষমাণ')+'</b></p>'+
    '<p>গ্রাহক: <b>'+escapeHtml(o.customer_confirmation_status||'pending')+'</b></p>'+
    (canDecide?'<div class="row"><button data-cod-id="'+id+'" data-cod-decision="confirm">Confirm + চার্জ ঠিক করুন</button><button class="danger" data-cod-id="'+id+'" data-cod-decision="cancel">Cancel</button></div>':'')+
+   ((o.customer_confirmation_status==='confirmed'||o.customer_confirmation_status==='cancelled'||o.customer_confirmation_status==='not_required')?'<button class="secondary" data-push-retry="'+id+'">Push Notification আবার পাঠান</button>':'')+
    '</article>';
  }).join('');
  box.querySelectorAll('button[data-cod-id]').forEach(b=>b.addEventListener('click',()=>adminDecideCodOrder(b.dataset.codId,b.dataset.codDecision)));
+ box.querySelectorAll('button[data-push-retry]').forEach(b=>b.addEventListener('click',()=>adminRetryCodPush(b.dataset.pushRetry)));
+}
+async function adminRetryCodPush(id){
+ if(!confirm('এই অর্ডারের চূড়ান্ত Push Notification আবার পাঠানোর চেষ্টা করবেন?'))return;
+ say('Push Notification আবার পাঠানো হচ্ছে…');
+ const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',action:'retry_push',order_id:id}});
+ if(error){say('Push retry অনুরোধ ব্যর্থ: '+error.message);return;}
+ if(data?.error){say('Push retry অনুরোধ ব্যর্থ: '+data.error);return;}
+ say('Push retry ফলাফল: '+(data?.push||'অপেক্ষমাণ')+'.');
 }
 async function adminDecideCodOrder(id,decision){
  let fee=null;
