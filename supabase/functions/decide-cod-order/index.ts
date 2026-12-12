@@ -207,6 +207,15 @@ Deno.serve(async (req: Request) => {
     return reply(200, { success: true, decision: rpcResult, push: "queued_but_not_dispatched" });
   }
 
+  // Recover claims left in "sending" by a timed-out invocation.
+  const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  await service.from("order_push_deliveries").update({
+    delivery_status: "failed",
+    last_error: "Previous delivery attempt timed out; safe retry scheduled",
+  }).eq("outbox_id", queued.id)
+    .eq("delivery_status", "sending")
+    .lt("claimed_at", staleBefore);
+
   const { data: deliveries, error: deliveryReadError } = await service
     .from("order_push_deliveries")
     .select("id,token_id,delivery_status,attempt_count")
@@ -235,6 +244,7 @@ Deno.serve(async (req: Request) => {
       .from("order_push_deliveries")
       .update({
         delivery_status: "sending",
+        claimed_at: new Date().toISOString(),
         attempt_count: Number(delivery.attempt_count || 0) + 1,
         last_error: null,
       })
