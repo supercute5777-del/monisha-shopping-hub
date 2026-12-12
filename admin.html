@@ -43,6 +43,10 @@ label{font-weight:650;font-size:14px}
 <div class="row"><h2>পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
 <p class="muted">দোকান মালিকের জমা দেওয়া Pending পণ্য যাচাই করুন। অনুমোদিত পণ্যই Guest Catalogue-এ দেখানোর জন্য যোগ্য।</p>
 <div id="products"></div>
+<div class="row"><h2>📦 COD অর্ডার যাচাই</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">দোকানদারের availability এবং Admin সিদ্ধান্ত—দুটিই না হওয়া পর্যন্ত গ্রাহকের অর্ডার চূড়ান্ত হবে না। GPS পিন খুলে দূরত্ব দেখে ডেলিভারি চার্জ নির্ধারণ করুন।</p>
+<div id="codOrders"></div>
+
 </section>
 </main>
 <script>
@@ -54,7 +58,7 @@ function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
-function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadPendingProducts();}}
+function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadPendingProducts();loadCodOrders();}}
 async function checkSession(){const {data,error}=await client.auth.getSession();if(error){say('Session যাচাই ব্যর্থ: '+error.message);return;}showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}
 $('passwordForm').addEventListener('submit',async e=>{
  e.preventDefault();const f=new FormData(e.currentTarget);const password=String(f.get('password')||'');const confirmPassword=String(f.get('confirmPassword')||'');
@@ -125,6 +129,50 @@ async function review(id,status){
 }
 $('refresh').addEventListener('click',()=>{loadApplications();loadPendingProducts();});
 $('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
+
+async function loadCodOrders(){
+ const box=$('codOrders');
+ if(!box)return;
+ box.innerHTML='<div class="panel">COD অর্ডার লোড হচ্ছে…</div>';
+ const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,shop_availability_decision,admin_order_decision,customer_confirmation_status,created_at';
+ const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).limit(100);
+ if(error){box.innerHTML='<div class="panel">অর্ডার লোড হয়নি: '+escapeHtml(error.message)+'</div>';return;}
+ $('codOrderCount').textContent=bn(data.length)+'টি';
+ if(!data.length){box.innerHTML='<div class="panel">এখনও কোনো COD অর্ডার নেই।</div>';return;}
+ box.innerHTML=data.map(o=>{
+  const id=escapeHtml(o.id),lat=Number(o.delivery_latitude),lng=Number(o.delivery_longitude);
+  const hasGps=Number.isFinite(lat)&&Number.isFinite(lng);
+  const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)+'">📍 গ্রাহকের GPS লোকেশন দেখুন</a>':'<span class="muted">GPS লোকেশন নেই</span>';
+  const pending=o.customer_confirmation_status==='pending';
+  const canDecide=pending&&!o.admin_order_decision;
+  return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(o.order_status||'placed')+'</span></div>'+
+   '<p>গ্রাহক: '+escapeHtml(o.customer_name_snapshot||'')+' · '+escapeHtml(o.customer_phone_snapshot||'')+'</p>'+
+   '<p>ঠিকানা: '+escapeHtml(o.delivery_address||'')+'</p><p>'+gps+'</p>'+
+   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · ডেলিভারি চার্জ: '+(o.delivery_fee_set_at?'₹'+bn(Number(o.delivery_fee||0)):'এখনও নির্ধারিত নয়')+'</p>'+
+   '<p>দোকানদারের সিদ্ধান্ত: <b>'+escapeHtml(o.shop_availability_decision||'অপেক্ষমাণ')+'</b></p>'+
+   '<p>Admin সিদ্ধান্ত: <b>'+escapeHtml(o.admin_order_decision||'অপেক্ষমাণ')+'</b></p>'+
+   '<p>গ্রাহক: <b>'+escapeHtml(o.customer_confirmation_status||'pending')+'</b></p>'+
+   (canDecide?'<div class="row"><button data-cod-id="'+id+'" data-cod-decision="confirm">Confirm + চার্জ ঠিক করুন</button><button class="danger" data-cod-id="'+id+'" data-cod-decision="cancel">Cancel</button></div>':'')+
+   '</article>';
+ }).join('');
+ box.querySelectorAll('button[data-cod-id]').forEach(b=>b.addEventListener('click',()=>adminDecideCodOrder(b.dataset.codId,b.dataset.codDecision)));
+}
+async function adminDecideCodOrder(id,decision){
+ let fee=null;
+ if(decision==='confirm'){
+  const raw=prompt('গ্রাহকের লোকেশন ও দূরত্ব দেখে ডেলিভারি চার্জ (₹) লিখুন:');
+  if(raw===null)return;
+  fee=Number(raw);
+  if(!Number.isFinite(fee)||fee<0||fee>100000){say('সঠিক ডেলিভারি চার্জ লিখুন।');return;}
+ }
+ if(!confirm(decision==='confirm'?'Admin Confirm ও ডেলিভারি চার্জ সংরক্ষণ করবেন?':'এই অর্ডার Cancel করবেন?'))return;
+ say('Admin সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {data,error}=await client.rpc('admin_decide_cod_order',{p_order_id:id,p_decision:decision,p_delivery_fee:fee});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ say('Admin সিদ্ধান্ত সংরক্ষিত। দোকানদারের সিদ্ধান্তও প্রয়োজন।');
+ await loadCodOrders();
+}
+
 async function boot(){
  const hashParams=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);
  const queryParams=new URLSearchParams(location.search);
