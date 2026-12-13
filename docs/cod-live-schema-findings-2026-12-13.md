@@ -43,3 +43,37 @@ The user's read-only export returned:
 - `function_settings = ["search_path=\\""]`
 - Function inserts `(id, full_name, app_role, account_status)` into `public.profiles`, with values `(new.id, coalesce(new.raw_user_meta_data->>'full_name',''), 'customer', 'active')`, and `ON CONFLICT (id) DO NOTHING`.
 
+
+
+## Follow-up security exports reviewed after the initial audit
+
+The user supplied additional read-only exports after the initial review:
+
+### RLS policies
+- `orders_insert_customer`: customer INSERT policy exists.
+- `orders_read_related`: related customer/shop manager/delivery partner/admin read policy exists.
+- `orders_update_related_admin`: update policy exists for the related operational roles/admin.
+- `order_items_insert_customer`: customer INSERT policy exists.
+- `order_items_read_related`: related-party read policy exists.
+- `profiles_read_self_or_admin`: self/admin read policy exists.
+- `profiles_update_self`: self-update policy exists.
+
+### Table grants
+- `authenticated` has INSERT and SELECT on `orders`.
+- `authenticated` has INSERT, SELECT, and UPDATE on `order_items`.
+- `authenticated` has INSERT, SELECT, and UPDATE on `profiles`.
+- No `anon` grants were returned for these tables.
+- The proposed migration removes authenticated INSERT on orders/order_items/profiles and UPDATE on order_items. Existing order UPDATE grants are intentionally not changed.
+
+### Function and trigger review
+- The live function export showed `admin_review_product`, `admin_review_shop_application`, `current_app_role`, `is_admin`, `msh_enforce_manager_product_update`, and `rls_auto_enable` as SECURITY DEFINER functions in the inspected result.
+- `msh_enforce_manager_product_update` has a BEFORE UPDATE trigger on `public.products`.
+- Event trigger `ensure_rls` is enabled and invokes `rls_auto_enable()`.
+- The auth trigger export confirms `auth.users` AFTER INSERT invokes `public.handle_new_user()`. The function is SECURITY DEFINER with an empty search_path and inserts the customer profile.
+- The function privilege listing included anon EXECUTE visibility for `msh_enforce_manager_product_update` and `rls_auto_enable`; these are trigger/event-trigger functions, and the listing alone does not establish that anon can invoke their trigger events directly. Do not change those grants without separate dependency review.
+
+### Current go/no-go
+- Static review supports the design of revoking direct authenticated INSERT from orders/order_items/profiles after the guarded RPCs are installed.
+- Static review supports revoking authenticated UPDATE on order_items because the inspected customer/manager frontend has no direct order_items write callsite.
+- **Still not approved for production:** there is no disposable staging project execution evidence. A new signup, guarded COD checkout, manager/admin decisions, cancellation, stock decrement, repeat-call idempotency, and existing delivery updates must be tested on staging first.
+- No database migration has been applied. The checked-in COD migration remains a draft.
