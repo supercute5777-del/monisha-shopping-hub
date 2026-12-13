@@ -43,6 +43,7 @@ label{font-weight:650;font-size:14px}
 <button class="secondary" data-admin-tab="approvedShops">🏬 অনুমোদিত দোকান</button>
 <button class="secondary" data-admin-tab="products">🛍️ পণ্যের অনুমোদন</button>
 <button class="secondary" data-admin-tab="orders">📦 COD অর্ডার</button>
+<button class="secondary" data-admin-tab="delivery">🚴 Delivery Partner</button>
 </nav>
 <section id="adminTabShops">
 <div class="row"><h2>⏳ নতুন দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div><div id="applications"></div>
@@ -56,6 +57,19 @@ label{font-weight:650;font-size:14px}
 <section id="adminTabProducts" class="hidden">
 <div class="row"><h2>🛍️ নতুন পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
 <p class="muted">শুধু Pending নতুন পণ্য এখানে আসবে। অনুমোদিত পণ্য এই তালিকায় থাকবে না।</p><div id="products"></div>
+</section>
+<section id="adminTabDelivery" class="hidden">
+<div class="row"><h2>🚴 Delivery Partner পরিচালনা</h2><span id="deliveryPartnerCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">নতুন আবেদন যাচাই করুন। অনুমোদিত ও Online Partner-কে eligible COD Order-এর Offer পাঠান।</p>
+<div id="deliveryPartners"></div>
+<div class="panel">
+<h3>📨 নতুন Delivery Offer পাঠান</h3>
+<label>Eligible COD Order</label><select id="deliveryOrderSelect" style="width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px"></select>
+<label>Approved Online Partner</label><select id="deliveryPartnerSelect" style="width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px"></select>
+<label>Delivery Fee (₹)</label><input id="deliveryOfferFee" type="number" min="0" max="100000" step="0.01" value="30">
+<button id="sendDeliveryOffer">Offer পাঠান</button>
+<div class="muted" id="deliveryOfferStatus"></div>
+</div>
 </section>
 <section id="adminTabOrders" class="hidden">
 <div class="row"><h2>📦 COD অর্ডার যাচাই</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
@@ -74,7 +88,7 @@ function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
-function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();}}
+function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();}}
 function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' ('+Math.round(ms/1000)+' সেকেন্ডে উত্তর আসেনি)')),ms)})]).finally(()=>clearTimeout(timer))}
 async function checkSession(){try{const {data,error}=await withTimeout(client.auth.getSession(),12000,'Supabase Session যাচাই');if(error)throw error;showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Supabase সংযোগে উত্তর পাওয়া যাচ্ছে না: '+(error.message||error)+'। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')}}
 $('passwordForm').addEventListener('submit',async e=>{
@@ -110,7 +124,7 @@ async function loadApplications(){
  say('দোকানের আবেদন আলাদা তালিকায় সাজানো হয়েছে।');
 }
 function showAdminTab(name){
- ['shops','approvedShops','products','orders'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
+ ['shops','approvedShops','products','orders','delivery'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
  document.querySelectorAll('[data-admin-tab]').forEach(button=>button.classList.toggle('secondary',button.dataset.adminTab!==name));
 }
 async function loadApprovedShops(){
@@ -180,9 +194,68 @@ async function review(id,status){
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
  say('সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadApplications();
 }
-$('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();});
+$('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();});
 $('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
 
+async function loadDeliveryPartners(){
+ const box=$('deliveryPartners');if(!box)return;
+ box.innerHTML='<div class="panel">Delivery Partner তালিকা লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('delivery_partner_profiles')
+  .select('user_id,vehicle_type,vehicle_registration,identity_verification_status,availability,approved,created_at,profiles(full_name,phone,app_role,account_status)')
+  .order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="panel">Delivery Partner তালিকা লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('deliveryPartnerCount').textContent='ত্রুটি';return;}
+ $('deliveryPartnerCount').textContent=bn(data.length)+'টি';
+ const pending=data.filter(p=>!p.approved&&p.identity_verification_status==='pending');
+ const others=data.filter(p=>p.approved||p.identity_verification_status!=='pending');
+ const renderPartner=p=>{
+  const profile=Array.isArray(p.profiles)?p.profiles[0]:p.profiles||{};
+  const id=escapeHtml(p.user_id);
+  return '<article class="application"><div class="row"><b>'+escapeHtml(profile.full_name||'নাম দেওয়া নেই')+'</b><span class="tag">'+escapeHtml(p.identity_verification_status)+'</span></div>'+
+   '<p>ফোন: '+escapeHtml(profile.phone||'—')+' · Role: '+escapeHtml(profile.app_role||'—')+'</p>'+
+   '<p>যানবাহন: '+escapeHtml(p.vehicle_type||'—')+' · রেজিস্ট্রেশন: '+escapeHtml(p.vehicle_registration||'—')+'</p>'+
+   '<p>Availability: '+escapeHtml(p.availability)+' · Account: '+escapeHtml(profile.account_status||'—')+'</p>'+
+   (!p.approved&&p.identity_verification_status==='pending'?'<div class="row"><button data-partner-id="'+id+'" data-partner-decision="approved">যাচাই করে অনুমোদন</button><button class="danger" data-partner-id="'+id+'" data-partner-decision="rejected">প্রত্যাখ্যান</button></div>':'')+
+   '</article>';
+ };
+ box.innerHTML='<h3>⏳ Pending Applications ('+pending.length+')</h3>'+(pending.length?pending.map(renderPartner).join(''):'<div class="panel">নতুন Partner আবেদন নেই।</div>')+
+  '<h3>📋 পূর্বের সিদ্ধান্ত / Approved ('+others.length+')</h3>'+(others.length?others.map(renderPartner).join(''):'<div class="panel">পূর্বের আবেদন নেই।</div>');
+ box.querySelectorAll('button[data-partner-id]').forEach(b=>b.addEventListener('click',()=>reviewDeliveryPartner(b.dataset.partnerId,b.dataset.partnerDecision)));
+ await loadDeliveryOfferChoices(data);
+}
+async function reviewDeliveryPartner(id,decision){
+ const label=decision==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('তথ্য ও পরিচয়পত্র যাচাই করেছেন তো? এই আবেদন '+label+' করবেন?'))return;
+ say('Delivery Partner সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {error}=await client.rpc('admin_review_delivery_partner',{p_partner_id:id,p_decision:decision});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message+'। Delivery Phase 1 Staging SQL Apply হয়েছে কি না যাচাই করুন।');return;}
+ say('Delivery Partner সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadDeliveryPartners();
+}
+async function loadDeliveryOfferChoices(partners){
+ const orderSelect=$('deliveryOrderSelect'),partnerSelect=$('deliveryPartnerSelect');
+ if(!orderSelect||!partnerSelect)return;
+ const eligible=partners.filter(p=>p.approved&&p.identity_verification_status==='verified'&&p.availability==='online'&&p.profiles?.app_role==='delivery_partner');
+ const [{data:orders,error:orderError},{data:partnerRows,error:partnerError}]=await Promise.all([
+  client.from('orders').select('id,order_status,total_amount,delivery_address').eq('payment_method','cod').is('assigned_partner_id',null).in('order_status',['accepted','packed']).order('created_at',{ascending:false}).limit(100),
+  client.from('delivery_partner_profiles').select('user_id,vehicle_type,profiles(full_name,app_role)').eq('approved',true).eq('identity_verification_status','verified').eq('availability','online')
+ ]);
+ if(orderError){orderSelect.innerHTML='<option value="">Order লোড হয়নি: '+escapeHtml(orderError.message)+'</option>';}
+ else orderSelect.innerHTML='<option value="">Order নির্বাচন করুন</option>'+(orders||[]).map(o=>'<option value="'+escapeHtml(o.id)+'">#'+escapeHtml(o.id.slice(0,8))+' · '+escapeHtml(o.order_status)+' · ₹'+bn(o.total_amount||0)+' · '+escapeHtml(o.delivery_address||'')+'</option>').join('');
+ if(partnerError){partnerSelect.innerHTML='<option value="">Partner লোড হয়নি: '+escapeHtml(partnerError.message)+'</option>';}
+ else partnerSelect.innerHTML='<option value="">Partner নির্বাচন করুন</option>'+(partnerRows||[]).map(p=>{const profile=Array.isArray(p.profiles)?p.profiles[0]:p.profiles||{};return '<option value="'+escapeHtml(p.user_id)+'">'+escapeHtml(profile.full_name||p.user_id)+' · '+escapeHtml(p.vehicle_type||'')+'</option>';}).join('');
+}
+$('sendDeliveryOffer').addEventListener('click',async()=>{
+ const orderId=$('deliveryOrderSelect').value,partnerId=$('deliveryPartnerSelect').value,fee=Number($('deliveryOfferFee').value);
+ if(!orderId||!partnerId||!Number.isFinite(fee)||fee<0||fee>100000){$('deliveryOfferStatus').textContent='Order, Partner ও সঠিক Delivery Fee নির্বাচন করুন।';return;}
+ if(!confirm('নির্বাচিত Partner-কে এই Order-এর Offer পাঠাবেন?'))return;
+ $('sendDeliveryOffer').disabled=true;$('deliveryOfferStatus').textContent='Offer তৈরি হচ্ছে…';
+ try{
+  const {data,error}=await client.rpc('admin_create_delivery_offer',{p_order_id:orderId,p_partner_id:partnerId,p_offered_fee:fee});
+  if(error)throw error;
+  $('deliveryOfferStatus').textContent='Offer তৈরি হয়েছে। Offer ID: '+data;
+  await loadDeliveryPartners();
+ }catch(error){$('deliveryOfferStatus').textContent='Offer তৈরি হয়নি: '+error.message+'। Delivery Phase 3 Staging SQL Apply হয়েছে কি না যাচাই করুন।'}
+ finally{$('sendDeliveryOffer').disabled=false;}
+});
 async function loadCodOrders(){
  const box=$('codOrders');
  if(!box)return;
