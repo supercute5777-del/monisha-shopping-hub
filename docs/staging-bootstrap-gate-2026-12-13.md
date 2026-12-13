@@ -89,3 +89,19 @@ The following user-owned Library files were found and inspected; no new SQL expo
 ### Revised next step
 
 Do not ask the user to re-export the same schema. Reconcile the recovered install candidate with the latest COD migration, current app callsites, and existing reviewed security findings. Produce a Staging-specific, clearly labeled install package for project `hagyetelvyadnuqtqxlr`; do not simply run or relabel the retired-project candidate. Keep app-facing grants/policies closed until the reviewed least-privilege phase is ready. No SQL has been applied to Staging or Production in this recovery step.
+
+
+## Additional recovered security-design artifacts
+
+A further Library search found `monisha_base_schema_completeness_audit.md`, `Monisha_Test_Base_Schema_Audit.md`, and `monisha_security_migration_design_review_only.sql`.
+
+Confirmed from those artifacts:
+- The reconstructed base inventory is 17 tables / 161 columns, but completeness is not proven for every source export.
+- The reconstructed audit counted 90 constraints, 30 indexes, 8 public functions and 2 guest views; the install candidate intentionally does not establish a working application permission model.
+- The legacy `Monisha_Shopping_Hub_Core_Database_Safe.sql` has known policy weaknesses: shop-owner product INSERT does not force pending approval; product UPDATE can modify protected approval fields; shops owner UPDATE does not itself protect approval status; policy role vocabulary includes legacy `shopkeeper` and does not match current `shop_manager`.
+- The security design review correctly requires column-limited profile/shop/product updates, guarded COD RPCs before revoking direct order INSERT, participant-scoped order reads, and exact guest-view security options.
+- The historical grant export was truncated/limited, so a complete grant inventory is still not proven by the recovered files.
+
+## Engineering decision
+
+The staging bootstrap must be split into independently reviewable phases: (1) base objects only, (2) reviewed current-role functions/auth bootstrap, (3) least-privilege grants and RLS, (4) guest views, (5) COD workflow, (6) synthetic end-to-end tests. Do not combine a partial schema with permissive legacy policies. Do not label the COD workflow deployable until the RPCs, browser callsites, and delivery-status transitions have been tested together.
