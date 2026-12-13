@@ -1,7 +1,7 @@
 # COD live-schema review — 2026-12-13
 
 Target: `feature/supabase-admin-approval` only.
-Source: user's exported Supabase read-only schema/security CSV dated 2026-12-13.
+Source: user's exported Supabase read-only schema/security CSVs dated 2026-12-13.
 No Supabase database changes were made.
 
 ## Confirmed live schema
@@ -22,33 +22,24 @@ No Supabase database changes were made.
 - Existing customer INSERT policies on orders/order_items permit direct inserts under their conditions. These are bypass routes the guarded-RPC migration intends to close.
 - Live `is_admin()` is SECURITY DEFINER, has empty search_path, executable by authenticated and not anon.
 - No COD workflow RPCs appeared in the live export.
-- The export does not include trigger definitions or the full body/security settings of the auth profile-creation trigger. It does NOT prove that revoking authenticated INSERT on profiles is safe for signup.
+- The auth trigger export confirms `auth.users` has trigger `on_auth_user_created`, invoking `public.handle_new_user()` after INSERT.
+- `handle_new_user()` is SECURITY DEFINER with `search_path TO ''`; it inserts a `profiles` row using the new auth user ID, defaulting role to `customer` and status to `active`, and uses `ON CONFLICT (id) DO NOTHING`. This supports the migration's plan to revoke direct authenticated INSERT on profiles, because profile creation is performed by the trusted trigger. Signup must still be tested on staging.
+- The live trigger output does not verify all other signup paths or the actual function owner; retain a staging signup test before production.
 
 ## Required safeguards before production
 1. Preserve every existing order status above and add `processing`; do not narrow the existing accepted set.
 2. Keep the guarded COD RPC path and revoke direct authenticated INSERT on orders/order_items only after verifying RPC ownership/security and all client insert callsites.
-3. Do not revoke authenticated INSERT on profiles until the auth.users trigger is inspected and verified SECURITY DEFINER with a safe search_path; test signup on a disposable staging project.
+3. The verified SECURITY DEFINER auth trigger supports revoking authenticated profile INSERT, but test a new signup on a disposable staging project first.
 4. Verify manager ownership and admin checks against live function definitions.
 5. Test signup, customer checkout, manager/admin decisions, cancellation, stock decrement, and existing delivery status updates on staging.
-6. Do not apply the draft to production based solely on this CSV.
+6. Do not apply the draft to production based solely on these CSVs.
 
-## Immediate read-only query: auth profile trigger
+## Verified auth profile trigger
+The user's read-only export returned:
+- Trigger: `on_auth_user_created`
+- Definition: AFTER INSERT ON `auth.users`, EXECUTE FUNCTION `handle_new_user()`
+- Function: `public.handle_new_user()`
+- `security_definer = true`
+- `function_settings = ["search_path=\\""]`
+- Function inserts `(id, full_name, app_role, account_status)` into `public.profiles`, with values `(new.id, coalesce(new.raw_user_meta_data->>'full_name',''), 'customer', 'active')`, and `ON CONFLICT (id) DO NOTHING`.
 
-```sql
-SELECT
-  t.tgname AS trigger_name,
-  pg_get_triggerdef(t.oid, true) AS trigger_definition,
-  p.oid::regprocedure AS function_signature,
-  p.prosecdef AS security_definer,
-  p.proconfig AS function_settings,
-  pg_get_functiondef(p.oid) AS function_definition
-FROM pg_trigger t
-JOIN pg_class c ON c.oid = t.tgrelid
-JOIN pg_namespace n ON n.oid = c.relnamespace
-JOIN pg_proc p ON p.oid = t.tgfoid
-WHERE n.nspname = 'auth'
-  AND c.relname = 'users'
-  AND NOT t.tgisinternal;
-```
-
-This query is read-only. Review it before changing profile INSERT privileges.
