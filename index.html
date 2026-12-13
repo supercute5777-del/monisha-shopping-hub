@@ -346,6 +346,19 @@ let mshManagerShop=null;
 const MSH_CLAIM_FUNCTION_SLUG='claim-approved-shop';
 function renderManagerAuth(){
  const v=document.getElementById('view');
+ const hashParams=new URLSearchParams(location.hash.replace(/^#/,''));
+ const recoveryToken=hashParams.get('access_token');
+ const recoveryMode=hashParams.get('type')==='recovery'&&!!recoveryToken;
+ if(recoveryMode){
+  v.innerHTML='<button class="small outline" onclick="history.replaceState(null,\'\',location.pathname+\'?tab=manager\');renderManagerAuth()">← Manager Login</button>'+
+  '<div class="section">🔐 নতুন Manager Password সেট করুন</div>'+
+  '<div class="panel"><form onsubmit="managerAuthSubmit(event,\'recovery-update\')">'+
+  '<label>নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)</label><input class="field" name="password" type="password" minlength="8" autocomplete="new-password" required>'+
+  '<label>নতুন পাসওয়ার্ড আবার লিখুন</label><input class="field" name="confirm_password" type="password" minlength="8" autocomplete="new-password" required>'+
+  '<button type="submit" style="width:100%">পাসওয়ার্ড পরিবর্তন করুন</button></form></div>'+
+  '<div class="notice" id="managerAuthStatus" role="status">দুটি ঘরে একই নতুন পাসওয়ার্ড লিখুন।</div>';
+  return;
+ }
  v.innerHTML='<button class="small outline" onclick="go(\'account\')">← অ্যাকাউন্টে ফিরুন</button>'+
  '<div class="section">🏪 নিরাপদ Shop Manager Account</div>'+
  '<div class="notice">Admin অনুমোদিত Application-এ দেওয়া একই ইমেল ব্যবহার করুন। Sign Up-এর পর ইমেল Verify করে Sign In করুন। শুধু Approved Application-ই Claim করা যাবে।</div>'+
@@ -358,7 +371,10 @@ function renderManagerAuth(){
  '<label>ইমেল</label><input class="field" name="email" type="email" autocomplete="email" required>'+
  '<label>পাসওয়ার্ড</label><input class="field" name="password" type="password" autocomplete="current-password" required>'+
  '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="remember_device" checked> এই ডিভাইসে লগইন মনে রাখুন</label>'+
- '<button type="submit" style="width:100%">সাইন ইন ও দোকান Claim করুন</button></form></div>'+
+ '<button type="submit" style="width:100%">সাইন ইন ও দোকান Claim করুন</button></form>'+
+ '<form onsubmit="managerAuthSubmit(event,\'recovery-send\')" style="margin-top:14px"><label>পাসওয়ার্ড ভুলে গেছেন? ইমেল দিয়ে রিসেট লিংক নিন</label>'+
+ '<input class="field" name="email" type="email" autocomplete="email" placeholder="Manager Account-এর ইমেল" required>'+
+ '<button class="small outline" type="submit" style="width:100%">Forgot Password / রিসেট লিংক পাঠান</button></form></div>'+
  '<div class="notice" id="managerAuthStatus" role="status">আপনার পাসওয়ার্ড কাউকে দেবেন না।</div>';
 }
 async function managerAuthSubmit(e,mode){
@@ -367,6 +383,37 @@ async function managerAuthSubmit(e,mode){
  const email=String(f.get('email')||'').trim().toLowerCase();
  const password=String(f.get('password')||'');
  const fullName=String(f.get('full_name')||'').trim();
+ if(mode==='recovery-send'){
+  const status=document.getElementById('managerAuthStatus'),button=e.target.querySelector('button[type="submit"]');
+  if(button){button.disabled=true;button.textContent='রিসেট লিংক পাঠানো হচ্ছে…';}
+  try{
+   const redirectTo=location.origin+location.pathname+'?tab=manager';
+   const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/recover?redirect_to='+encodeURIComponent(redirectTo),{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({email})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.msg||data.message||data.error_description||data.error||('HTTP '+response.status));
+   if(status)status.textContent='যদি এই ইমেলে Manager Account থাকে, Supabase একটি Password Reset Link পাঠাবে। Inbox ও Spam ফোল্ডার দেখুন।';
+  }catch(err){if(status)status.textContent='রিসেট লিংক পাঠানো যায়নি: '+err.message;}
+  finally{if(button){button.disabled=false;button.textContent='Forgot Password / রিসেট লিংক পাঠান';}}
+  return;
+ }
+ if(mode==='recovery-update'){
+  const status=document.getElementById('managerAuthStatus'),button=e.target.querySelector('button[type="submit"]');
+  const confirmPassword=String(f.get('confirm_password')||'');
+  const token=new URLSearchParams(location.hash.replace(/^#/,'')).get('access_token');
+  if(password.length<8||password!==confirmPassword){if(status)status.textContent='দুটি পাসওয়ার্ড এক হতে হবে এবং কমপক্ষে ৮ অক্ষরের হতে হবে।';return;}
+  if(!token){if(status)status.textContent='Reset session পাওয়া যায়নি। ইমেল থেকে নতুন Reset Link নিন।';return;}
+  if(button){button.disabled=true;button.textContent='পাসওয়ার্ড পরিবর্তন হচ্ছে…';}
+  try{
+   const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/user',{method:'PUT',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({password})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.msg||data.message||data.error_description||data.error||('HTTP '+response.status));
+   history.replaceState(null,'',location.pathname+'?tab=manager');
+   if(status)status.textContent='পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে। এবার নতুন পাসওয়ার্ড দিয়ে Sign In করুন।';
+   setTimeout(()=>renderManagerAuth(),900);
+  }catch(err){if(status)status.textContent='পাসওয়ার্ড পরিবর্তন হয়নি: '+err.message;}
+  finally{if(button){button.disabled=false;button.textContent='পাসওয়ার্ড পরিবর্তন করুন';}}
+  return;
+ }
  const status=document.getElementById('managerAuthStatus');
  const button=e.target.querySelector('button[type="submit"]');
  if(button){button.disabled=true;button.textContent='অপেক্ষা করুন…';}
