@@ -40,12 +40,18 @@ label{font-weight:650;font-size:14px}
 <div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">লগআউট</button></div></div>
 <nav class="row" style="margin:14px 0">
 <button class="secondary" data-admin-tab="shops">🏪 দোকানের আবেদন</button>
+<button class="secondary" data-admin-tab="approvedShops">🏬 অনুমোদিত দোকান</button>
 <button class="secondary" data-admin-tab="products">🛍️ পণ্যের অনুমোদন</button>
 <button class="secondary" data-admin-tab="orders">📦 COD অর্ডার</button>
 </nav>
 <section id="adminTabShops">
 <div class="row"><h2>⏳ নতুন দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div><div id="applications"></div>
 <div class="row"><h3>📁 পূর্বের সিদ্ধান্ত হওয়া আবেদন</h3><span id="reviewedCount" class="tag">০টি</span></div><div id="reviewedApplications"></div>
+</section>
+<section id="adminTabApprovedShops" class="hidden">
+<div class="row"><h2>🏬 অনুমোদিত দোকান পরিচালনা</h2><span id="approvedShopCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">দোকান Suspend করলে গ্রাহকের Catalogue থেকে লুকানো হবে। পরে চাইলে আবার চালু করতে পারবেন; পুরোনো তথ্য ও অর্ডার মুছবে না।</p>
+<div id="approvedShops"></div>
 </section>
 <section id="adminTabProducts" class="hidden">
 <div class="row"><h2>🛍️ নতুন পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
@@ -68,7 +74,7 @@ function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
-function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadPendingProducts();loadCodOrders();}}
+function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();}}
 function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' ('+Math.round(ms/1000)+' সেকেন্ডে উত্তর আসেনি)')),ms)})]).finally(()=>clearTimeout(timer))}
 async function checkSession(){try{const {data,error}=await withTimeout(client.auth.getSession(),12000,'Supabase Session যাচাই');if(error)throw error;showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Supabase সংযোগে উত্তর পাওয়া যাচ্ছে না: '+(error.message||error)+'। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')}}
 $('passwordForm').addEventListener('submit',async e=>{
@@ -104,9 +110,36 @@ async function loadApplications(){
  say('দোকানের আবেদন আলাদা তালিকায় সাজানো হয়েছে।');
 }
 function showAdminTab(name){
- ['shops','products','orders'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
+ ['shops','approvedShops','products','orders'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
  document.querySelectorAll('[data-admin-tab]').forEach(button=>button.classList.toggle('secondary',button.dataset.adminTab!==name));
 }
+async function loadApprovedShops(){
+ const box=$('approvedShops');if(!box)return;
+ box.innerHTML='<div class="panel">অনুমোদিত দোকান লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('shops').select('id,shop_name,description,phone,address,approval_status,created_at').in('approval_status',['approved','suspended']).order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="panel">দোকানের তালিকা লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('approvedShopCount').textContent='ত্রুটি';return;}
+ $('approvedShopCount').textContent=bn(data.length)+'টি দোকান';
+ box.innerHTML=data.length?data.map(shop=>{
+  const id=escapeHtml(shop.id),suspended=shop.approval_status==='suspended';
+  const details=[['ফোন',shop.phone],['ঠিকানা',shop.address],['বিবরণ',shop.description]];
+  return '<article class="application"><div class="row"><b>'+escapeHtml(shop.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+(suspended?'Suspended':'Approved')+'</span></div>'+
+   details.filter(x=>x[1]).map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+
+   '<div class="row"><button class="'+(suspended?'':'danger')+'" data-shop-id="'+id+'" data-shop-action="'+(suspended?'approved':'suspended')+'">'+(suspended?'দোকান আবার চালু করুন':'দোকান Suspend করুন')+'</button></div></article>';
+ }).join(''):'<div class="panel">এখন কোনো Approved বা Suspended দোকান নেই।</div>';
+ box.querySelectorAll('button[data-shop-id]').forEach(b=>b.addEventListener('click',()=>setShopStatus(b.dataset.shopId,b.dataset.shopAction)));
+}
+async function setShopStatus(id,status){
+ const suspend=status==='suspended';
+ const note=suspend?prompt('দোকান Suspend করার কারণ লিখুন (ঐচ্ছিক):'):null;
+ if(suspend&&note===null)return;
+ const verb=suspend?'Suspend':'আবার চালু';
+ if(!confirm('এই দোকানটি '+verb+' করবেন?'))return;
+ say('দোকানের অবস্থা পরিবর্তন হচ্ছে…');
+ const {data,error}=await client.rpc('admin_set_shop_approval_status',{p_shop_id:id,p_status:status,p_admin_note:note||null});
+ if(error){say('দোকানের অবস্থা পরিবর্তন হয়নি: '+error.message+'। Staging migration প্রয়োগ হয়েছে কি না যাচাই করুন।');return;}
+ say('দোকানের অবস্থা পরিবর্তন সফল।');await loadApprovedShops();
+}
+
 document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>showAdminTab(button.dataset.adminTab)));
 async function loadPendingProducts(){
  $('products').innerHTML='<div class="panel">Pending পণ্য লোড হচ্ছে…</div>';
@@ -147,7 +180,7 @@ async function review(id,status){
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
  say('সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadApplications();
 }
-$('refresh').addEventListener('click',()=>{loadApplications();loadPendingProducts();});
+$('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();});
 $('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
 
 async function loadCodOrders(){
