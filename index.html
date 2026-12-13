@@ -433,21 +433,22 @@ async function mshLoadManagerCodOrders(){
  if(!box||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
  box.textContent='দোকানের COD অর্ডার লোড হচ্ছে…';
  try{
-  const fields='id,customer_name_snapshot,customer_phone_snapshot,delivery_address,delivery_latitude,delivery_longitude,subtotal,delivery_fee,shop_availability_decision,admin_order_decision,customer_confirmation_status,order_status,created_at';
+  // Read only columns confirmed to exist in the currently deployed database.
+  // Snapshot/decision columns belong to the COD workflow migration and are not live yet.
+  const fields='id,customer_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,created_at';
   const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
   box.innerHTML=rows.length?rows.map(o=>{
-   const id=mshEscape(o.id),hasGps=Number.isFinite(Number(o.delivery_latitude))&&Number.isFinite(Number(o.delivery_longitude));
+   const id=mshEscape(o.id),hasGps=o.delivery_latitude!==null&&o.delivery_longitude!==null&&Number.isFinite(Number(o.delivery_latitude))&&Number.isFinite(Number(o.delivery_longitude));
    const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 গ্রাহকের লোকেশন</a>':'GPS নেই';
-   const canDecide=!o.shop_availability_decision&&o.customer_confirmation_status==='pending';
+   const created=o.created_at?new Date(o.created_at).toLocaleString('bn-IN'):'';
    return '<div style="padding:12px 0;border-bottom:1px solid #eee"><b>অর্ডার #'+id.slice(0,8)+'</b>'+
-    '<div class="muted">'+mshEscape(o.customer_name_snapshot||'')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'')+'<br>'+gps+'</div>'+
-    '<div class="statusline">আপনার সিদ্ধান্ত: '+mshEscape(o.shop_availability_decision||'অপেক্ষমাণ')+' · Admin: '+mshEscape(o.admin_order_decision||'অপেক্ষমাণ')+'</div>'+
-    '<div class="muted">অর্ডার: '+mshEscape(o.customer_confirmation_status||'pending')+'</div>'+
-    (canDecide?'<button class="small" data-shop-order="'+id+'" data-shop-decision="available">Available / Confirm</button> <button class="small outline" data-shop-order="'+id+'" data-shop-decision="unavailable">Not Available</button>':'')+
+    '<div class="muted">গ্রাহক ID: '+mshEscape(o.customer_id||'')+'<br>'+mshEscape(o.delivery_address||'')+'<br>'+gps+'</div>'+
+    '<div class="statusline">অর্ডারের অবস্থা: '+mshEscape(o.order_status||'')+' · পেমেন্ট: '+mshEscape(o.payment_status||'pending')+'</div>'+
+    '<div class="muted">পণ্যের মূল্য ₹'+mshEscape(o.subtotal)+' · ডেলিভারি ₹'+mshEscape(o.delivery_fee)+' · মোট ₹'+mshEscape(o.total_amount)+'<br>'+mshEscape(created)+'</div>'+
+    '<div class="notice">অর্ডার দেখা যাচ্ছে। Manager-এর Available/Not Available সিদ্ধান্ত চালু করতে COD workflow database migration সম্পন্ন করতে হবে।</div>'+
     '</div>';
   }).join(''):'এখনও কোনো COD অর্ডার নেই।';
-  box.querySelectorAll('button[data-shop-order]').forEach(b=>b.addEventListener('click',()=>mshShopDecideCodOrder(b.dataset.shopOrder,b.dataset.shopDecision)));
  }catch(err){box.textContent='অর্ডার লোড হয়নি: '+err.message;}
 }
 async function mshShopDecideCodOrder(id,decision){
