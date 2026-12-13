@@ -5,7 +5,7 @@
  const hash=location.hash||'';
  const h=new URLSearchParams(hash.startsWith('#')?hash.slice(1):hash);
  const q=new URLSearchParams(location.search);
- if(h.get('type')==='recovery'||q.get('type')==='recovery'){
+ if((h.get('type')==='recovery'||q.get('type')==='recovery')&&q.get('tab')!=='manager'){
   const target=new URL('/admin.html',location.origin);
   target.search=location.search;
   target.hash=hash;
@@ -678,5 +678,5 @@ render=function(){
  }
 };
 
-if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();mshRestoreManagerSession();mshRestoreCustomerSession();if(new URLSearchParams(location.search).get('tab')==='orders')go('orders');
+if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();mshRestoreManagerSession();mshRestoreCustomerSession();const initialTab=new URLSearchParams(location.search).get('tab');if(initialTab==='manager'){tab='manager';renderManagerAuth();}else if(initialTab==='orders'){go('orders');}
 </script></body></html>
