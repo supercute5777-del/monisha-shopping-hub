@@ -467,11 +467,12 @@ async function mshLoadManagerProducts(){
  if(!box||!managerUser?.shopId)return;
  box.textContent='পণ্যের তালিকা লোড হচ্ছে…';
  try{
-  const rows=await mshManagerApi('/rest/v1/products?select=id,name,category,description,cost_price,selling_price,stock_quantity,approval_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
+  const rows=await mshManagerApi('/rest/v1/products?select=id,name,category,description,cost_price,selling_price,stock_quantity,image_urls,approval_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
   if(!Array.isArray(rows))throw new Error('পণ্যের তালিকা সঠিক নয়।');
   box.innerHTML=rows.length?rows.map(p=>{
    const id=mshEscape(p.id),approved=p.approval_status==='approved';
-   return '<div style="padding:12px 0;border-bottom:1px solid #eee"><b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+
+   const images=Array.isArray(p.image_urls)?p.image_urls.slice(0,5).map(url=>{const safe=mshSafeImage(url);if(!safe)return '';try{const parsed=new URL(safe);if(parsed.origin!==MSH_SUPABASE_URL||!parsed.pathname.startsWith('/storage/v1/object/public/product-images/'))return '';}catch(e){return '';}return '<img src="'+mshEscape(safe)+'" alt="'+mshEscape(p.name)+'" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid #e9e4f2">';}).filter(Boolean).join(''):'';
+   return '<div style="padding:12px 0;border-bottom:1px solid #eee">'+(images?'<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:10px">'+images+'</div>':'<div class="muted" style="margin-bottom:8px">কোনো ছবি যোগ করা হয়নি।</div>')+'<b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+
    '<form class="panel" style="margin-top:10px" onsubmit="mshUpdateManagerProduct(event)" data-product-id="'+id+'">'+
    (approved?'<div class="muted">অনুমোদিত পণ্যের নাম ও দাম পরিবর্তন করতে Admin-এর পুনরায় যাচাই প্রয়োজন। আপাতত শুধু স্টক আপডেট করা যাবে।</div>':
    '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" value="'+mshEscape(p.name)+'" required>'+
