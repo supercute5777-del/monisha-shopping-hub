@@ -509,7 +509,7 @@ async function mshReplaceManagerProductImages(e){
    urls.push(MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+path.split('/').map(encodeURIComponent).join('/'));
   }
   const productId=form.dataset.productId;
-  const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({image_urls:urls,approval_status:'pending'})});
+  const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({image_urls:urls})});
   if(!Array.isArray(rows)||rows.length!==1)throw new Error('ছবি সংরক্ষণ নিশ্চিত করা যায়নি।');
   status.textContent='নতুন ছবি সংরক্ষিত হয়েছে। ছবির পরিবর্তন Admin পুনরায় যাচাই করবেন।';
   await mshLoadManagerProducts();
