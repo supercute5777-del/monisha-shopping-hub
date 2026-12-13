@@ -481,10 +481,44 @@ async function mshLoadManagerProducts(){
    '<label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" value="'+mshEscape(p.cost_price??0)+'" required>'+
    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" value="'+mshEscape(p.selling_price)+'" required>')+
    '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required>'+
-   '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form></div>';
+   '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form>'+
+   '<form class="panel" style="margin-top:8px" data-product-id="'+id+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ পণ্যের ছবি পরিবর্তন</b><div class="muted">নতুন ১–৫টি ছবি দিলে আগের ছবির জায়গায় নতুন ছবিগুলো বসবে। ছবি বদলালে Admin পুনরায় Approval দেবেন।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form></div>';
   }).join(''):'এখনও কোনো পণ্য জমা দেওয়া হয়নি।';
  }catch(err){box.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;}
 }
+async function mshReplaceManagerProductImages(e){
+ e.preventDefault();
+ const form=e.currentTarget,status=form.querySelector('[data-image-status]'),button=form.querySelector('button[type="submit"]');
+ if(!managerUser?.shopId||!mshManagerSession?.accessToken){status.textContent='Manager session নেই। আবার Sign In করুন।';return;}
+ const files=Array.from(form.querySelector('input[type="file"]').files||[]);
+ if(!files.length){status.textContent='আগে নতুন ছবি নির্বাচন করুন।';return;}
+ if(files.length>5){status.textContent='সর্বোচ্চ ৫টি ছবি নির্বাচন করুন।';return;}
+ if(files.some(file=>file.size>5*1024*1024)){status.textContent='প্রতিটি ছবির সাইজ সর্বোচ্চ 5 MB হতে পারবে।';return;}
+ if(files.some(file=>!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type))){status.textContent='শুধু JPEG, PNG, WebP অথবা AVIF ছবি নির্বাচন করুন।';return;}
+ button.disabled=true;status.textContent='নতুন ছবি আপলোড হচ্ছে…';
+ const uploaded=[];
+ try{
+  const urls=[];
+  for(const file of files){
+   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif'}[file.type];
+   const path=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
+   const response=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+path,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':file.type,'x-upsert':'false'},body:file});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.message||data.error||('ছবি আপলোড ব্যর্থ: HTTP '+response.status));
+   uploaded.push(path);
+   urls.push(MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+path.split('/').map(encodeURIComponent).join('/'));
+  }
+  const productId=form.dataset.productId;
+  const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({image_urls:urls,approval_status:'pending'})});
+  if(!Array.isArray(rows)||rows.length!==1)throw new Error('ছবি সংরক্ষণ নিশ্চিত করা যায়নি।');
+  status.textContent='নতুন ছবি সংরক্ষিত হয়েছে। ছবির পরিবর্তন Admin পুনরায় যাচাই করবেন।';
+  await mshLoadManagerProducts();
+ }catch(err){
+  for(const path of uploaded){try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+path.split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){}}
+  status.textContent='ছবি পরিবর্তন হয়নি: '+err.message;
+ }finally{button.disabled=false;}
+}
+
 async function mshUpdateManagerProduct(e){
  e.preventDefault();
  const form=e.currentTarget,status=form.querySelector('[data-update-status]'),button=form.querySelector('button[type="submit"]');
