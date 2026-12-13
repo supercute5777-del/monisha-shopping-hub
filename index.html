@@ -314,7 +314,17 @@ async function startDeliveryTracking(orderId){
  await renderDelivery();
 }
 function stopDeliveryTracking(){if(activeWatchId!==null){navigator.geolocation.clearWatch(activeWatchId);activeWatchId=null;}}
-function finishDelivery(orderId){alert('নিরাপদ Server-side OTP যাচাই ও Customer OTP প্রদর্শন এখনও তৈরি হয়নি। এই Order-টি এখানে সম্পন্ন করা যাবে না।');}
+async function finishDelivery(orderId){
+ const otp=prompt('Customer-এর কাছ থেকে ৬ সংখ্যার Delivery OTP নিন:');
+ if(otp===null)return;
+ if(!/^\\d{6}$/.test(otp.trim())){alert('সঠিক ৬ সংখ্যার OTP দিন।');return;}
+ try{
+  await mshDeliveryRpc('delivery_partner_complete_with_otp',{p_order_id:orderId,p_otp:otp.trim()});
+  stopDeliveryTracking();
+  alert('OTP যাচাই সফল। Order Delivered হয়েছে এবং Partner Payout Pending হিসেবে তৈরি হয়েছে।');
+  await renderDelivery();
+ }catch(err){alert('Delivery সম্পন্ন হয়নি: '+err.message);}
+}
 async function renderDelivery(){
  const v=document.getElementById('view');
  if(!mshCustomerSession?.accessToken||customerUser?.role!=='delivery_partner'){
