@@ -58,3 +58,45 @@ WHERE table_schema = 'public'
   AND table_name IN ('orders','order_items','products','profiles','shops')
   AND grantee IN ('anon','authenticated')
 ORDER BY table_name, grantee, privilege_type;
+
+-- 6) Inspect the actual values already stored before changing the order_status CHECK.
+-- The migration currently replaces orders_order_status_check with a fixed list.
+-- If any existing value is outside that list, STOP and revise the migration first.
+SELECT 'orders.order_status' AS field, order_status AS stored_value, count(*) AS row_count
+FROM public.orders
+GROUP BY order_status
+UNION ALL
+SELECT 'orders.payment_method', payment_method, count(*)
+FROM public.orders
+GROUP BY payment_method
+ORDER BY field, stored_value;
+
+-- 7) Confirm the live role and approval values used by the guarded COD functions.
+SELECT 'profiles.app_role' AS field, app_role AS stored_value, count(*) AS row_count
+FROM public.profiles
+GROUP BY app_role
+UNION ALL
+SELECT 'profiles.account_status', account_status, count(*)
+FROM public.profiles
+GROUP BY account_status
+UNION ALL
+SELECT 'shops.approval_status', approval_status, count(*)
+FROM public.shops
+GROUP BY approval_status
+UNION ALL
+SELECT 'products.approval_status', approval_status, count(*)
+FROM public.products
+GROUP BY approval_status
+ORDER BY field, stored_value;
+
+-- 8) Check for orders whose product/shop linkage is missing before enabling
+-- the final confirmation revalidation logic.
+SELECT count(*) AS order_items_with_missing_product
+FROM public.order_items oi
+LEFT JOIN public.products p ON p.id = oi.product_id
+WHERE p.id IS NULL;
+
+SELECT count(*) AS products_with_missing_shop
+FROM public.products p
+LEFT JOIN public.shops s ON s.id = p.shop_id
+WHERE s.id IS NULL;
