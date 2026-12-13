@@ -85,7 +85,8 @@ async function mshSetCustomerSession(auth){
  if(!['customer','delivery_partner'].includes(profile.app_role)||profile.account_status!=='active')throw new Error('এই অ্যাকাউন্টটি সক্রিয় Customer বা Delivery Partner Account নয়।');
  mshCustomerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
  localStorage.setItem('msh_customer_auth',JSON.stringify({refresh_token:auth.refresh_token}));
- customerUser={id:profile.id,name:profile.full_name||auth.user.user_metadata?.full_name||'',phone:profile.phone||auth.user.user_metadata?.phone||'',email:auth.user.email,role:profile.app_role};\n if(profile.app_role==='delivery_partner'){deliveryUser={id:profile.id};localStorage.setItem('msh_delivery_user',JSON.stringify(deliveryUser));}else{deliveryUser=null;localStorage.removeItem('msh_delivery_user');}
+ customerUser={id:profile.id,name:profile.full_name||auth.user.user_metadata?.full_name||'',phone:profile.phone||auth.user.user_metadata?.phone||'',email:auth.user.email,role:profile.app_role};
+ if(profile.app_role==='delivery_partner'){deliveryUser={id:profile.id};localStorage.setItem('msh_delivery_user',JSON.stringify(deliveryUser));}else{deliveryUser=null;localStorage.removeItem('msh_delivery_user');}
  localStorage.setItem('msh_customer',JSON.stringify(customerUser));
 }
 async function mshRestoreCustomerSession(){
