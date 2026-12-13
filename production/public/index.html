@@ -698,6 +698,15 @@ async function mshLoadManagerProducts(){
   ['pending','approved','images'].forEach(key=>{const el=document.querySelector('[data-manager-count="'+key+'"]');if(el)el.textContent=counts[key];});
  }catch(err){pendingBox.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;approvedBox.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;imageBox.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;}
 }
+function mshToggleManagerProductForm(){
+ const wrap=document.getElementById('managerProductFormWrap');
+ const button=document.getElementById('managerProductFormToggle');
+ if(!wrap||!button)return;
+ const opening=wrap.classList.contains('hide');
+ wrap.classList.toggle('hide',!opening);
+ button.setAttribute('aria-expanded',opening?'true':'false');
+ button.textContent=opening?'✖ পণ্য যোগ করার ফর্ম বন্ধ করুন':'➕ নতুন পণ্য যোগ করুন';
+}
 function mshManagerProductSection(name){
  document.querySelectorAll('[data-manager-product-panel]').forEach(el=>el.classList.toggle('hide',el.dataset.managerProductPanel!==name));
  document.querySelectorAll('[data-manager-product-tab]').forEach(el=>{const active=el.dataset.managerProductTab===name;el.classList.toggle('active',active);el.setAttribute('aria-pressed',active?'true':'false');});
@@ -803,7 +812,9 @@ render=function(){
    '<div class="panel"><b>'+mshEscape(managerUser.shopName||'Approved Shop')+'</b>'+
    '<div class="muted">Verified Account: '+mshEscape(managerUser.email||'')+'</div>'+
    '<div class="statusline">Supabase Auth ও Approved Shop Claim সফল হয়েছে।</div></div>'+
-   '<div class="section">➕ নতুন পণ্য জমা দিন</div>'+
+   '<div class="section">➕ পণ্য ব্যবস্থাপনা</div>'+
+   '<div class="panel"><button type="button" class="outline" style="width:100%;text-align:left" id="managerProductFormToggle" aria-expanded="false" onclick="mshToggleManagerProductForm()">➕ নতুন পণ্য যোগ করুন</button><div class="muted">নতুন পণ্যের সম্পূর্ণ ফর্ম খুলতে এখানে চাপ দিন।</div></div>'+
+   '<div id="managerProductFormWrap" class="hide">'+
    '<div class="notice">আপনার পণ্য প্রথমে Pending হবে। Admin অনুমোদন না দেওয়া পর্যন্ত Guest Catalogue-এ দেখা যাবে না।</div>'+
    '<form class="panel" id="managerProductForm" onsubmit="mshSubmitManagerProduct(event)">'+
    '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" required>'+
@@ -815,7 +826,7 @@ render=function(){
    '<label>পণ্যের ছবি (ঐচ্ছিক · সর্বোচ্চ ৫টি, প্রতিটি 5 MB)</label><input class="field" name="image_files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple>'+
    '<label><input type="checkbox" name="quality_declaration" required> পণ্যের তথ্য ও গুণমান সঠিক বলে ঘোষণা করছি</label>'+
    '<button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>'+
-   '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
+   '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form></div>'+
    '<div class="section">📦 পণ্যের ব্যবস্থাপনা</div>'+
    '<div class="grid" style="margin-bottom:12px">'+
    '<button type="button" class="outline" data-manager-product-tab="pending" onclick="mshManagerProductSection(\'pending\')" aria-pressed="false">🕒 Pending পণ্য <b data-manager-count="pending">0</b></button>'+
