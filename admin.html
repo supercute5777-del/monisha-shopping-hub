@@ -59,7 +59,8 @@ function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
 function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadPendingProducts();loadCodOrders();}}
-async function checkSession(){const {data,error}=await client.auth.getSession();if(error){say('Session যাচাই ব্যর্থ: '+error.message);return;}showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}
+function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' ('+Math.round(ms/1000)+' সেকেন্ডে উত্তর আসেনি)')),ms)})]).finally(()=>clearTimeout(timer))}
+async function checkSession(){try{const {data,error}=await withTimeout(client.auth.getSession(),12000,'Supabase Session যাচাই');if(error)throw error;showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Supabase সংযোগে উত্তর পাওয়া যাচ্ছে না: '+(error.message||error)+'। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')}}
 $('passwordForm').addEventListener('submit',async e=>{
  e.preventDefault();const f=new FormData(e.currentTarget);const password=String(f.get('password')||'');const confirmPassword=String(f.get('confirmPassword')||'');
  if(password.length<8){say('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
@@ -71,7 +72,7 @@ $('passwordForm').addEventListener('submit',async e=>{
  const {data:sessionData}=await client.auth.getSession();showSession(sessionData.session);
 });
 client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')showRecovery();});
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');const {data,error}=await client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error){say('লগইন ব্যর্থ: '+error.message);return;}showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')});
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');try{const {data,error}=await withTimeout(client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')}),15000,'Admin লগইন');if(error)throw error;showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')}catch(error){say('লগইন সম্পন্ন হয়নি: '+(error.message||error)+'। পাসওয়ার্ড/সংযোগ যাচাই করুন।')}});
 $('forgotPassword').addEventListener('click',async()=>{const email=$('loginForm').elements.email.value.trim();if(!email){say('প্রথমে ইমেইল ঘরে Admin ইমেইল লিখুন।');$('loginForm').elements.email.focus();return;}say('পাসওয়ার্ড রিসেট ইমেইল পাঠানো হচ্ছে…');const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/admin.html'});if(error){say('রিসেট ইমেইল পাঠানো যায়নি: '+error.message+' — বারবার চেষ্টা না করে কিছুক্ষণ অপেক্ষা করুন।');return;}say('রিসেট লিংক পাঠানো হয়েছে। ইমেইল খুলে Reset password চাপুন; এই Admin পেজে নতুন পাসওয়ার্ডের ফর্ম আসবে।');});
 async function loadApplications(){
  $('applications').innerHTML='<div class="panel">আবেদন লোড হচ্ছে…</div>';
