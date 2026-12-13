@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5b3cc4">
+<title>Monisha Shopping Hub — Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--p:#5b3cc4;--ink:#201b2e;--muted:#716b7d;--bg:#f6f4fb;--line:#e9e4f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,'Noto Sans Bengali',sans-serif}
+main{max-width:760px;margin:auto;padding:18px 14px 48px}.head{background:linear-gradient(135deg,#5134b5,#8568e8);color:white;padding:20px;border-radius:18px}
+h1{font-size:21px;margin:0}.sub{opacity:.9;font-size:13px;margin-top:5px}
+.panel,.application{background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;margin:13px 0}
+input,button,textarea{font:inherit}input{width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px}
+button{border:0;border-radius:10px;padding:10px 13px;background:var(--p);color:white;font-weight:650}button.secondary{background:#fff;color:var(--p);border:1px solid #d8cef6}button.danger{background:#a52d3a}button:disabled{opacity:.55}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.muted{color:var(--muted);font-size:13px}.status{background:#f0ebfb;border-radius:9px;padding:10px;margin:10px 0;font-size:13px;white-space:pre-wrap}
+.hidden{display:none}.tag{font-size:12px;padding:4px 8px;border-radius:99px;background:#fff2d9;color:#895900}
+label{font-weight:650;font-size:14px}
+</style>
+</head>
+<body><main>
+<header class="head"><h1>🛡️ Monisha Shopping Hub — Admin</h1><div class="sub">দোকানের আবেদন যাচাই ও সিদ্ধান্ত</div></header>
+<div id="message" class="status">Supabase-এ নিরাপদে সংযোগের চেষ্টা করা হচ্ছে…</div>
+<section id="login" class="panel hidden">
+<h2>Admin লগইন</h2><p class="muted">শুধু Supabase Auth-এ আগে থেকে তৈরি Admin অ্যাকাউন্ট ব্যবহার করুন। এখানে নতুন Admin তৈরি করা যাবে না।</p>
+<form id="loginForm"><label>ইমেইল</label><input name="email" type="email" autocomplete="username" required><label>পাসওয়ার্ড</label><input name="password" type="password" autocomplete="current-password" required><button>নিরাপদে লগইন</button></form>
+<button type="button" class="secondary" id="forgotPassword">পাসওয়ার্ড ভুলে গেছেন? রিসেট লিংক পাঠান</button>
+</section>
+<section id="passwordReset" class="panel hidden">
+<h2>নতুন পাসওয়ার্ড সেট করুন</h2>
+<p class="muted">নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন এবং নিশ্চিত করুন।</p>
+<form id="passwordForm">
+<label>নতুন পাসওয়ার্ড</label><input name="password" type="password" autocomplete="new-password" minlength="8" required>
+<label>পাসওয়ার্ড নিশ্চিত করুন</label><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+<button>পাসওয়ার্ড সংরক্ষণ</button>
+</form>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">লগআউট</button></div></div>
+<nav class="row" style="margin:14px 0">
+<button class="secondary" data-admin-tab="shops">🏪 দোকানের আবেদন</button>
+<button class="secondary" data-admin-tab="approvedShops">🏬 অনুমোদিত দোকান</button>
+<button class="secondary" data-admin-tab="products">🛍️ পণ্যের অনুমোদন</button>
+<button class="secondary" data-admin-tab="orders">📦 COD অর্ডার</button>
+<button class="secondary" data-admin-tab="delivery">🚴 Delivery Partner</button>
+</nav>
+<section id="adminTabShops">
+<div class="row"><h2>⏳ নতুন দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div><div id="applications"></div>
+<div class="row"><h3>📁 পূর্বের সিদ্ধান্ত হওয়া আবেদন</h3><span id="reviewedCount" class="tag">০টি</span></div><div id="reviewedApplications"></div>
+</section>
+<section id="adminTabApprovedShops" class="hidden">
+<div class="row"><h2>🏬 অনুমোদিত দোকান পরিচালনা</h2><span id="approvedShopCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">দোকান Suspend করলে গ্রাহকের Catalogue থেকে লুকানো হবে। পরে চাইলে আবার চালু করতে পারবেন; পুরোনো তথ্য ও অর্ডার মুছবে না।</p>
+<div id="approvedShops"></div>
+</section>
+<section id="adminTabProducts" class="hidden">
+<div class="row"><h2>🛍️ নতুন পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
+<p class="muted">শুধু Pending নতুন পণ্য এখানে আসবে। অনুমোদিত পণ্য এই তালিকায় থাকবে না।</p><div id="products"></div>
+</section>
+<section id="adminTabDelivery" class="hidden">
+<div class="row"><h2>🚴 Delivery Partner পরিচালনা</h2><span id="deliveryPartnerCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">নতুন আবেদন যাচাই করুন। অনুমোদিত ও Online Partner-কে eligible COD Order-এর Offer পাঠান।</p>
+<div id="deliveryPartners"></div>
+<div class="panel">
+<h3>📨 নতুন Delivery Offer পাঠান</h3>
+<label>Eligible COD Order</label><select id="deliveryOrderSelect" style="width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px"></select>
+<label>Approved Online Partner</label><select id="deliveryPartnerSelect" style="width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px"></select>
+<label>Delivery Fee (₹)</label><input id="deliveryOfferFee" type="number" min="0" max="100000" step="0.01" value="30">
+<button id="sendDeliveryOffer">Offer পাঠান</button>
+<div class="muted" id="deliveryOfferStatus"></div>
+</div>
+</section>
+<section id="adminTabOrders" class="hidden">
+<div class="row"><h2>📦 COD অর্ডার যাচাই</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">দোকানদারের availability এবং Admin সিদ্ধান্ত—দুটিই না হওয়া পর্যন্ত গ্রাহকের অর্ডার চূড়ান্ত হবে না। GPS পিন খুলে দূরত্ব দেখে ডেলিভারি চার্জ নির্ধারণ করুন।</p><div id="codOrders"></div>
+</section>
+
+</section>
+</main>
+<script>
+const SUPABASE_URL='https://ssmmwvzmrxmpvteamhgo.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_T-FniBYJwyE5cx3YQ0Oilg_u8CGzy7d';
+const ADMIN_RECOVERY_REDIRECT='https://monisha-shopping-hub-production.supercute5777.workers.dev/admin.html';
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=id=>document.getElementById(id);
+function say(s){$('message').textContent=s}
+function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
+function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();}}
+function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' ('+Math.round(ms/1000)+' সেকেন্ডে উত্তর আসেনি)')),ms)})]).finally(()=>clearTimeout(timer))}
+async function checkSession(){try{const {data,error}=await withTimeout(client.auth.getSession(),12000,'Supabase Session যাচাই');if(error)throw error;showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Supabase সংযোগে উত্তর পাওয়া যাচ্ছে না: '+(error.message||error)+'। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')}}
+$('passwordForm').addEventListener('submit',async e=>{
+ e.preventDefault();const f=new FormData(e.currentTarget);const password=String(f.get('password')||'');const confirmPassword=String(f.get('confirmPassword')||'');
+ if(password.length<8){say('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
+ if(password!==confirmPassword){say('দুটি পাসওয়ার্ড মিলছে না।');return;}
+ say('নতুন পাসওয়ার্ড সংরক্ষণ হচ্ছে…');
+ const {data,error}=await client.auth.updateUser({password});
+ if(error){say('পাসওয়ার্ড আপডেট হয়নি: '+error.message);return;}
+ e.currentTarget.reset();say('পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে। এখন Admin ড্যাশবোর্ড খুলছে।');
+ const {data:sessionData}=await client.auth.getSession();showSession(sessionData.session);
+});
+client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')showRecovery();});
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');try{const {data,error}=await withTimeout(client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')}),15000,'Admin লগইন');if(error)throw error;showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')}catch(error){say('লগইন সম্পন্ন হয়নি: '+(error.message||error)+'। পাসওয়ার্ড/সংযোগ যাচাই করুন।')}});
+$('forgotPassword').addEventListener('click',async()=>{const email=$('loginForm').elements.email.value.trim();if(!email){say('প্রথমে ইমেইল ঘরে Admin ইমেইল লিখুন।');$('loginForm').elements.email.focus();return;}say('পাসওয়ার্ড রিসেট ইমেইল পাঠানো হচ্ছে…');const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:ADMIN_RECOVERY_REDIRECT});if(error){say('রিসেট ইমেইল পাঠানো যায়নি: '+error.message+' — বারবার চেষ্টা না করে কিছুক্ষণ অপেক্ষা করুন।');return;}say('রিসেট লিংক পাঠানো হয়েছে। ইমেইল খুলে Reset password চাপুন; এই Admin পেজে নতুন পাসওয়ার্ডের ফর্ম আসবে।');});
+async function loadApplications(){
+ $('applications').innerHTML='<div class="panel">নতুন আবেদন লোড হচ্ছে…</div>';
+ $('reviewedApplications').innerHTML='<div class="panel">পূর্বের আবেদন লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('shop_applications').select('*').order('created_at',{ascending:false});
+ if(error){$('applications').innerHTML='<div class="panel">আবেদন দেখা যাচ্ছে না। '+escapeHtml(error.message)+'</div>';return;}
+ const pending=data.filter(a=>['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(String(a.application_status??'pending')));
+ const reviewed=data.filter(a=>!['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(String(a.application_status??'pending')));
+ $('count').textContent=bn(pending.length)+'টি অপেক্ষমাণ';$('reviewedCount').textContent=bn(reviewed.length)+'টি';
+ const card=a=>{
+  const id=escapeHtml(a.id),status=String(a.application_status??'pending');
+  const details=[['আবেদনকারী',a.applicant_name],['ফোন',a.phone],['ইমেইল',a.email],['দোকান',a.shop_name],['বিবরণ',a.description],['ঠিকানা',a.address],['জমার সময়',a.created_at]];
+  return '<article class="application"><div class="row"><b>'+escapeHtml(a.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+escapeHtml(status)+'</span></div>'+details.filter(x=>x[1]).map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+
+  (pending.includes(a)?'<div class="row"><button data-id="'+id+'" data-status="approved">অনুমোদন</button><button class="danger" data-id="'+id+'" data-status="rejected">প্রত্যাখ্যান</button></div>':'')+'</article>';
+ };
+ $('applications').innerHTML=pending.length?pending.map(card).join(''):'<div class="panel">নতুন কোনো দোকানের আবেদন নেই।</div>';
+ $('reviewedApplications').innerHTML=reviewed.length?reviewed.map(card).join(''):'<div class="panel">এখনও কোনো আবেদনের সিদ্ধান্ত হয়নি।</div>';
+ $('applications').querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click',()=>review(b.dataset.id,b.dataset.status)));
+ say('দোকানের আবেদন আলাদা তালিকায় সাজানো হয়েছে।');
+}
+function showAdminTab(name){
+ ['shops','approvedShops','products','orders','delivery'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
+ document.querySelectorAll('[data-admin-tab]').forEach(button=>button.classList.toggle('secondary',button.dataset.adminTab!==name));
+}
+async function loadApprovedShops(){
+ const box=$('approvedShops');if(!box)return;
+ box.innerHTML='<div class="panel">অনুমোদিত দোকান লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('shops').select('id,shop_name,description,phone,address,approval_status,created_at').in('approval_status',['approved','suspended']).order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="panel">দোকানের তালিকা লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('approvedShopCount').textContent='ত্রুটি';return;}
+ $('approvedShopCount').textContent=bn(data.length)+'টি দোকান';
+ box.innerHTML=data.length?data.map(shop=>{
+  const id=escapeHtml(shop.id),suspended=shop.approval_status==='suspended';
+  const details=[['ফোন',shop.phone],['ঠিকানা',shop.address],['বিবরণ',shop.description]];
+  return '<article class="application"><div class="row"><b>'+escapeHtml(shop.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+(suspended?'Suspended':'Approved')+'</span></div>'+
+   details.filter(x=>x[1]).map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+
+   '<div class="row"><button class="'+(suspended?'':'danger')+'" data-shop-id="'+id+'" data-shop-action="'+(suspended?'approved':'suspended')+'">'+(suspended?'দোকান আবার চালু করুন':'দোকান Suspend করুন')+'</button></div></article>';
+ }).join(''):'<div class="panel">এখন কোনো Approved বা Suspended দোকান নেই।</div>';
+ box.querySelectorAll('button[data-shop-id]').forEach(b=>b.addEventListener('click',()=>setShopStatus(b.dataset.shopId,b.dataset.shopAction)));
+}
+async function setShopStatus(id,status){
+ const suspend=status==='suspended';
+ const note=suspend?prompt('দোকান Suspend করার কারণ লিখুন (ঐচ্ছিক):'):null;
+ if(suspend&&note===null)return;
+ const verb=suspend?'Suspend':'আবার চালু';
+ if(!confirm('এই দোকানটি '+verb+' করবেন?'))return;
+ say('দোকানের অবস্থা পরিবর্তন হচ্ছে…');
+ const {data,error}=await client.rpc('admin_set_shop_approval_status',{p_shop_id:id,p_status:status,p_admin_note:note||null});
+ if(error){say('দোকানের অবস্থা পরিবর্তন হয়নি: '+error.message+'। Staging migration প্রয়োগ হয়েছে কি না যাচাই করুন।');return;}
+ say('দোকানের অবস্থা পরিবর্তন সফল।');await loadApprovedShops();
+}
+
+document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>showAdminTab(button.dataset.adminTab)));
+async function loadPendingProducts(){
+ $('products').innerHTML='<div class="panel">Pending পণ্য লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('products').select('*').eq('approval_status','pending').order('created_at',{ascending:false});
+ if(error){$('products').innerHTML='<div class="panel">পণ্যের তালিকা দেখা যাচ্ছে না। '+escapeHtml(error.message)+'</div>';say('Product SELECT/RLS যাচাই প্রয়োজন।');return;}
+ $('productCount').textContent=bn(data.length)+'টি অপেক্ষমাণ';
+ if(!data.length){$('products').innerHTML='<div class="panel">অনুমোদনের অপেক্ষায় কোনো পণ্য নেই।</div>';return;}
+ $('products').innerHTML=data.map(p=>{
+   const id=escapeHtml(p.id);
+   const cost=Number(p.cost_price),price=Number(p.selling_price);const margin=Number.isFinite(cost)&&Number.isFinite(price)?(price-cost):null;
+   const details=[['বিভাগ',p.category],['বিবরণ',p.description],['ক্রয়মূল্য',p.cost_price],['বিক্রয়মূল্য',p.selling_price],['প্রতি পণ্যে সম্ভাব্য মার্জিন',margin===null?'—':'₹'+margin.toFixed(2)],['স্টক',p.stock_quantity],['দোকান ID',p.shop_id]];
+   const image=Array.isArray(p.image_urls)?p.image_urls[0]:(typeof p.image_urls==='string'?p.image_urls:'');
+   const safeImage=String(image||'');
+   const imageHtml=/^https:\/\//i.test(safeImage)?'<img src="'+escapeHtml(safeImage)+'" alt="পণ্যের ছবি" style="width:100%;max-height:190px;object-fit:contain;border-radius:10px;margin:8px 0">':'';
+   return '<article class="application"><div class="row"><b>'+escapeHtml(p.name||'নামহীন পণ্য')+'</b><span class="tag">pending</span></div>'+imageHtml+details.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+'<div class="row"><button data-product-id="'+id+'" data-product-status="approved">অনুমোদন</button><button class="danger" data-product-id="'+id+'" data-product-status="rejected">প্রত্যাখ্যান</button></div></article>';
+ }).join('');
+ $('products').querySelectorAll('button[data-product-id]').forEach(b=>b.addEventListener('click',()=>reviewProduct(b.dataset.productId,b.dataset.productStatus)));
+}
+async function reviewProduct(id,status){
+ const label=status==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('এই পণ্যটি '+label+' করবেন?'))return;
+ let note=null;
+ if(status==='rejected'){
+   note=prompt('প্রত্যাখ্যানের কারণ লিখুন (ঐচ্ছিক):');
+   if(note===null)return;
+ }
+ say('পণ্যের সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {error}=await client.rpc('admin_review_product',{p_product_id:id,p_decision:status,p_admin_note:note});
+ if(error){say('পণ্যের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ say('পণ্যের সিদ্ধান্ত সংরক্ষিত হয়েছে।');
+ await loadPendingProducts();
+}
+async function review(id,status){
+ const label=status==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('এই আবেদনটি '+label+' করবেন?'))return;
+ // Status update is protected by Supabase RLS; the browser has no service-role key.
+ const {error}=await client.rpc('admin_review_shop_application',{p_application_id:id,p_decision:status,p_admin_note:null});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ say('সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadApplications();
+}
+$('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();});
+$('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
+
+async function loadDeliveryPartners(){
+ const box=$('deliveryPartners');if(!box)return;
+ box.innerHTML='<div class="panel">Delivery Partner তালিকা লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('delivery_partner_profiles')
+  .select('user_id,vehicle_type,vehicle_registration,identity_verification_status,availability,approved,created_at,profiles(full_name,phone,app_role,account_status)')
+  .order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="panel">Delivery Partner তালিকা লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('deliveryPartnerCount').textContent='ত্রুটি';return;}
+ $('deliveryPartnerCount').textContent=bn(data.length)+'টি';
+ const pending=data.filter(p=>!p.approved&&p.identity_verification_status==='pending');
+ const others=data.filter(p=>p.approved||p.identity_verification_status!=='pending');
+ const renderPartner=p=>{
+  const profile=Array.isArray(p.profiles)?p.profiles[0]:p.profiles||{};
+  const id=escapeHtml(p.user_id);
+  return '<article class="application"><div class="row"><b>'+escapeHtml(profile.full_name||'নাম দেওয়া নেই')+'</b><span class="tag">'+escapeHtml(p.identity_verification_status)+'</span></div>'+
+   '<p>ফোন: '+escapeHtml(profile.phone||'—')+' · Role: '+escapeHtml(profile.app_role||'—')+'</p>'+
+   '<p>যানবাহন: '+escapeHtml(p.vehicle_type||'—')+' · রেজিস্ট্রেশন: '+escapeHtml(p.vehicle_registration||'—')+'</p>'+
+   '<p>Availability: '+escapeHtml(p.availability)+' · Account: '+escapeHtml(profile.account_status||'—')+'</p>'+
+   (!p.approved&&p.identity_verification_status==='pending'?'<div class="row"><button data-partner-id="'+id+'" data-partner-decision="approved">যাচাই করে অনুমোদন</button><button class="danger" data-partner-id="'+id+'" data-partner-decision="rejected">প্রত্যাখ্যান</button></div>':'')+
+   '</article>';
+ };
+ box.innerHTML='<h3>⏳ Pending Applications ('+pending.length+')</h3>'+(pending.length?pending.map(renderPartner).join(''):'<div class="panel">নতুন Partner আবেদন নেই।</div>')+
+  '<h3>📋 পূর্বের সিদ্ধান্ত / Approved ('+others.length+')</h3>'+(others.length?others.map(renderPartner).join(''):'<div class="panel">পূর্বের আবেদন নেই।</div>');
+ box.querySelectorAll('button[data-partner-id]').forEach(b=>b.addEventListener('click',()=>reviewDeliveryPartner(b.dataset.partnerId,b.dataset.partnerDecision)));
+ await loadDeliveryOfferChoices(data);
+}
+async function reviewDeliveryPartner(id,decision){
+ const label=decision==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('তথ্য ও পরিচয়পত্র যাচাই করেছেন তো? এই আবেদন '+label+' করবেন?'))return;
+ say('Delivery Partner সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {error}=await client.rpc('admin_review_delivery_partner',{p_partner_id:id,p_decision:decision});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message+'। Delivery Phase 1 Staging SQL Apply হয়েছে কি না যাচাই করুন।');return;}
+ say('Delivery Partner সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadDeliveryPartners();
+}
+async function loadDeliveryOfferChoices(partners){
+ const orderSelect=$('deliveryOrderSelect'),partnerSelect=$('deliveryPartnerSelect');
+ if(!orderSelect||!partnerSelect)return;
+ const eligible=partners.filter(p=>p.approved&&p.identity_verification_status==='verified'&&p.availability==='online'&&p.profiles?.app_role==='delivery_partner');
+ const [{data:orders,error:orderError},{data:partnerRows,error:partnerError}]=await Promise.all([
+  client.from('orders').select('id,order_status,total_amount,delivery_address').eq('payment_method','cod').is('assigned_partner_id',null).in('order_status',['accepted','packed']).order('created_at',{ascending:false}).limit(100),
+  client.from('delivery_partner_profiles').select('user_id,vehicle_type,profiles(full_name,app_role)').eq('approved',true).eq('identity_verification_status','verified').eq('availability','online')
+ ]);
+ if(orderError){orderSelect.innerHTML='<option value="">Order লোড হয়নি: '+escapeHtml(orderError.message)+'</option>';}
+ else orderSelect.innerHTML='<option value="">Order নির্বাচন করুন</option>'+(orders||[]).map(o=>'<option value="'+escapeHtml(o.id)+'">#'+escapeHtml(o.id.slice(0,8))+' · '+escapeHtml(o.order_status)+' · ₹'+bn(o.total_amount||0)+' · '+escapeHtml(o.delivery_address||'')+'</option>').join('');
+ if(partnerError){partnerSelect.innerHTML='<option value="">Partner লোড হয়নি: '+escapeHtml(partnerError.message)+'</option>';}
+ else partnerSelect.innerHTML='<option value="">Partner নির্বাচন করুন</option>'+(partnerRows||[]).map(p=>{const profile=Array.isArray(p.profiles)?p.profiles[0]:p.profiles||{};return '<option value="'+escapeHtml(p.user_id)+'">'+escapeHtml(profile.full_name||p.user_id)+' · '+escapeHtml(p.vehicle_type||'')+'</option>';}).join('');
+}
+$('sendDeliveryOffer').addEventListener('click',async()=>{
+ const orderId=$('deliveryOrderSelect').value,partnerId=$('deliveryPartnerSelect').value,fee=Number($('deliveryOfferFee').value);
+ if(!orderId||!partnerId||!Number.isFinite(fee)||fee<0||fee>100000){$('deliveryOfferStatus').textContent='Order, Partner ও সঠিক Delivery Fee নির্বাচন করুন।';return;}
+ if(!confirm('নির্বাচিত Partner-কে এই Order-এর Offer পাঠাবেন?'))return;
+ $('sendDeliveryOffer').disabled=true;$('deliveryOfferStatus').textContent='Offer তৈরি হচ্ছে…';
+ try{
+  const {data,error}=await client.rpc('admin_create_delivery_offer',{p_order_id:orderId,p_partner_id:partnerId,p_offered_fee:fee});
+  if(error)throw error;
+  $('deliveryOfferStatus').textContent='Offer তৈরি হয়েছে। Offer ID: '+data;
+  await loadDeliveryPartners();
+ }catch(error){$('deliveryOfferStatus').textContent='Offer তৈরি হয়নি: '+error.message+'। Delivery Phase 3 Staging SQL Apply হয়েছে কি না যাচাই করুন।'}
+ finally{$('sendDeliveryOffer').disabled=false;}
+});
+async function loadCodOrders(){
+ const box=$('codOrders');
+ if(!box)return;
+ box.innerHTML='<div class="panel">COD অর্ডার লোড হচ্ছে…</div>';
+ const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,shop_availability_decision,admin_order_decision,customer_confirmation_status,delivery_fee_set_at,created_at';
+ const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).limit(100);
+ if(error){box.innerHTML='<div class="panel">অর্ডার লোড হয়নি: '+escapeHtml(error.message)+'</div>';return;}
+ $('codOrderCount').textContent=bn(data.length)+'টি';
+ if(!data.length){box.innerHTML='<div class="panel">এখনও কোনো COD অর্ডার নেই।</div>';return;}
+ box.innerHTML=data.map(o=>{
+  const id=escapeHtml(o.id),lat=Number(o.delivery_latitude),lng=Number(o.delivery_longitude);
+  const hasGps=Number.isFinite(lat)&&Number.isFinite(lng);
+  const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)+'">📍 গ্রাহকের GPS লোকেশন দেখুন</a>':'<span class="muted">GPS লোকেশন নেই</span>';
+  const pending=o.customer_confirmation_status==='pending';
+  const canDecide=pending&&!o.admin_order_decision;
+  return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(o.order_status||'placed')+'</span></div>'+
+   '<p>গ্রাহক: '+escapeHtml(o.customer_name_snapshot||'')+' · '+escapeHtml(o.customer_phone_snapshot||'')+'</p>'+
+   '<p>ঠিকানা: '+escapeHtml(o.delivery_address||'')+'</p><p>'+gps+'</p>'+
+   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · ডেলিভারি চার্জ: '+(o.delivery_fee_set_at?'₹'+bn(Number(o.delivery_fee||0)):'এখনও নির্ধারিত নয়')+'</p>'+
+   '<p>দোকানদারের সিদ্ধান্ত: <b>'+escapeHtml(o.shop_availability_decision||'অপেক্ষমাণ')+'</b></p>'+
+   '<p>Admin সিদ্ধান্ত: <b>'+escapeHtml(o.admin_order_decision||'অপেক্ষমাণ')+'</b></p>'+
+   '<p>গ্রাহক: <b>'+escapeHtml(o.customer_confirmation_status||'pending')+'</b></p>'+
+   (canDecide?'<div class="row"><button data-cod-id="'+id+'" data-cod-decision="confirm">Confirm + চার্জ ঠিক করুন</button><button class="danger" data-cod-id="'+id+'" data-cod-decision="cancel">Cancel</button></div>':'')+
+   ((o.customer_confirmation_status==='confirmed'||o.customer_confirmation_status==='cancelled'||(o.customer_confirmation_status==='not_required'&&o.order_status==='cancelled'))?'<button class="secondary" data-push-retry="'+id+'">Push Notification আবার পাঠান</button>':'')+
+   '</article>';
+ }).join('');
+ box.querySelectorAll('button[data-cod-id]').forEach(b=>b.addEventListener('click',()=>adminDecideCodOrder(b.dataset.codId,b.dataset.codDecision)));
+ box.querySelectorAll('button[data-push-retry]').forEach(b=>b.addEventListener('click',()=>adminRetryCodPush(b.dataset.pushRetry)));
+}
+async function adminRetryCodPush(id){
+ if(!confirm('এই অর্ডারের চূড়ান্ত Push Notification আবার পাঠানোর চেষ্টা করবেন?'))return;
+ say('Push Notification আবার পাঠানো হচ্ছে…');
+ const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',action:'retry_push',order_id:id}});
+ if(error){say('Push retry অনুরোধ ব্যর্থ: '+error.message);return;}
+ if(data?.error){say('Push retry অনুরোধ ব্যর্থ: '+data.error);return;}
+ say('Push retry ফলাফল: '+(data?.push||'অপেক্ষমাণ')+'.');
+}
+async function adminDecideCodOrder(id,decision){
+ let fee=null;
+ if(decision==='confirm'){
+  const raw=prompt('গ্রাহকের লোকেশন ও দূরত্ব দেখে ডেলিভারি চার্জ (₹) লিখুন:');
+  if(raw===null)return;
+  fee=Number(raw);
+  if(!Number.isFinite(fee)||fee<0||fee>100000){say('সঠিক ডেলিভারি চার্জ লিখুন।');return;}
+ }
+ if(!confirm(decision==='confirm'?'Admin Confirm ও ডেলিভারি চার্জ সংরক্ষণ করবেন?':'এই অর্ডার Cancel করবেন?'))return;
+ say('Admin সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',order_id:id,decision,delivery_fee:fee}});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ if(data?.error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+data.error);return;}
+ say('Admin সিদ্ধান্ত সংরক্ষিত। Push: '+(data?.push||'অপেক্ষমাণ')+'.');
+ await loadCodOrders();
+}
+
+async function boot(){
+ const hashParams=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);
+ const queryParams=new URLSearchParams(location.search);
+ const isRecovery=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery'||queryParams.has('code');
+ if(isRecovery){
+   // Supabase JS detects the recovery tokens in the URL and establishes a temporary session.
+   // Supabase may return either implicit recovery tokens in the URL hash or a PKCE ?code=.
+   // Let the v2 client finish processing the callback, then read the resulting session.
+   const {data,error}=await withTimeout(client.auth.getSession(),15000,'Recovery session যাচাই');
+   if(error){say('Recovery session যাচাই হয়নি: '+error.message+'। নতুন recovery link প্রয়োজন হতে পারে।');return;}
+   if(data.session){showRecovery();return;}
+   $('login').classList.add('hidden');$('dashboard').classList.add('hidden');$('passwordReset').classList.add('hidden');
+   say('পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ/অসম্পূর্ণ, অথবা এই পেজে সঠিকভাবে ফেরেনি। Supabase Auth-এর Site URL-এ এই admin.html ঠিকানা দিন, তারপর নতুন recovery email পাঠান।');
+   return;
+ }
+ await checkSession();
+}
+boot();
+</script></body></html>
