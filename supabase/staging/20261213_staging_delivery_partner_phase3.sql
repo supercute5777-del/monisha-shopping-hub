@@ -55,8 +55,12 @@ RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
 AS $fn$
-DECLARE v_uid uuid:=auth.uid(); v_profile public.delivery_partner_profiles%ROWTYPE;
-DECLARE v_offers jsonb; v_assigned jsonb; v_earnings jsonb;
+DECLARE
+  v_uid uuid:=auth.uid();
+  v_profile public.delivery_partner_profiles%ROWTYPE;
+  v_offers jsonb;
+  v_assigned jsonb;
+  v_earnings jsonb;
 BEGIN
   IF v_uid IS NULL OR public.current_app_role()<>'delivery_partner' THEN
     RAISE EXCEPTION 'Approved delivery partner required' USING ERRCODE='42501';
