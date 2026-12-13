@@ -7,6 +7,70 @@
 
 BEGIN;
 
+-- Fail closed with a clear message if Phase 4 prerequisites are not present.
+-- pgcrypto must be installed in public or extensions because the RPCs use
+-- a fixed search_path containing only those trusted application/extension schemas.
+DO $guard$
+DECLARE v_crypto_schema text;
+BEGIN
+  IF to_regclass('public.orders') IS NULL
+     OR to_regclass('public.delivery_events') IS NULL
+     OR to_regclass('public.partner_payouts') IS NULL
+     OR to_regclass('public.delivery_partner_profiles') IS NULL
+     OR to_regclass('public.profiles') IS NULL
+     OR to_regprocedure('public.current_app_role()') IS NULL
+     OR to_regprocedure('public.is_admin()') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='orders'
+         AND column_name='delivery_otp_hash'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='orders'
+         AND column_name='customer_confirmation_status'
+     ) THEN
+    RAISE EXCEPTION 'Delivery OTP Phase 4 aborted: required Staging tables, functions or order columns are missing.';
+  END IF;
+
+  SELECT n.nspname INTO v_crypto_schema
+  FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
+  WHERE e.extname='pgcrypto';
+
+  IF v_crypto_schema IS NULL OR v_crypto_schema NOT IN ('public','extensions') THEN
+    RAISE EXCEPTION 'Delivery OTP Phase 4 aborted: pgcrypto must be installed in public or extensions; detected schema: %.',
+      coalesce(v_crypto_schema,'NOT INSTALLED');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE p.proname='gen_random_bytes'
+      AND pg_get_function_identity_arguments(p.oid)='integer'
+      AND n.nspname=v_crypto_schema
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE p.proname='crypt'
+      AND pg_get_function_identity_arguments(p.oid)='text, text'
+      AND n.nspname=v_crypto_schema
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE p.proname='gen_salt'
+      AND pg_get_function_identity_arguments(p.oid)='text'
+      AND n.nspname=v_crypto_schema
+  ) THEN
+    RAISE EXCEPTION 'Delivery OTP Phase 4 aborted: required pgcrypto functions were not found in schema %.',v_crypto_schema;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.partner_payouts
+    WHERE order_id IS NOT NULL
+    GROUP BY order_id HAVING count(*)>1
+  ) THEN
+    RAISE EXCEPTION 'Delivery OTP Phase 4 aborted: duplicate non-null partner_payouts.order_id rows must be reviewed first.';
+  END IF;
+END
+$guard$;
+
 -- One partner payout row per completed order (legacy NULL order_id rows remain allowed).
 CREATE UNIQUE INDEX IF NOT EXISTS partner_payouts_order_id_unique
   ON public.partner_payouts(order_id) WHERE order_id IS NOT NULL;
@@ -14,7 +78,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS partner_payouts_order_id_unique
 CREATE OR REPLACE FUNCTION public.customer_issue_delivery_otp(p_order_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = ''
+SET search_path = public, extensions, pg_temp
 AS $fn$
 DECLARE
   v_uid uuid := auth.uid();
@@ -58,7 +122,7 @@ CREATE OR REPLACE FUNCTION public.delivery_partner_complete_with_otp(
   p_otp text
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = ''
+SET search_path = public, extensions, pg_temp
 AS $fn$
 DECLARE
   v_uid uuid := auth.uid();
