@@ -105,3 +105,14 @@ Confirmed from those artifacts:
 ## Engineering decision
 
 The staging bootstrap must be split into independently reviewable phases: (1) base objects only, (2) reviewed current-role functions/auth bootstrap, (3) least-privilege grants and RLS, (4) guest views, (5) COD workflow, (6) synthetic end-to-end tests. Do not combine a partial schema with permissive legacy policies. Do not label the COD workflow deployable until the RPCs, browser callsites, and delivery-status transitions have been tested together.
+
+
+## Phase 1 package created
+
+Created `supabase/staging/20261213_staging_base_phase1.sql` from the recovered 77 KB `Monisha_Test_Base_Schema_INSTALL_FIXED.sql` artifact. The package is explicitly retargeted to Staging project ref `hagyetelvyadnuqtqxlr`, adds a preflight guard that aborts if any public base table already exists, preserves the 17-table baseline and reviewed functions/views/auth profile trigger, keeps anon/authenticated table and sequence access locked down, and does not register the database-wide RLS event trigger.
+
+This is a guarded one-time base install candidate, not yet executed or PostgreSQL-validated. It is not a working app environment by itself; customer/manager/admin API access remains blocked until Phase 2 is fully reconciled and tested.
+
+## Why Phase 2 is not yet an executable grant script
+
+The recovered security design review and completeness audit explicitly say the historic grants export was truncated, and current policies contain unsafe legacy writes. The exact current frontend access patterns and all table/column/sequence ACLs are not completely proven by the saved exports. Therefore no guessed permissive RLS policy/grant SQL is generated. Phase 2 must be authored only after those exact ACL and policy facts are reconciled; otherwise the app could either remain broken or expose cross-user/shop data.
