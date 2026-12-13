@@ -594,7 +594,9 @@ async function mshManagerApi(path,options={}){
 }
 
 let mshManagerOrdersCache=[];
+function mshOpenManagerOrders(){const menu=document.getElementById('managerOrderMenu');if(menu)menu.classList.toggle('hide');const list=document.getElementById('managerCodOrders');if(list)list.classList.add('hide');}
 function mshManagerOrderSection(section){
+ const list=document.getElementById('managerCodOrders');if(list)list.classList.remove('hide');
  document.querySelectorAll('[data-manager-order-panel]').forEach(el=>el.classList.toggle('hide',el.dataset.managerOrderPanel!==section));
  document.querySelectorAll('[data-manager-order-tab]').forEach(el=>{const active=el.dataset.managerOrderTab===section;el.classList.toggle('active',active);el.setAttribute('aria-pressed',active?'true':'false');});
 }
@@ -644,7 +646,7 @@ async function mshLoadManagerCodOrders(){
   const done=o=>o.order_status==='delivered';
   const fresh=o=>o.customer_confirmation_status==='pending'&&!cancelled(o);
   const active=o=>!cancelled(o)&&!done(o)&&!fresh(o);
-  ['new','active','done','cancelled'].forEach((key,i)=>{const el=document.querySelector('[data-manager-order-count="'+key+'"]');if(el)el.textContent=[count(fresh),count(active),count(done),count(cancelled)][i];});
+  ['new','active','done','cancelled'].forEach((key,i)=>{document.querySelectorAll('[data-manager-order-count="'+key+'"]').forEach(el=>el.textContent=[count(fresh),count(active),count(done),count(cancelled)][i]);});
   mshRenderManagerOrderList('new');mshRenderManager28DayReport();
  }catch(err){box.textContent='অর্ডার লোড হয়নি: '+err.message;const report=document.getElementById('managerOrderReport');if(report)report.textContent='রিপোর্ট লোড হয়নি: '+err.message;}
 }
@@ -822,13 +824,13 @@ render=function(){
    '<div data-manager-product-panel="approved" class="panel hide"><b>✅ অনুমোদিত পণ্য — স্টক আপডেট</b><div id="managerApprovedProducts">অনুমোদিত পণ্য লোড হচ্ছে…</div></div>'+
    '<div data-manager-product-panel="images" class="panel hide"><b>🖼️ অনুমোদিত পণ্যের ছবি পরিবর্তন</b><div id="managerImageProducts">ছবির তালিকা লোড হচ্ছে…</div></div>'+
    '<div class="section">📦 অর্ডার ও নোটিফিকেশন</div>'+
-   '<div class="panel"><button type="button" style="width:100%" onclick="mshManagerOrderSection(\'new\')">📦 আমার অর্ডার · নতুন '+ '<b data-manager-order-count="new">0</b></button><div class="muted">নতুন অর্ডার এখানে দেখাবে।</div></div>'+
-   '<div class="grid">'+
+   '<div class="panel"><button type="button" style="width:100%" onclick="mshOpenManagerOrders()">📦 আমার অর্ডার</button><div class="muted">অর্ডারের তালিকা দেখতে এখানে চাপ দিন।</div></div>'+
+   '<div class="grid hide" id="managerOrderMenu">'+
    '<button type="button" class="outline" data-manager-order-tab="new" onclick="mshManagerOrderSection(\'new\')">🆕 নতুন অর্ডার <b data-manager-order-count="new">0</b></button>'+
    '<button type="button" class="outline" data-manager-order-tab="active" onclick="mshManagerOrderSection(\'active\')">🔄 চলমান <b data-manager-order-count="active">0</b></button>'+
    '<button type="button" class="outline" data-manager-order-tab="done" onclick="mshManagerOrderSection(\'done\')">✅ সম্পন্ন <b data-manager-order-count="done">0</b></button>'+
    '<button type="button" class="outline" data-manager-order-tab="cancelled" onclick="mshManagerOrderSection(\'cancelled\')">❌ বাতিল <b data-manager-order-count="cancelled">0</b></button></div>'+
-   '<div class="panel" id="managerCodOrders">অর্ডার লোড হচ্ছে…</div>'+
+   '<div class="panel hide" id="managerCodOrders">অর্ডার লোড হচ্ছে…</div>'+
    '<div class="section">📊 গত ২৮ দিনের ব্যবসার রিপোর্ট</div><div class="panel" id="managerOrderReport">রিপোর্ট লোড হচ্ছে…</div>'+
    '<div class="notice">নতুন পণ্য যোগ করলে Admin Approval লাগবে। Approved পণ্যের নাম, বিভাগ, বিবরণ ও দাম Manager নিজে পরিবর্তন করতে পারবেন না; তবে নিজের পণ্যের ছবি ও স্টক পরিবর্তন করতে পারবেন।</div>'+
    '<button class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button>';
