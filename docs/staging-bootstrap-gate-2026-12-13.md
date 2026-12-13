@@ -116,3 +116,15 @@ This is a guarded one-time base install candidate, not yet executed or PostgreSQ
 ## Why Phase 2 is not yet an executable grant script
 
 The recovered security design review and completeness audit explicitly say the historic grants export was truncated, and current policies contain unsafe legacy writes. The exact current frontend access patterns and all table/column/sequence ACLs are not completely proven by the saved exports. Therefore no guessed permissive RLS policy/grant SQL is generated. Phase 2 must be authored only after those exact ACL and policy facts are reconciled; otherwise the app could either remain broken or expose cross-user/shop data.
+
+
+## Phase 2 COD-only access package created
+
+Created `supabase/staging/20261213_staging_cod_access_phase2.sql` (commit `1848c72`). This is intentionally limited to staging COD validation:
+- anon: approved shops/products through the security-invoker guest views and underlying read policies.
+- authenticated: own profile; approved catalogue plus own-shop/admin reads; orders and order_items only when customer, owning shop manager, assigned delivery partner, or Admin.
+- exposes only the guarded COD checkout, shop-decision and admin-decision RPCs.
+- explicitly revokes direct client writes on orders, order_items and profiles.
+- includes a preflight guard that aborts unless the base tables and three COD RPCs exist.
+
+Apply order in Staging only: Phase 1 base schema -> existing COD workflow migration `202612120005_cod_two_party_location_workflow.sql` -> Phase 2 COD access. Phase 2 is not the complete app security model; it does not enable product editing, shop manager CRUD, delivery status transitions, complaints, payouts, or all Admin dashboard operations. No SQL has been executed on Staging or Production by the assistant.
