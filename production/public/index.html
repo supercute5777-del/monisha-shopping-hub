@@ -632,33 +632,44 @@ async function mshShopDecideCodOrder(id,decision){
 }
 
 async function mshLoadManagerProducts(){
- const pendingBox=document.getElementById('managerPendingProducts'),approvedBox=document.getElementById('managerApprovedProducts');
- if(!pendingBox||!approvedBox||!managerUser?.shopId)return;
- pendingBox.textContent='Pending পণ্য লোড হচ্ছে…';approvedBox.textContent='অনুমোদিত পণ্য লোড হচ্ছে…';
+ const pendingBox=document.getElementById('managerPendingProducts'),approvedBox=document.getElementById('managerApprovedProducts'),imageBox=document.getElementById('managerImageProducts');
+ if(!pendingBox||!approvedBox||!imageBox||!managerUser?.shopId)return;
+ pendingBox.textContent='Pending পণ্য লোড হচ্ছে…';approvedBox.textContent='অনুমোদিত পণ্য লোড হচ্ছে…';imageBox.textContent='ছবির তালিকা লোড হচ্ছে…';
  try{
   const rows=await mshManagerApi('/rest/v1/products?select=id,name,category,description,cost_price,selling_price,stock_quantity,image_urls,approval_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
   if(!Array.isArray(rows))throw new Error('পণ্যের তালিকা সঠিক নয়।');
-  const renderProduct=p=>{
-   const id=mshEscape(p.id),approved=p.approval_status==='approved';
-   const images=Array.isArray(p.image_urls)?p.image_urls.slice(0,5).map(url=>{const safe=mshSafeImage(url);if(!safe)return '';try{const parsed=new URL(safe);if(parsed.origin!==MSH_SUPABASE_URL||!parsed.pathname.startsWith('/storage/v1/object/public/product-images/'))return '';}catch(e){return '';}return '<img src="'+mshEscape(safe)+'" alt="'+mshEscape(p.name)+'" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid #e9e4f2">';}).filter(Boolean).join(''):'';
-   return '<article style="padding:12px 0;border-bottom:1px solid #eee">'+(images?'<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:10px">'+images+'</div>':'<div class="muted" style="margin-bottom:8px">কোনো ছবি যোগ করা হয়নি।</div>')+'<b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+
-   '<form class="panel" style="margin-top:10px" onsubmit="mshUpdateManagerProduct(event)" data-product-id="'+id+'">'+
-   (approved?'<div class="muted">অনুমোদিত পণ্যের নাম, বিভাগ, বিবরণ ও দাম অপরিবর্তিত থাকবে। এখানে শুধু স্টক আপডেট করুন।</div>':
-   '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" value="'+mshEscape(p.name)+'" required>'+
-   '<label>বিভাগ</label><input class="field" name="category" maxlength="80" value="'+mshEscape(p.category||'')+'" required>'+
-   '<label>বিবরণ</label><textarea class="field" name="description" maxlength="2000" rows="2">'+mshEscape(p.description||'')+'</textarea>'+
-   '<label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" value="'+mshEscape(p.cost_price??0)+'" required>'+
-   '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" value="'+mshEscape(p.selling_price)+'" required>')+
-   '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required>'+
-   '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form>'+
-   '<form class="panel" style="margin-top:8px" data-product-id="'+id+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ '+(approved?'অনুমোদিত পণ্যের ছবি পরিবর্তন':'Pending পণ্যের ছবি সম্পাদনা')+'</b><div class="muted">নতুন ১–৫টি ছবি দিলে আগের ছবির জায়গায় নতুন ছবিগুলো বসবে। ছবি পরিবর্তনে Admin Approval লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form></article>';
+  const productImages=p=>Array.isArray(p.image_urls)?p.image_urls.slice(0,5).map(url=>{const safe=mshSafeImage(url);if(!safe)return '';try{const parsed=new URL(safe);if(parsed.origin!==MSH_SUPABASE_URL||!parsed.pathname.startsWith('/storage/v1/object/public/product-images/'))return '';}catch(e){return '';}return '<img src="'+mshEscape(safe)+'" alt="'+mshEscape(p.name)+'" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid #e9e4f2">';}).filter(Boolean).join(''):'';
+  const card=(p,mode)=>{
+   const id=mshEscape(p.id),images=productImages(p);
+   let body='';
+   if(mode==='pending'){
+    body='<form class="panel" style="margin-top:10px" onsubmit="mshUpdateManagerProduct(event)" data-product-id="'+id+'">'+
+    '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" value="'+mshEscape(p.name)+'" required>'+
+    '<label>বিভাগ</label><input class="field" name="category" maxlength="80" value="'+mshEscape(p.category||'')+'" required>'+
+    '<label>বিবরণ</label><textarea class="field" name="description" maxlength="2000" rows="2">'+mshEscape(p.description||'')+'</textarea>'+
+    '<label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" value="'+mshEscape(p.cost_price??0)+'" required>'+
+    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" value="'+mshEscape(p.selling_price)+'" required>'+
+    '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required>'+
+    '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form>';
+   }else if(mode==='approved'){
+    body='<form class="panel" style="margin-top:10px" onsubmit="mshUpdateManagerProduct(event)" data-product-id="'+id+'"><div class="muted">অনুমোদিত পণ্যের নাম, বিভাগ, বিবরণ ও দাম অপরিবর্তিত থাকবে। এখানে শুধু স্টক আপডেট করুন।</div><label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required><button type="submit" class="small">স্টক সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form>';
+   }else{
+    body='<form class="panel" style="margin-top:10px" data-product-id="'+id+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ নতুন পণ্যের ছবি</b><div class="muted">নতুন ১–৫টি ছবি দিলে আগের ছবির জায়গায় নতুন ছবিগুলো বসবে। ছবি পরিবর্তনে Admin Approval লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form>';
+   }
+   return '<article style="padding:12px 0;border-bottom:1px solid #eee">'+(images?'<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:10px">'+images+'</div>':'<div class="muted" style="margin-bottom:8px">কোনো ছবি যোগ করা হয়নি।</div>')+'<b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+body+'</article>';
   };
   const pending=rows.filter(p=>p.approval_status!=='approved'),approved=rows.filter(p=>p.approval_status==='approved');
-  pendingBox.innerHTML=pending.length?pending.map(renderProduct).join():'এখন কোনো Pending পণ্য নেই।';
-  approvedBox.innerHTML=approved.length?approved.map(renderProduct).join():'এখনো কোনো অনুমোদিত পণ্য নেই।';
- }catch(err){pendingBox.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;approvedBox.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;}
+  pendingBox.innerHTML=pending.length?pending.map(p=>card(p,'pending')).join(''):'এখন কোনো Pending পণ্য নেই।';
+  approvedBox.innerHTML=approved.length?approved.map(p=>card(p,'approved')).join(''):'এখনো কোনো অনুমোদিত পণ্য নেই।';
+  imageBox.innerHTML=approved.length?approved.map(p=>card(p,'image')).join(''):'ছবি পরিবর্তনের জন্য এখনো কোনো অনুমোদিত পণ্য নেই।';
+  const counts={pending:pending.length,approved:approved.length,images:approved.length};
+  ['pending','approved','images'].forEach(key=>{const el=document.querySelector('[data-manager-count="'+key+'"]');if(el)el.textContent=counts[key];});
+ }catch(err){pendingBox.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;approvedBox.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;imageBox.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;}
 }
-
+function mshManagerProductSection(name){
+ document.querySelectorAll('[data-manager-product-panel]').forEach(el=>el.classList.toggle('hide',el.dataset.managerProductPanel!==name));
+ document.querySelectorAll('[data-manager-product-tab]').forEach(el=>{const active=el.dataset.managerProductTab===name;el.classList.toggle('active',active);el.setAttribute('aria-pressed',active?'true':'false');});
+}
 async function mshReplaceManagerProductImages(e){
  e.preventDefault();
  const form=e.currentTarget,status=form.querySelector('[data-image-status]'),button=form.querySelector('button[type="submit"]');
@@ -773,8 +784,14 @@ render=function(){
    '<label><input type="checkbox" name="quality_declaration" required> পণ্যের তথ্য ও গুণমান সঠিক বলে ঘোষণা করছি</label>'+
    '<button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>'+
    '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
-   '<div class="section">🕒 Pending পণ্য — Admin অনুমোদনের অপেক্ষায়</div><div id="managerPendingProducts" class="panel">Pending পণ্য লোড হচ্ছে…</div>'+
-   '<div class="section">✅ অনুমোদিত পণ্য — স্টক ও ছবি পরিবর্তন</div><div id="managerApprovedProducts" class="panel">অনুমোদিত পণ্য লোড হচ্ছে…</div>'+
+   '<div class="section">📦 পণ্যের ব্যবস্থাপনা</div>'+
+   '<div class="grid" style="margin-bottom:12px">'+
+   '<button type="button" class="outline" data-manager-product-tab="pending" onclick="mshManagerProductSection(\'pending\')" aria-pressed="false">🕒 Pending পণ্য <b data-manager-count="pending">0</b></button>'+
+   '<button type="button" class="outline" data-manager-product-tab="approved" onclick="mshManagerProductSection(\'approved\')" aria-pressed="false">✅ Approved পণ্য <b data-manager-count="approved">0</b></button>'+
+   '<button type="button" class="outline" data-manager-product-tab="images" onclick="mshManagerProductSection(\'images\')" aria-pressed="false">🖼️ ছবি পরিবর্তন <b data-manager-count="images">0</b></button></div>'+
+   '<div data-manager-product-panel="pending" class="panel hide"><b>🕒 Pending পণ্য — Admin অনুমোদনের অপেক্ষায়</b><div id="managerPendingProducts">Pending পণ্য লোড হচ্ছে…</div></div>'+
+   '<div data-manager-product-panel="approved" class="panel hide"><b>✅ অনুমোদিত পণ্য — স্টক আপডেট</b><div id="managerApprovedProducts">অনুমোদিত পণ্য লোড হচ্ছে…</div></div>'+
+   '<div data-manager-product-panel="images" class="panel hide"><b>🖼️ অনুমোদিত পণ্যের ছবি পরিবর্তন</b><div id="managerImageProducts">ছবির তালিকা লোড হচ্ছে…</div></div>'+
    '<div class="section">🧾 আমার দোকানের COD অর্ডার</div><div class="notice">প্রতিটি অর্ডারে পণ্য উপলব্ধ আছে কি না নিশ্চিত করুন। আপনার সিদ্ধান্ত Admin-এর সিদ্ধান্তের সঙ্গে মিললেই গ্রাহকের কাছে চূড়ান্ত প্রস্তাব যাবে।</div><div id="managerCodOrders" class="panel">অর্ডার লোড হচ্ছে…</div>'+
    '<div class="notice">নতুন পণ্য যোগ করলে Admin Approval লাগবে। Approved পণ্যের নাম, বিভাগ, বিবরণ ও দাম Manager নিজে পরিবর্তন করতে পারবেন না; তবে নিজের পণ্যের ছবি ও স্টক পরিবর্তন করতে পারবেন।</div>'+
    '<button class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button>';
