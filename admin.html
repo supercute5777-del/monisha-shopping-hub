@@ -61,6 +61,7 @@ label{font-weight:650;font-size:14px}
 <script>
 const SUPABASE_URL='https://hagyetelvyadnuqtqxlr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_skz5Lfz44okOgoKzI3GCtQ_9MPyL6su';
+const ADMIN_RECOVERY_REDIRECT='https://monisha-shopping-hub-test.supercute5777.workers.dev/admin.html';
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 function say(s){$('message').textContent=s}
@@ -82,7 +83,7 @@ $('passwordForm').addEventListener('submit',async e=>{
 });
 client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')showRecovery();});
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');try{const {data,error}=await withTimeout(client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')}),15000,'Admin লগইন');if(error)throw error;showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')}catch(error){say('লগইন সম্পন্ন হয়নি: '+(error.message||error)+'। পাসওয়ার্ড/সংযোগ যাচাই করুন।')}});
-$('forgotPassword').addEventListener('click',async()=>{const email=$('loginForm').elements.email.value.trim();if(!email){say('প্রথমে ইমেইল ঘরে Admin ইমেইল লিখুন।');$('loginForm').elements.email.focus();return;}say('পাসওয়ার্ড রিসেট ইমেইল পাঠানো হচ্ছে…');const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/admin.html'});if(error){say('রিসেট ইমেইল পাঠানো যায়নি: '+error.message+' — বারবার চেষ্টা না করে কিছুক্ষণ অপেক্ষা করুন।');return;}say('রিসেট লিংক পাঠানো হয়েছে। ইমেইল খুলে Reset password চাপুন; এই Admin পেজে নতুন পাসওয়ার্ডের ফর্ম আসবে।');});
+$('forgotPassword').addEventListener('click',async()=>{const email=$('loginForm').elements.email.value.trim();if(!email){say('প্রথমে ইমেইল ঘরে Admin ইমেইল লিখুন।');$('loginForm').elements.email.focus();return;}say('পাসওয়ার্ড রিসেট ইমেইল পাঠানো হচ্ছে…');const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:ADMIN_RECOVERY_REDIRECT});if(error){say('রিসেট ইমেইল পাঠানো যায়নি: '+error.message+' — বারবার চেষ্টা না করে কিছুক্ষণ অপেক্ষা করুন।');return;}say('রিসেট লিংক পাঠানো হয়েছে। ইমেইল খুলে Reset password চাপুন; এই Admin পেজে নতুন পাসওয়ার্ডের ফর্ম আসবে।');});
 async function loadApplications(){
  $('applications').innerHTML='<div class="panel">নতুন আবেদন লোড হচ্ছে…</div>';
  $('reviewedApplications').innerHTML='<div class="panel">পূর্বের আবেদন লোড হচ্ছে…</div>';
@@ -206,10 +207,13 @@ async function adminDecideCodOrder(id,decision){
 async function boot(){
  const hashParams=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);
  const queryParams=new URLSearchParams(location.search);
- const isRecovery=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery';
+ const isRecovery=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery'||queryParams.has('code');
  if(isRecovery){
    // Supabase JS detects the recovery tokens in the URL and establishes a temporary session.
-   const {data,error}=await client.auth.getSession();
+   // Supabase may return either implicit recovery tokens in the URL hash or a PKCE ?code=.
+   // Let the v2 client finish processing the callback, then read the resulting session.
+   const {data,error}=await withTimeout(client.auth.getSession(),15000,'Recovery session যাচাই');
+   if(error){say('Recovery session যাচাই হয়নি: '+error.message+'। নতুন recovery link প্রয়োজন হতে পারে।');return;}
    if(data.session){showRecovery();return;}
    $('login').classList.add('hidden');$('dashboard').classList.add('hidden');$('passwordReset').classList.add('hidden');
    say('পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ/অসম্পূর্ণ, অথবা এই পেজে সঠিকভাবে ফেরেনি। Supabase Auth-এর Site URL-এ এই admin.html ঠিকানা দিন, তারপর নতুন recovery email পাঠান।');
