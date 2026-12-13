@@ -327,7 +327,8 @@ async function finishDelivery(orderId){
  const otp=String(input?.value||'').trim();
  if(!/^[0-9]{6}$/.test(otp)){alert('Customer-এর দেওয়া সঠিক ৬ সংখ্যার OTP লিখুন।');input?.focus();return;}
  try{
-  await mshDeliveryRpc('delivery_partner_complete_with_otp',{p_order_id:orderId,p_otp:otp});
+  const result=await mshDeliveryRpc('delivery_partner_complete_with_otp',{p_order_id:orderId,p_otp:otp});
+  if(!result?.success)throw new Error(result?.message||'OTP যাচাই হয়নি।');
   stopDeliveryTracking();
   alert('OTP যাচাই সফল। Order Delivered হয়েছে এবং Partner Payout Pending হিসেবে তৈরি হয়েছে।');
   await renderDelivery();
