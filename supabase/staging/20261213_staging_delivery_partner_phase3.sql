@@ -4,6 +4,38 @@
 
 BEGIN;
 
+-- Fail early instead of installing dashboard RPCs against an incomplete schema.
+-- The dashboard reads customer snapshot fields added by the COD workflow migration.
+DO $guard$
+BEGIN
+  IF to_regclass('public.orders') IS NULL
+     OR to_regclass('public.delivery_partner_profiles') IS NULL
+     OR to_regclass('public.partner_order_offers') IS NULL
+     OR to_regclass('public.delivery_events') IS NULL
+     OR to_regclass('public.order_items') IS NULL
+     OR to_regclass('public.partner_payouts') IS NULL
+     OR to_regprocedure('public.current_app_role()') IS NULL
+     OR to_regprocedure('public.is_admin()') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='orders'
+         AND column_name='customer_name_snapshot'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='orders'
+         AND column_name='customer_phone_snapshot'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='orders'
+         AND column_name='customer_confirmation_status'
+     ) THEN
+    RAISE EXCEPTION 'Delivery Phase 3 aborted: apply and verify the Staging COD workflow schema before installing the partner dashboard.';
+  END IF;
+END
+$guard$;
+
 CREATE OR REPLACE FUNCTION public.admin_create_delivery_offer(
   p_order_id uuid,
   p_partner_id uuid,
