@@ -54,7 +54,8 @@ trigger_status AS (
 admin_status AS (
   SELECT EXISTS (
     SELECT 1 FROM public.profiles p
-    WHERE p.id='bc8e4902-e2fe-4762-8219-48bbddd9ea1d'::uuid
+    JOIN auth.users u ON u.id=p.id
+    WHERE lower(u.email)=lower('supercute5777@gmail.com')
       AND p.app_role='admin' AND p.account_status='active'
   ) AS active_admin_profile
 )
@@ -82,7 +83,7 @@ FROM trigger_status
 UNION ALL
 SELECT 'ADMIN_PROFILE','Staging Admin',
        CASE WHEN active_admin_profile THEN 'PASS' ELSE 'MISSING_OR_INACTIVE' END,
-       'expected active admin role'
+       'admin email matched in auth.users and active admin profile'
 FROM admin_status
 ORDER BY 1,2;
 
