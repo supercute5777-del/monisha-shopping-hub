@@ -74,3 +74,18 @@ Once baseline schema exists, apply the relevant checked-in migrations in depende
 - No production data was copied.
 - No COD migration was applied to Staging yet.
 - No secrets or service-role keys were requested or stored.
+
+
+## Recovery of existing Library artifacts (reviewed 2026-12-13)
+
+The following user-owned Library files were found and inspected; no new SQL export is needed from the user at this point:
+
+- `Monisha_Shopping_Hub_Core_Database.sql` and `Monisha_Shopping_Hub_Core_Database_Safe.sql` — early core-schema scripts. They are not the final source of truth for the current live schema; early role names differ from the later `shop_manager` schema.
+- `monisha_base_schema_phase1_corrected_review_only.sql` — reconstructed column-only phase, explicitly incomplete/review-only.
+- `Monisha_Test_Base_Schema_REVIEW_ONLY.sql` — reconstructed 17-table base schema, explicitly omits policies/grants/functions/triggers/views.
+- `Monisha_Test_Base_Schema_INSTALL_CANDIDATE.sql` and `Monisha_Test_Base_Schema_INSTALL_FIXED.sql` — 17-table test install candidates with constraints/indexes/RLS/functions/views and a restrictive API lockdown. Both headers target the retired test project ID `ygjaagnbjapqrgrfgidf`, not the newly created Staging project `hagyetelvyadnuqtqxlr`. They have not been executed against live PostgreSQL. They also intentionally give anon/authenticated no table privileges and install no application policies, so they are not by themselves a working app/COD staging environment.
+- `Monisha_Test_Post_Install_Verification.sql` — read-only verification script for the 17 base tables, guest views, and functions.
+
+### Revised next step
+
+Do not ask the user to re-export the same schema. Reconcile the recovered install candidate with the latest COD migration, current app callsites, and existing reviewed security findings. Produce a Staging-specific, clearly labeled install package for project `hagyetelvyadnuqtqxlr`; do not simply run or relabel the retired-project candidate. Keep app-facing grants/policies closed until the reviewed least-privilege phase is ready. No SQL has been applied to Staging or Production in this recovery step.
