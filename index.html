@@ -482,7 +482,7 @@ async function mshLoadManagerProducts(){
    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" value="'+mshEscape(p.selling_price)+'" required>')+
    '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required>'+
    '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form>'+
-   '<form class="panel" style="margin-top:8px" data-product-id="'+id+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ পণ্যের ছবি পরিবর্তন</b><div class="muted">নতুন ১–৫টি ছবি দিলে আগের ছবির জায়গায় নতুন ছবিগুলো বসবে। ছবি বদলালে Admin পুনরায় Approval দেবেন।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form></div>';
+   '<form class="panel" style="margin-top:8px" data-product-id="'+id+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ পণ্যের ছবি পরিবর্তন</b><div class="muted">নতুন ১–৫টি ছবি দিলে আগের ছবির জায়গায় নতুন ছবিগুলো বসবে। ছবি পরিবর্তনে Admin Approval লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form></div>';
   }).join(''):'এখনও কোনো পণ্য জমা দেওয়া হয়নি।';
  }catch(err){box.textContent='পণ্যের তালিকা লোড হয়নি: '+err.message;}
 }
@@ -511,7 +511,7 @@ async function mshReplaceManagerProductImages(e){
   const productId=form.dataset.productId;
   const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({image_urls:urls})});
   if(!Array.isArray(rows)||rows.length!==1)throw new Error('ছবি সংরক্ষণ নিশ্চিত করা যায়নি।');
-  status.textContent='নতুন ছবি সংরক্ষিত হয়েছে। ছবির পরিবর্তন Admin পুনরায় যাচাই করবেন।';
+  status.textContent='নতুন ছবি সফলভাবে সংরক্ষিত হয়েছে। Admin Approval ছাড়াই ছবিটি পরিবর্তিত হয়েছে।';
   await mshLoadManagerProducts();
  }catch(err){
   for(const path of uploaded){try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+path.split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){}}
@@ -602,7 +602,7 @@ render=function(){
    '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
    '<div class="section">📦 আমার জমা দেওয়া পণ্য</div><div id="managerProducts" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+
    '<div class="section">🧾 আমার দোকানের COD অর্ডার</div><div class="notice">প্রতিটি অর্ডারে পণ্য উপলব্ধ আছে কি না নিশ্চিত করুন। আপনার সিদ্ধান্ত Admin-এর সিদ্ধান্তের সঙ্গে মিললেই গ্রাহকের কাছে চূড়ান্ত প্রস্তাব যাবে।</div><div id="managerCodOrders" class="panel">অর্ডার লোড হচ্ছে…</div>'+
-   '<div class="notice">Pending/Rejected পণ্যের তথ্য সম্পাদনা এবং সব পণ্যের স্টক পরিবর্তন করা যাবে। Approved পণ্যের নাম ও দাম Admin পুনরায় যাচাই না করা পর্যন্ত অপরিবর্তিত থাকবে। ছবি পরিবর্তন ও অর্ডার ব্যবস্থাপনা পরবর্তী ধাপে যুক্ত হবে।</div>'+
+   '<div class="notice">নতুন পণ্য যোগ করলে Admin Approval লাগবে। Approved পণ্যের নাম, বিভাগ, বিবরণ ও দাম Manager নিজে পরিবর্তন করতে পারবেন না; তবে নিজের পণ্যের ছবি ও স্টক পরিবর্তন করতে পারবেন।</div>'+
    '<button class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button>';
   mshLoadManagerProducts();
   mshLoadManagerCodOrders();
