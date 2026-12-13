@@ -128,8 +128,6 @@ BEGIN
       AND public.delivery_partner_profiles.identity_verification_status <> 'verified'
   RETURNING * INTO v_result;
   IF NOT FOUND THEN RAISE EXCEPTION 'An approved partner profile cannot be replaced'; END IF;
-  INSERT INTO public.delivery_events(order_id, actor_id, event_type, note)
-  SELECT NULL, v_uid, 'application_submitted', 'Delivery partner application submitted';
   RETURN v_result;
 END
 $fn$;
