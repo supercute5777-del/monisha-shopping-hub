@@ -145,7 +145,7 @@ BEGIN
   IF auth.uid() IS NULL OR NOT public.is_admin() THEN
     RAISE EXCEPTION 'Admin permission required' USING ERRCODE='42501';
   END IF;
-  IF p_decision NOT IN ('approved','rejected') THEN
+  IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected') THEN
     RAISE EXCEPTION 'Decision must be approved or rejected' USING ERRCODE='22023';
   END IF;
   UPDATE public.delivery_partner_profiles
