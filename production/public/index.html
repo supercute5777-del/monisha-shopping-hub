@@ -613,7 +613,7 @@ function mshRenderManagerOrderList(section){
   const id=mshEscape(o.id),hasGps=o.delivery_latitude!==null&&o.delivery_longitude!==null&&Number.isFinite(Number(o.delivery_latitude))&&Number.isFinite(Number(o.delivery_longitude));
   const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 গ্রাহকের লোকেশন</a>':'GPS নেই';
   const created=o.created_at?new Date(o.created_at).toLocaleString('bn-IN'):'';
-  const canDecide=isNew(o)&&!o.shop_availability_decision;
+  const canDecide=isNew(o)&&o.payment_method==='cod'&&!o.shop_availability_decision;
   const decisionButtons=canDecide?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="small" data-shop-cod-id="'+id+'" data-shop-cod-decision="available">পণ্য আছে</button><button type="button" class="small danger" data-shop-cod-id="'+id+'" data-shop-cod-decision="unavailable">পণ্য নেই</button></div>':'';
   return '<div style="padding:12px 0;border-bottom:1px solid #eee"><b>অর্ডার #'+id.slice(0,8)+'</b><div class="muted">গ্রাহক ID: '+mshEscape(o.customer_id||'')+'<br>'+mshEscape(o.delivery_address||'')+'<br>'+gps+'</div><div class="statusline">অবস্থা: '+mshEscape(o.order_status||'')+' · পেমেন্ট: '+mshEscape(o.payment_status||'pending')+'</div><div class="muted">পণ্যের মূল্য '+mshManagerMoney(o.subtotal)+' · ডেলিভারি '+mshManagerMoney(o.delivery_fee)+' · মোট '+mshManagerMoney(o.total_amount)+'<br>'+mshEscape(created)+'</div><div class="notice">দোকানের সিদ্ধান্ত: '+mshEscape(o.shop_availability_decision||'অপেক্ষমাণ')+' · Admin: '+mshEscape(o.admin_order_decision||'অপেক্ষমাণ')+' · গ্রাহক: '+mshEscape(o.customer_confirmation_status||'pending')+'</div>'+decisionButtons+'</div>';
  }).join(''):'এই বিভাগে কোনো অর্ডার নেই।';
@@ -627,10 +627,11 @@ function mshRenderManager28DayReport(){
  const completed=rows.filter(o=>o.order_status==='delivered');
  const sales=completed.reduce((sum,o)=>sum+Number(o.subtotal||0),0);
  const delivery=completed.reduce((sum,o)=>sum+Number(o.delivery_fee||0),0);
- const daily={};
- rows.forEach(o=>{const day=new Date(o.created_at).toLocaleDateString('en-CA');if(!daily[day])daily[day]={orders:0,sales:0};daily[day].orders++;if(o.order_status==='delivered')daily[day].sales+=Number(o.subtotal||0);});
+ const byMethod={};rows.forEach(o=>{const method=String(o.payment_method||'অনির্দিষ্ট').toUpperCase();if(!byMethod[method])byMethod[method]={orders:0,completed:0,cancelled:0,sales:0};byMethod[method].orders++;if(o.order_status==='delivered'){byMethod[method].completed++;byMethod[method].sales+=Number(o.subtotal||0);}if(o.customer_confirmation_status==='cancelled'||o.order_status==='cancelled'||o.order_status==='refunded')byMethod[method].cancelled++;});
+ const daily={};rows.forEach(o=>{const day=new Date(o.created_at).toLocaleDateString('en-CA');if(!daily[day])daily[day]={orders:0,sales:0};daily[day].orders++;if(o.order_status==='delivered')daily[day].sales+=Number(o.subtotal||0);});
  const days=Object.entries(daily).sort((a,b)=>b[0].localeCompare(a[0]));
- box.innerHTML='<div class="grid"><div class="panel"><div class="muted">মোট অর্ডার</div><b>'+rows.length+'</b></div><div class="panel"><div class="muted">সম্পন্ন</div><b>'+completed.length+'</b></div><div class="panel"><div class="muted">বাতিল</div><b>'+cancelled.length+'</b></div><div class="panel"><div class="muted">সম্পন্ন পণ্যের বিক্রি</div><b>'+mshManagerMoney(sales)+'</b></div></div><div class="panel"><div class="muted">সম্পন্ন অর্ডারের ডেলিভারি চার্জ (আলাদা)</div><b>'+mshManagerMoney(delivery)+'</b></div><div class="section">দিনভিত্তিক হিসাব</div>'+(days.length?days.map(([day,v])=>'<div class="row" style="padding:8px 0;border-bottom:1px solid #eee"><span>'+mshEscape(day)+'<small class="muted"> · '+v.orders+' অর্ডার</small></span><b>'+mshManagerMoney(v.sales)+'</b></div>').join(''):'গত ২৮ দিনে কোনো অর্ডার নেই।')+'<div class="notice">রিপোর্টটি গত ২৮ দিনের অর্ডার-তারিখ ধরে। বিক্রি হিসেবে শুধু Delivered অর্ডারের পণ্যমূল্য ধরা হয়েছে; ডেলিভারি চার্জ আলাদা এবং বাতিল অর্ডার বিক্রিতে যোগ হয়নি।';
+ const methods=Object.entries(byMethod).sort((a,b)=>a[0].localeCompare(b[0]));
+ box.innerHTML='<div class="grid"><div class="panel"><div class="muted">মোট অর্ডার</div><b>'+rows.length+'</b></div><div class="panel"><div class="muted">সম্পন্ন</div><b>'+completed.length+'</b></div><div class="panel"><div class="muted">বাতিল</div><b>'+cancelled.length+'</b></div><div class="panel"><div class="muted">সম্পন্ন পণ্যের বিক্রি</div><b>'+mshManagerMoney(sales)+'</b></div></div><div class="panel"><div class="muted">সম্পন্ন অর্ডারের ডেলিভারি চার্জ (আলাদা)</div><b>'+mshManagerMoney(delivery)+'</b></div><div class="section">পেমেন্ট পদ্ধতি অনুযায়ী</div>'+(methods.length?methods.map(([method,v])=>'<div class="panel"><b>'+mshEscape(method)+'</b><div class="muted">অর্ডার '+v.orders+' · সম্পন্ন '+v.completed+' · বাতিল '+v.cancelled+'</div><div>সম্পন্ন পণ্যের বিক্রি: <b>'+mshManagerMoney(v.sales)+'</b></div></div>').join(''):'কোনো অর্ডার নেই।')+'<div class="section">দিনভিত্তিক হিসাব</div>'+(days.length?days.map(([day,v])=>'<div class="row" style="padding:8px 0;border-bottom:1px solid #eee"><span>'+mshEscape(day)+'<small class="muted"> · '+v.orders+' অর্ডার</small></span><b>'+mshManagerMoney(v.sales)+'</b></div>').join(''):'গত ২৮ দিনে কোনো অর্ডার নেই।')+'<div class="notice">রিপোর্টে সব পেমেন্ট পদ্ধতির অর্ডার অন্তর্ভুক্ত। বিক্রি হিসেবে শুধু Delivered অর্ডারের পণ্যমূল্য ধরা হয়েছে; ডেলিভারি চার্জ আলাদা এবং বাতিল অর্ডার বিক্রিতে যোগ হয়নি।';
 }
 async function mshLoadManagerCodOrders(){
  const box=document.getElementById('managerCodOrders');
@@ -638,7 +639,7 @@ async function mshLoadManagerCodOrders(){
  box.textContent='দোকানের অর্ডার লোড হচ্ছে…';
  try{
   const fields='id,customer_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,shop_availability_decision,admin_order_decision,customer_confirmation_status,delivery_fee_set_at,created_at';
-  const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=1000');
+  const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc&limit=1000');
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
   mshManagerOrdersCache=rows;
   const count=(fn)=>rows.filter(fn).length;
