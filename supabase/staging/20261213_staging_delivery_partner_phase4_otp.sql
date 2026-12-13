@@ -7,6 +7,10 @@
 
 BEGIN;
 
+-- One partner payout row per completed order (legacy NULL order_id rows remain allowed).
+CREATE UNIQUE INDEX IF NOT EXISTS partner_payouts_order_id_unique
+  ON public.partner_payouts(order_id) WHERE order_id IS NOT NULL;
+
 CREATE OR REPLACE FUNCTION public.customer_issue_delivery_otp(p_order_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
@@ -93,7 +97,7 @@ BEGIN
 
   INSERT INTO public.partner_payouts(partner_id,order_id,amount,payout_status)
   VALUES(v_uid,p_order_id,coalesce(v_order.delivery_fee,0),'pending')
-  ON CONFLICT DO NOTHING
+  ON CONFLICT (order_id) WHERE order_id IS NOT NULL DO NOTHING
   RETURNING id INTO v_payout_id;
 
   INSERT INTO public.delivery_events(order_id,actor_id,event_type,note)
