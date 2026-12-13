@@ -38,14 +38,23 @@ label{font-weight:650;font-size:14px}
 </section>
 <section id="dashboard" class="hidden">
 <div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">লগআউট</button></div></div>
-<div class="row"><h2>দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div>
-<div id="applications"></div>
-<div class="row"><h2>পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
-<p class="muted">দোকান মালিকের জমা দেওয়া Pending পণ্য যাচাই করুন। অনুমোদিত পণ্যই Guest Catalogue-এ দেখানোর জন্য যোগ্য।</p>
-<div id="products"></div>
+<nav class="row" style="margin:14px 0">
+<button class="secondary" data-admin-tab="shops">🏪 দোকানের আবেদন</button>
+<button class="secondary" data-admin-tab="products">🛍️ পণ্যের অনুমোদন</button>
+<button class="secondary" data-admin-tab="orders">📦 COD অর্ডার</button>
+</nav>
+<section id="adminTabShops">
+<div class="row"><h2>⏳ নতুন দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div><div id="applications"></div>
+<div class="row"><h3>📁 পূর্বের সিদ্ধান্ত হওয়া আবেদন</h3><span id="reviewedCount" class="tag">০টি</span></div><div id="reviewedApplications"></div>
+</section>
+<section id="adminTabProducts" class="hidden">
+<div class="row"><h2>🛍️ নতুন পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
+<p class="muted">শুধু Pending নতুন পণ্য এখানে আসবে। অনুমোদিত পণ্য এই তালিকায় থাকবে না।</p><div id="products"></div>
+</section>
+<section id="adminTabOrders" class="hidden">
 <div class="row"><h2>📦 COD অর্ডার যাচাই</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
-<p class="muted">দোকানদারের availability এবং Admin সিদ্ধান্ত—দুটিই না হওয়া পর্যন্ত গ্রাহকের অর্ডার চূড়ান্ত হবে না। GPS পিন খুলে দূরত্ব দেখে ডেলিভারি চার্জ নির্ধারণ করুন।</p>
-<div id="codOrders"></div>
+<p class="muted">দোকানদারের availability এবং Admin সিদ্ধান্ত—দুটিই না হওয়া পর্যন্ত গ্রাহকের অর্ডার চূড়ান্ত হবে না। GPS পিন খুলে দূরত্ব দেখে ডেলিভারি চার্জ নির্ধারণ করুন।</p><div id="codOrders"></div>
+</section>
 
 </section>
 </main>
@@ -75,21 +84,29 @@ client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')s
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');try{const {data,error}=await withTimeout(client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')}),15000,'Admin লগইন');if(error)throw error;showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')}catch(error){say('লগইন সম্পন্ন হয়নি: '+(error.message||error)+'। পাসওয়ার্ড/সংযোগ যাচাই করুন।')}});
 $('forgotPassword').addEventListener('click',async()=>{const email=$('loginForm').elements.email.value.trim();if(!email){say('প্রথমে ইমেইল ঘরে Admin ইমেইল লিখুন।');$('loginForm').elements.email.focus();return;}say('পাসওয়ার্ড রিসেট ইমেইল পাঠানো হচ্ছে…');const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/admin.html'});if(error){say('রিসেট ইমেইল পাঠানো যায়নি: '+error.message+' — বারবার চেষ্টা না করে কিছুক্ষণ অপেক্ষা করুন।');return;}say('রিসেট লিংক পাঠানো হয়েছে। ইমেইল খুলে Reset password চাপুন; এই Admin পেজে নতুন পাসওয়ার্ডের ফর্ম আসবে।');});
 async function loadApplications(){
- $('applications').innerHTML='<div class="panel">আবেদন লোড হচ্ছে…</div>';
- // RLS must restrict this table to authenticated Admins only.
+ $('applications').innerHTML='<div class="panel">নতুন আবেদন লোড হচ্ছে…</div>';
+ $('reviewedApplications').innerHTML='<div class="panel">পূর্বের আবেদন লোড হচ্ছে…</div>';
  const {data,error}=await client.from('shop_applications').select('*').order('created_at',{ascending:false});
- if(error){$('applications').innerHTML='<div class="panel">আবেদন দেখা যাচ্ছে না। '+escapeHtml(error.message)+'</div>';say('Supabase/RLS অনুমতি বা টেবিলের নাম যাচাই প্রয়োজন। কোনো নিরাপত্তা সীমা বাইপাস করা হয়নি।');return;}
- $('count').textContent=bn(data.length)+'টি';
- if(!data.length){$('applications').innerHTML='<div class="panel">এখনও কোনো আবেদন নেই।</div>';say('আবেদন তালিকা লোড হয়েছে।');return;}
- $('applications').innerHTML=data.map(a=>{
- const id=escapeHtml(a.id),status=String(a.application_status??'pending');
- const details=[['আবেদনকারী',a.applicant_name],['ফোন',a.phone],['ইমেইল',a.email],['দোকান',a.shop_name],['বিবরণ',a.description],['ঠিকানা',a.address],['জমার সময়',a.created_at]];
- return '<article class="application"><div class="row"><b>'+escapeHtml(a.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+escapeHtml(status)+'</span></div>'+details.filter(x=>x[1]).map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+
- (['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(status)?'<div class="row"><button data-id="'+id+'" data-status="approved">অনুমোদন</button><button class="danger" data-id="'+id+'" data-status="rejected">প্রত্যাখ্যান</button></div>':'')+'</article>';
- }).join('');
+ if(error){$('applications').innerHTML='<div class="panel">আবেদন দেখা যাচ্ছে না। '+escapeHtml(error.message)+'</div>';return;}
+ const pending=data.filter(a=>['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(String(a.application_status??'pending')));
+ const reviewed=data.filter(a=>!['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(String(a.application_status??'pending')));
+ $('count').textContent=bn(pending.length)+'টি অপেক্ষমাণ';$('reviewedCount').textContent=bn(reviewed.length)+'টি';
+ const card=a=>{
+  const id=escapeHtml(a.id),status=String(a.application_status??'pending');
+  const details=[['আবেদনকারী',a.applicant_name],['ফোন',a.phone],['ইমেইল',a.email],['দোকান',a.shop_name],['বিবরণ',a.description],['ঠিকানা',a.address],['জমার সময়',a.created_at]];
+  return '<article class="application"><div class="row"><b>'+escapeHtml(a.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+escapeHtml(status)+'</span></div>'+details.filter(x=>x[1]).map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+
+  (pending.includes(a)?'<div class="row"><button data-id="'+id+'" data-status="approved">অনুমোদন</button><button class="danger" data-id="'+id+'" data-status="rejected">প্রত্যাখ্যান</button></div>':'')+'</article>';
+ };
+ $('applications').innerHTML=pending.length?pending.map(card).join(''):'<div class="panel">নতুন কোনো দোকানের আবেদন নেই।</div>';
+ $('reviewedApplications').innerHTML=reviewed.length?reviewed.map(card).join(''):'<div class="panel">এখনও কোনো আবেদনের সিদ্ধান্ত হয়নি।</div>';
  $('applications').querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click',()=>review(b.dataset.id,b.dataset.status)));
- say('আবেদন তালিকা লোড হয়েছে।');
+ say('দোকানের আবেদন আলাদা তালিকায় সাজানো হয়েছে।');
 }
+function showAdminTab(name){
+ ['shops','products','orders'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
+ document.querySelectorAll('[data-admin-tab]').forEach(button=>button.classList.toggle('secondary',button.dataset.adminTab!==name));
+}
+document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>showAdminTab(button.dataset.adminTab)));
 async function loadPendingProducts(){
  $('products').innerHTML='<div class="panel">Pending পণ্য লোড হচ্ছে…</div>';
  const {data,error}=await client.from('products').select('*').eq('approval_status','pending').order('created_at',{ascending:false});
