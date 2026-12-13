@@ -2,6 +2,10 @@
 -- READ ONLY. Run ONLY in Staging project hagyetelvyadnuqtqxlr.
 -- Run before supabase/staging/20261213_staging_delivery_partner_phase4_otp.sql.
 -- This script does not create/alter objects or change rows.
+--
+-- RESULT 1: required objects, columns and crypto function schemas.
+-- RESULT 2: run separately ONLY if public.partner_payouts is reported PRESENT.
+-- Keeping the duplicate check separate means a missing table cannot break Result 1.
 
 WITH required_objects AS (
   SELECT 'TABLE'::text AS kind, 'public.orders'::text AS object_name,
@@ -50,31 +54,35 @@ column_results AS (
 ),
 crypto_results AS (
   SELECT 'CRYPTO'::text AS kind,
-         'pgcrypto gen_random_bytes(4)'::text AS object_name,
-         EXISTS (
-           SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-           WHERE p.proname='gen_random_bytes' AND pg_get_function_identity_arguments(p.oid)='integer'
-         ) AS present
+         'pgcrypto extension schema'::text AS object_name,
+         EXISTS (SELECT 1 FROM pg_extension WHERE extname='pgcrypto') AS present
   UNION ALL
-  SELECT 'CRYPTO','pgcrypto crypt(text,text)',
-         EXISTS (
-           SELECT 1 FROM pg_proc p
-           WHERE p.proname='crypt' AND pg_get_function_identity_arguments(p.oid)='text, text'
-         )
+  SELECT 'CRYPTO','gen_random_bytes(integer) schema: '||
+         coalesce((SELECT string_agg(DISTINCT n.nspname, ', ' ORDER BY n.nspname)
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE p.proname='gen_random_bytes'
+                     AND pg_get_function_identity_arguments(p.oid)='integer'),'NOT FOUND'),
+         EXISTS (SELECT 1 FROM pg_proc p
+                 WHERE p.proname='gen_random_bytes'
+                   AND pg_get_function_identity_arguments(p.oid)='integer')
   UNION ALL
-  SELECT 'CRYPTO','pgcrypto gen_salt(text)',
-         EXISTS (
-           SELECT 1 FROM pg_proc p
-           WHERE p.proname='gen_salt' AND pg_get_function_identity_arguments(p.oid)='text'
-         )
-),
-duplicate_payouts AS (
-  SELECT count(*) AS duplicate_groups
-  FROM (
-    SELECT order_id FROM public.partner_payouts
-    WHERE order_id IS NOT NULL
-    GROUP BY order_id HAVING count(*)>1
-  ) d
+  SELECT 'CRYPTO','crypt(text,text) schema: '||
+         coalesce((SELECT string_agg(DISTINCT n.nspname, ', ' ORDER BY n.nspname)
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE p.proname='crypt'
+                     AND pg_get_function_identity_arguments(p.oid)='text, text'),'NOT FOUND'),
+         EXISTS (SELECT 1 FROM pg_proc p
+                 WHERE p.proname='crypt'
+                   AND pg_get_function_identity_arguments(p.oid)='text, text')
+  UNION ALL
+  SELECT 'CRYPTO','gen_salt(text) schema: '||
+         coalesce((SELECT string_agg(DISTINCT n.nspname, ', ' ORDER BY n.nspname)
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE p.proname='gen_salt'
+                     AND pg_get_function_identity_arguments(p.oid)='text'),'NOT FOUND'),
+         EXISTS (SELECT 1 FROM pg_proc p
+                 WHERE p.proname='gen_salt'
+                   AND pg_get_function_identity_arguments(p.oid)='text')
 )
 SELECT kind, object_name,
        CASE WHEN present THEN 'PRESENT' ELSE 'MISSING' END AS status
@@ -83,8 +91,14 @@ FROM (
   UNION ALL SELECT * FROM column_results
   UNION ALL SELECT * FROM crypto_results
 ) checks
-UNION ALL
-SELECT 'DATA CHECK','partner_payouts duplicate non-NULL order_id groups',
-       CASE WHEN duplicate_groups=0 THEN 'CLEAR' ELSE 'BLOCKED: '||duplicate_groups::text||' duplicate group(s)' END
-FROM duplicate_payouts
-ORDER BY 1,2;
+ORDER BY kind, object_name;
+
+-- RESULT 2 — DUPLICATE PAYOUT CHECK
+-- Run this query ONLY when Result 1 reports public.partner_payouts as PRESENT.
+-- It is read-only. Any returned row blocks Phase 4 until duplicates are resolved.
+SELECT order_id, count(*) AS payout_rows
+FROM public.partner_payouts
+WHERE order_id IS NOT NULL
+GROUP BY order_id
+HAVING count(*) > 1
+ORDER BY count(*) DESC, order_id;
