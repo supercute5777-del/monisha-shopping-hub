@@ -33,6 +33,32 @@ BEGIN
     RAISE EXCEPTION 'Delivery OTP Phase 4 aborted: required Staging tables, functions or order columns are missing.';
   END IF;
 
+  -- Check every column referenced by the RPCs and their writes before installing them.
+  IF EXISTS (
+    SELECT 1 FROM (VALUES
+      ('orders','id'),('orders','customer_id'),('orders','payment_method'),
+      ('orders','customer_confirmation_status'),('orders','order_status'),
+      ('orders','assigned_partner_id'),('orders','delivery_otp_hash'),
+      ('orders','delivery_fee'),('orders','updated_at'),
+      ('delivery_events','order_id'),('delivery_events','actor_id'),
+      ('delivery_events','event_type'),('delivery_events','note'),
+      ('partner_payouts','id'),('partner_payouts','partner_id'),
+      ('partner_payouts','order_id'),('partner_payouts','amount'),
+      ('partner_payouts','payout_status'),
+      ('delivery_partner_profiles','user_id'),('delivery_partner_profiles','approved'),
+      ('delivery_partner_profiles','identity_verification_status'),
+      ('profiles','id'),('profiles','app_role'),('profiles','account_status')
+    ) AS required(table_name,column_name)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM information_schema.columns c
+      WHERE c.table_schema='public'
+        AND c.table_name=required.table_name
+        AND c.column_name=required.column_name
+    )
+  ) THEN
+    RAISE EXCEPTION 'Delivery OTP Phase 4 aborted: one or more required columns are missing; run the read-only Staging preflight and inspect its COLUMN rows.';
+  END IF;
+
   SELECT n.nspname INTO v_crypto_schema
   FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
   WHERE e.extname='pgcrypto';
