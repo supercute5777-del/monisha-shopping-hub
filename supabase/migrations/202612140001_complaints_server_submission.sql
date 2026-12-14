@@ -59,6 +59,7 @@ BEGIN
   FROM public.profiles WHERE id=v_uid;
 
   IF v_status IS DISTINCT FROM 'active'
+     OR v_role IS NULL
      OR v_role NOT IN ('customer','delivery_partner','shop_manager') THEN
     RAISE EXCEPTION 'Active customer or delivery partner account required' USING ERRCODE='42501';
   END IF;
