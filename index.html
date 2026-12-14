@@ -138,6 +138,57 @@ a{color:#405bd3}
 @media(max-width:520px){.top,.head{border-radius:0 0 25px 25px!important}.panel,.application,.card,.shop,.tile{border-radius:18px!important}.content{padding-left:13px;padding-right:13px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
+<style id="msh-tile-contrast-hotfix">
+/* Fix: tile labels must remain readable over light glass surfaces */
+.tiles>.tile,button.tile,button.account-tile{
+ color:#14213b!important;
+ -webkit-text-fill-color:#14213b!important;
+ background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(239,245,255,.94))!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:flex-start!important;
+ justify-content:center!important;
+ gap:7px!important;
+ width:100%;
+ height:116px!important;
+ min-height:116px!important;
+ padding:15px 16px!important;
+ text-align:left!important;
+ white-space:normal!important;
+ line-height:1.35!important;
+ border:1px solid rgba(116,139,188,.28)!important;
+ box-shadow:0 9px 22px rgba(31,49,92,.075),inset 0 1px 0 #fff!important;
+}
+.tiles>.tile b,button.tile b,button.account-tile b{
+ color:#172744!important;
+ -webkit-text-fill-color:#172744!important;
+ display:block!important;
+ font-size:15px!important;
+ font-weight:800!important;
+ margin:0!important;
+ line-height:1.35!important;
+}
+.tiles>.tile small,button.tile small,button.account-tile small{
+ color:#62718a!important;
+ -webkit-text-fill-color:#62718a!important;
+ display:block!important;
+ font-size:12px!important;
+ font-weight:500!important;
+ opacity:1!important;
+ line-height:1.4!important;
+}
+.tiles>.tile span,button.tile span{
+ color:#405bd3!important;
+ font-size:25px!important;
+ line-height:1!important;
+}
+.tiles>.tile:active,button.tile:active{transform:scale(.985)!important}
+.brand{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.18}
+@media(max-width:520px){
+ .tiles>.tile,button.tile,button.account-tile{height:112px!important;min-height:112px!important;padding:13px!important}
+ .tiles>.tile b,button.tile b,button.account-tile b{font-size:14px!important}
+}
+</style>
 </head><body><div class="app"><header class="top"><div class="brand">🛍️ Monisha Shopping Hub</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
 <script>
 const products=[
