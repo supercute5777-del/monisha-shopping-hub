@@ -997,4 +997,140 @@ render=function(){
 };
 
 if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();mshRestoreManagerSession();mshRestoreCustomerSession();const initialTab=new URLSearchParams(location.search).get('tab');if(initialTab==='manager'){tab='manager';renderManagerAuth();}else if(initialTab==='orders'){go('orders');}
+
+/* Manager workspace UI — mobile-first, sectioned profile and dashboard. */
+let mshManagerSection='overview';
+function mshManagerShowSection(name){
+ mshManagerSection=name;
+ document.querySelectorAll('[data-msh-manager-section]').forEach(el=>{el.hidden=el.dataset.mshManagerSection!==name;});
+ document.querySelectorAll('[data-msh-manager-nav]').forEach(el=>{const active=el.dataset.mshManagerNav===name;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
+ const title=document.getElementById('mshManagerPageTitle');
+ const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'দোকানের তথ্য',products:'পণ্য পরিচালনা',orders:'অর্ডার পরিচালনা',settings:'সেটিংস'};
+ if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
+}
+async function mshLoadManagerShopProfile(){
+ const box=document.getElementById('mshManagerShopProfile');
+ if(!box||!managerUser?.shopId)return;
+ try{
+  const rows=await mshManagerApi('/rest/v1/shops?select=id,shop_name,description,phone,address,opening_hours,approval_status&id=eq.'+encodeURIComponent(managerUser.shopId)+'&limit=1');
+  const shop=Array.isArray(rows)?rows[0]:null;
+  if(!shop)throw new Error('দোকানের তথ্য পাওয়া যায়নি।');
+  const safe=v=>mshEscape(v||'তথ্য দেওয়া নেই');
+  box.innerHTML='<div class="msh-profile-list">'+
+   '<div><small>দোকানের নাম</small><b>'+safe(shop.shop_name)+'</b></div>'+
+   '<div><small>যোগাযোগ নম্বর</small><b>'+safe(shop.phone)+'</b></div>'+
+   '<div><small>দোকানের ঠিকানা</small><b>'+safe(shop.address)+'</b></div>'+
+   '<div><small>দোকানের বিবরণ</small><b>'+safe(shop.description)+'</b></div>'+
+   '<div><small>খোলার সময়</small><b>'+safe(shop.opening_hours)+'</b></div>'+
+   '<div><small>Admin Approval</small><b>'+safe(shop.approval_status)+'</b></div></div>';
+ }catch(err){box.textContent='দোকানের তথ্য লোড হয়নি: '+err.message;}
+}
+function mshRenderManagerWorkspace(){
+ const v=document.getElementById('view');
+ if(!v||tab!=='manager'||managerUser?.backend!==true)return;
+ mshManagerSection='overview';
+ v.innerHTML=`
+ <style>
+ .msh-mgr-head{background:linear-gradient(135deg,#35216f,#7555d8);color:#fff;padding:20px;border-radius:20px;margin:4px 0 16px}
+ .msh-mgr-head .eyebrow{font-size:12px;opacity:.82}.msh-mgr-head h2{font-size:22px;margin:7px 0}.msh-mgr-head p{font-size:13px;margin:0;opacity:.9;overflow-wrap:anywhere}
+ .msh-mgr-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px}
+ .msh-mgr-nav button{background:#fff;color:#55458a;border:1px solid #e5def4;border-radius:13px;padding:11px 5px;font-size:12px;min-height:66px}
+ .msh-mgr-nav button.active{background:#eee9fb;color:#4e32ad;border:1px solid #b9a9eb}
+ .msh-mgr-nav span{display:block;font-size:20px;margin-bottom:4px}
+ .msh-mgr-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px;margin:10px 0}
+ .msh-mgr-stat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .msh-mgr-stat .msh-mgr-card{margin:0;min-height:88px}.msh-mgr-stat strong{display:block;font-size:20px;color:#5134b5;margin-top:6px}
+ .msh-profile-list{display:grid;gap:0}.msh-profile-list>div{padding:12px 0;border-bottom:1px solid #eee9f4;display:grid;gap:4px}.msh-profile-list>div:last-child{border:0}
+ .msh-profile-list small{color:var(--muted)}.msh-profile-list b{overflow-wrap:anywhere}
+ .msh-mgr-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.msh-mgr-actions button{min-height:66px}
+ [data-msh-manager-section][hidden]{display:none!important}
+ </style>
+ <div class="msh-mgr-head"><div class="eyebrow">MONISHA SHOPPING HUB · SHOP MANAGER</div><h2 id="mshManagerPageTitle">ড্যাশবোর্ড</h2><p>${mshEscape(managerUser.shopName||'আপনার দোকান')} · ${mshEscape(managerUser.email||'')}</p></div>
+ <nav class="msh-mgr-nav" aria-label="Manager menu">
+  <button type="button" data-msh-manager-nav="overview" class="active" onclick="mshManagerShowSection('overview')"><span>▦</span>Overview</button>
+  <button type="button" data-msh-manager-nav="profile" onclick="mshManagerShowSection('profile')"><span>👤</span>প্রোফাইল</button>
+  <button type="button" data-msh-manager-nav="shop" onclick="mshManagerShowSection('shop')"><span>🏪</span>দোকান</button>
+  <button type="button" data-msh-manager-nav="products" onclick="mshManagerShowSection('products')"><span>📦</span>পণ্য</button>
+  <button type="button" data-msh-manager-nav="orders" onclick="mshManagerShowSection('orders')"><span>🧾</span>অর্ডার</button>
+  <button type="button" data-msh-manager-nav="settings" onclick="mshManagerShowSection('settings')"><span>⚙️</span>সেটিংস</button>
+ </nav>
+ <section data-msh-manager-section="overview">
+  <div class="section">আপনার দোকানের সারাংশ</div>
+  <div class="msh-mgr-stat">
+   <div class="msh-mgr-card">🛍️<strong>পণ্য</strong><small class="muted">পণ্য পরিচালনা বিভাগে দেখুন</small></div>
+   <div class="msh-mgr-card">🧾<strong>COD অর্ডার</strong><small class="muted">অর্ডার বিভাগে দেখুন</small></div>
+  </div>
+  <div class="msh-mgr-card"><b>দ্রুত কাজ</b><div class="msh-mgr-actions" style="margin-top:12px">
+   <button type="button" onclick="mshManagerShowSection('products')">➕ পণ্য যোগ / পরিচালনা</button>
+   <button type="button" class="outline" onclick="mshManagerShowSection('orders')">📦 অর্ডার দেখুন</button>
+  </div></div>
+  <div class="notice">শুধু আপনার অনুমোদিত দোকানের তথ্য ও পণ্য এখানে পরিচালনা করা যাবে। নতুন পণ্য Admin অনুমোদনের পর Customer Catalogue-এ দেখাবে।</div>
+ </section>
+ <section data-msh-manager-section="profile" hidden>
+  <div class="section">👤 Manager Profile</div>
+  <div class="msh-mgr-card" id="mshManagerPersonalProfile"><div class="msh-profile-list">
+   <div><small>Manager-এর নাম</small><b>${mshEscape(mshManagerSession?.user?.user_metadata?.full_name||mshManagerSession?.user?.user_metadata?.name||'নাম দেওয়া নেই')}</b></div>
+   <div><small>Verified Email</small><b>${mshEscape(managerUser.email||'')}</b></div>
+   <div><small>Role</small><b>Shop Manager</b></div>
+   <div><small>Account Status</small><b>Active Session</b></div>
+  </div></div>
+  <div class="notice">নিরাপত্তার জন্য পাসওয়ার্ড এখানে দেখানো হয় না। Password পরিবর্তন করতে Sign In পেজের Forgot Password ব্যবহার করুন।</div>
+ </section>
+ <section data-msh-manager-section="shop" hidden>
+  <div class="section">🏪 আমার দোকানের প্রোফাইল</div>
+  <div class="msh-mgr-card" id="mshManagerShopProfile">দোকানের তথ্য লোড হচ্ছে…</div>
+ </section>
+ <section data-msh-manager-section="products" hidden>
+  <div class="section">➕ নতুন পণ্য যোগ করুন</div>
+  <div class="notice">পণ্য জমা দিলে Admin Approval-এর জন্য Pending থাকবে।</div>
+  <form class="panel" id="managerProductForm" onsubmit="mshSubmitManagerProduct(event)">
+   <label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" required>
+   <label>বিভাগ / Category</label><input class="field" name="category" maxlength="80" required>
+   <label>পণ্যের বিবরণ</label><textarea class="field" name="description" maxlength="2000" rows="3"></textarea>
+   <label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" required>
+   <label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" required>
+   <label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" required>
+   <label>পণ্যের ছবি (ঐচ্ছিক · সর্বোচ্চ ৫টি, প্রতিটি 5 MB)</label><input class="field" name="image_files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple>
+   <label><input type="checkbox" name="quality_declaration" required> পণ্যের তথ্য ও গুণমান সঠিক বলে ঘোষণা করছি</label>
+   <button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>
+   <div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div>
+  </form>
+  <div class="section">🕒 Pending পণ্য</div><div id="managerPendingProducts" class="panel">লোড হচ্ছে…</div>
+  <div class="section">✅ অনুমোদিত পণ্য</div><div id="managerApprovedProducts" class="panel">লোড হচ্ছে…</div>
+ </section>
+ <section data-msh-manager-section="orders" hidden>
+  <div class="section">🧾 আমার দোকানের COD অর্ডার</div>
+  <div class="notice">প্রতিটি অর্ডারে পণ্য Available / Not Available সিদ্ধান্ত দিন। Admin-এর সিদ্ধান্তের সঙ্গে মিললেই পরবর্তী ধাপ চলবে।</div>
+  <div id="managerCodOrders" class="panel">অর্ডার লোড হচ্ছে…</div>
+ </section>
+ <section data-msh-manager-section="settings" hidden>
+  <div class="section">⚙️ Account Settings</div>
+  <div class="msh-mgr-card"><b>পাসওয়ার্ড</b><p class="muted">পাসওয়ার্ড পরিবর্তনের জন্য Forgot Password ব্যবহার করুন।</p><button type="button" class="small outline" onclick="renderManagerAuth()">Password Reset / Account Login</button></div>
+  <div class="msh-mgr-card"><b>সাহায্য ও Support</b><p class="muted">Manager Support যোগাযোগের তথ্য Admin থেকে নির্ধারিত হলে এখানে দেখানো হবে।</p></div>
+  <div class="msh-mgr-card"><b>সেশন</b><p class="muted">এই ডিভাইস থেকে নিরাপদে Sign Out করুন।</p><button type="button" class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button></div>
+ </section>
+ <button type="button" class="small outline" style="width:100%;margin:16px 0" onclick="go('home')">← Customer Home</button>
+ `;
+ mshManagerLoadStats();
+ mshLoadManagerShopProfile();
+ mshLoadManagerProducts();
+ mshLoadManagerCodOrders();
+}
+async function mshManagerLoadStats(){
+ try{
+  const [productsRows,ordersRows]=await Promise.all([
+   mshManagerApi('/rest/v1/products?select=id,approval_status&shop_id=eq.'+encodeURIComponent(managerUser.shopId)),
+   mshManagerApi('/rest/v1/orders?select=id&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod')
+  ]);
+  const cards=document.querySelectorAll('.msh-mgr-stat .msh-mgr-card');
+  if(cards[0])cards[0].innerHTML='🛍️<strong>'+productsRows.length+'</strong><small class="muted">মোট পণ্য</small>';
+  if(cards[1])cards[1].innerHTML='🧾<strong>'+ordersRows.length+'</strong><small class="muted">COD অর্ডার</small>';
+ }catch(err){console.warn('Manager overview stats unavailable:',err.message);}
+}
+const mshPreviousManagerRender=render;
+render=function(){
+ mshPreviousManagerRender();
+ if(tab==='manager'&&managerUser?.backend===true)mshRenderManagerWorkspace();
+};
+
 </script></body></html>
