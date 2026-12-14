@@ -239,17 +239,21 @@ async function reviewDeliveryPartner(id,decision){
  say('Delivery Partner সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadDeliveryPartners();
 }
 async function loadDeliveryOfferChoices(partners){
- const orderSelect=$('deliveryOrderSelect'),partnerSelect=$('deliveryPartnerSelect');
+ const orderSelect=$('deliveryOrderSelect'),partnerSelect=$('deliveryPartnerSelect'),sendButton=$('sendDeliveryOffer'),status=$('deliveryOfferStatus');
  if(!orderSelect||!partnerSelect)return;
- const eligible=partners.filter(p=>p.approved&&p.identity_verification_status==='verified'&&p.availability==='online'&&p.profiles?.app_role==='delivery_partner');
  const [{data:orders,error:orderError},{data:partnerRows,error:partnerError}]=await Promise.all([
   client.from('orders').select('id,order_status,total_amount,delivery_address').eq('payment_method','cod').is('assigned_partner_id',null).in('order_status',['accepted','packed']).order('created_at',{ascending:false}).limit(100),
-  client.from('delivery_partner_profiles').select('user_id,vehicle_type,profiles(full_name,app_role)').eq('approved',true).eq('identity_verification_status','verified').eq('availability','online')
+  client.from('delivery_partner_profiles').select('user_id,vehicle_type,preferred_delivery_area,profiles(full_name,app_role,account_status)').eq('approved',true).eq('identity_verification_status','verified').eq('availability','online')
  ]);
+ const eligible=(partnerRows||[]).filter(p=>{const profile=Array.isArray(p.profiles)?p.profiles[0]:p.profiles||{};return profile.app_role==='delivery_partner'&&profile.account_status==='active';});
  if(orderError){orderSelect.innerHTML='<option value="">Order লোড হয়নি: '+escapeHtml(orderError.message)+'</option>';}
+ else if(!(orders||[]).length){orderSelect.innerHTML='<option value="">এখন কোনো Eligible COD Order নেই</option>';}
  else orderSelect.innerHTML='<option value="">Order নির্বাচন করুন</option>'+(orders||[]).map(o=>'<option value="'+escapeHtml(o.id)+'">#'+escapeHtml(o.id.slice(0,8))+' · '+escapeHtml(o.order_status)+' · ₹'+bn(o.total_amount||0)+' · '+escapeHtml(o.delivery_address||'')+'</option>').join('');
  if(partnerError){partnerSelect.innerHTML='<option value="">Partner লোড হয়নি: '+escapeHtml(partnerError.message)+'</option>';}
- else partnerSelect.innerHTML='<option value="">Partner নির্বাচন করুন</option>'+(partnerRows||[]).map(p=>{const profile=Array.isArray(p.profiles)?p.profiles[0]:p.profiles||{};return '<option value="'+escapeHtml(p.user_id)+'">'+escapeHtml(profile.full_name||p.user_id)+' · '+escapeHtml(p.vehicle_type||'')+'</option>';}).join('');
+ else partnerSelect.innerHTML='<option value="">Partner নির্বাচন করুন</option>'+eligible.map(p=>{const profile=Array.isArray(p.profiles)?p.profiles[0]:p.profiles||{};return '<option value="'+escapeHtml(p.user_id)+'">'+escapeHtml(profile.full_name||p.user_id)+' · '+escapeHtml(p.vehicle_type||'')+' · এলাকা: '+escapeHtml(p.preferred_delivery_area||'উল্লেখ নেই')+'</option>';}).join('');
+ const ready=!orderError&&!partnerError&&(orders||[]).length>0&&eligible.length>0;
+ if(sendButton)sendButton.disabled=!ready;
+ if(status)status.textContent=orderError?'COD Order লোড করতে সমস্যা হয়েছে।':partnerError?'Partner তালিকা লোড করতে সমস্যা হয়েছে.':!(orders||[]).length?'এখন Staging-এ কোনো COD Order নেই। গ্রাহকের COD Order Admin দ্বারা Confirm হয়ে Accepted/Packed হলে এখানে আসবে।':!eligible.length?'এখন কোনো Approved ও Online Partner নেই।':'Offer পাঠানোর জন্য Order ও Partner নির্বাচন করুন।';
 }
 $('sendDeliveryOffer').addEventListener('click',async()=>{
  const orderId=$('deliveryOrderSelect').value,partnerId=$('deliveryPartnerSelect').value,fee=Number($('deliveryOfferFee').value);
