@@ -397,6 +397,34 @@ async function renderAdminComplaintPhotos(root){
   holder.innerHTML=urls.filter(Boolean).map(url=>'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener"><img src="'+escapeHtml(url)+'" alt="Customer complaint photo" style="width:96px;height:96px;object-fit:cover;border-radius:8px;margin:5px"></a>').join('');
  }
 }
+function openPayoutPaymentDialog(item,sourceButton){
+ const old=document.getElementById('payoutPaymentDialog');if(old)old.remove();
+ const overlay=document.createElement('div');overlay.id='payoutPaymentDialog';
+ overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(10,20,30,.62);display:grid;place-items:center;padding:18px;';
+ overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="payoutDialogTitle" style="width:min(100%,430px);background:var(--card,#fff);color:var(--text,#17202a);border:1px solid var(--border,#dce3e8);border-radius:18px;padding:20px;box-shadow:0 22px 70px rgba(0,0,0,.28)">'+
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3 id="payoutDialogTitle" style="margin:0">Partner Payout</h3><button type="button" data-dialog-close aria-label="বন্ধ করুন" style="min-width:38px;padding:7px">✕</button></div>'+
+  '<p style="margin:14px 0 4px">পরিশোধযোগ্য টাকা</p><div style="font-size:27px;font-weight:800;margin-bottom:16px">₹'+bn(Number(item.amount||0))+'</div>'+
+  '<label for="payoutMethod">Payment Method</label><select id="payoutMethod" style="width:100%;margin:7px 0 14px;padding:12px;border:1px solid var(--border,#ccd5dc);border-radius:10px;background:var(--input,#fff);color:inherit"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select>'+
+  '<label for="payoutReference">Payment Reference / Note</label><input id="payoutReference" type="text" maxlength="120" placeholder="Cash হলে নোট ঐচ্ছিক" style="width:100%;box-sizing:border-box;margin:7px 0 5px;padding:12px;border:1px solid var(--border,#ccd5dc);border-radius:10px;background:var(--input,#fff);color:inherit">'+
+  '<p style="font-size:12px;opacity:.75;margin:3px 0 16px">Cash হলে নোট ঐচ্ছিক। UPI/Bank Transfer হলে Transaction Reference আবশ্যক।</p>'+
+  '<div style="display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap"><button type="button" data-dialog-close class="secondary">বাতিল</button><button type="button" id="savePayoutPayment">Paid সংরক্ষণ করুন</button></div></section>';
+ document.body.appendChild(overlay);
+ const method=overlay.querySelector('#payoutMethod'),reference=overlay.querySelector('#payoutReference'),save=overlay.querySelector('#savePayoutPayment');
+ const close=()=>overlay.remove();
+ overlay.querySelectorAll('[data-dialog-close]').forEach(x=>x.addEventListener('click',close));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ method.addEventListener('change',()=>{reference.required=method.value!=='cash';reference.placeholder=method.value==='cash'?'Cash handover note (ঐচ্ছিক)':'Transaction Reference আবশ্যক';});
+ save.addEventListener('click',async()=>{
+  const paymentMethod=method.value,ref=reference.value.trim();
+  if(paymentMethod!=='cash'&&!ref){reference.focus();say('UPI/Bank Transfer-এর Transaction Reference লিখুন।');return;}
+  if(!confirm('বাস্তবে ₹'+bn(Number(item.amount||0))+' Partner-কে '+(paymentMethod==='cash'?'নগদে':paymentMethod==='upi'?'UPI-তে':'Bank Transfer-এ')+' পরিশোধ করেছেন? পরিশোধ সম্পন্ন হলেই Paid সংরক্ষণ করুন।'))return;
+  save.disabled=true;save.textContent='সংরক্ষণ হচ্ছে…';
+  const {error}=await client.rpc('admin_mark_partner_payout_paid',{p_payout_id:item.id,p_payment_method:paymentMethod,p_payment_reference:ref||null});
+  if(error){say('Payout Paid করা যায়নি: '+error.message);save.disabled=false;save.textContent='আবার চেষ্টা করুন';return;}
+  close();say('Payout Paid হিসেবে সংরক্ষিত হয়েছে।');await loadPartnerPayouts();
+ });
+ method.focus();
+}
 async function loadPartnerPayouts(){
  const box=$('partnerPayouts');if(!box)return;
  box.innerHTML='<div class="panel">Payout তালিকা লোড হচ্ছে…</div>';
@@ -417,19 +445,9 @@ async function loadPartnerPayouts(){
    (isPending&&x.order_status==='delivered'?'<button data-payout-paid="'+id+'">Payment করে Paid চিহ্নিত করুন</button>':'')+
    '</article>';
  }).join('');
- box.querySelectorAll('[data-payout-paid]').forEach(b=>b.addEventListener('click',async()=>{
+ box.querySelectorAll('[data-payout-paid]').forEach(b=>b.addEventListener('click',()=>{
   const item=rows.find(x=>x.id===b.dataset.payoutPaid);
-  const method=prompt('Payment Method লিখুন: cash / upi / bank_transfer','cash');
-  if(method===null)return;
-  if(!['cash','upi','bank_transfer'].includes(method.trim())){alert('cash, upi অথবা bank_transfer লিখুন।');return;}
-  const ref=method.trim()==='cash'?(prompt('Cash handover note (ঐচ্ছিক):')||''):prompt('UPI / Bank Transaction Reference লিখুন:');
-  if(ref===null)return;
-  if(method.trim()!=='cash'&&!ref.trim()){alert('Payment Reference আবশ্যক।');return;}
-  if(!confirm('আপনি কি সত্যিই টাকা পাঠিয়েছেন? পাঠানো হয়ে থাকলেই Paid হিসেবে সংরক্ষণ করুন।'))return;
-  b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
-  const {error}=await client.rpc('admin_mark_partner_payout_paid',{p_payout_id:b.dataset.payoutPaid,p_payment_method:method.trim(),p_payment_reference:ref.trim()});
-  if(error){say('Payout Paid করা যায়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
-  say('Payout Paid হিসেবে সংরক্ষিত হয়েছে।');await loadPartnerPayouts();
+  if(item)openPayoutPaymentDialog(item,b);
  }));
 }
 async function loadCodRemittances(){
