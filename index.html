@@ -113,6 +113,26 @@ function mshFirebaseReady(){
  return Object.values(MSH_FIREBASE_CONFIG).every(v=>typeof v==="string"&&!v.startsWith("REPLACE_"))&&
  typeof MSH_FIREBASE_VAPID_KEY==="string"&&!MSH_FIREBASE_VAPID_KEY.startsWith("REPLACE_");
 }
+async function mshSendTestPush(){
+ const status=document.getElementById("pushNotificationStatus");
+ const button=document.getElementById("sendTestPushButton");
+ const say=m=>{if(status)status.textContent=m;};
+ if(!customerUser?.id||!mshCustomerSession?.accessToken){say("Test Notification পাঠাতে আগে Customer Sign In করুন।");return;}
+ if(!("Notification" in window)||Notification.permission!=="granted"){say("আগে এই ডিভাইসে Notification অনুমতি চালু করুন।");return;}
+ if(button)button.disabled=true;
+ say("নিজের ডিভাইসে Test Notification পাঠানো হচ্ছে…");
+ try{
+  const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/test-customer-push",{
+   method:"POST",
+   headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+mshCustomerSession.accessToken,"Content-Type":"application/json"},
+   body:JSON.stringify({test:true})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success)throw new Error(data.error||data.message||("HTTP "+response.status));
+  say("🟢 Test Push Firebase গ্রহণ করেছে: "+data.devices_sent+"টি ডিভাইস। ফোনের Notification Bar পরীক্ষা করুন।");
+ }catch(error){say("🔴 Test Push পাঠানো যায়নি: "+(error.message||"অজানা সমস্যা"));}
+ finally{if(button)button.disabled=false;}
+}
 async function mshRefreshPushStatus(){
  const status=document.getElementById("pushNotificationStatus");
  const controls=document.getElementById("pushNotificationControls");
@@ -279,7 +299,7 @@ else if(tab==='account'){
  } else if(customerAccountSection==='address'){
   body=`${back}<div class="section">📍 ডেলিভারি ঠিকানা</div><div class="panel"><p class="muted">অর্ডার করার সময় ডেলিভারি ঠিকানা ও GPS লোকেশন দিতে পারবেন। ঠিকানা সংরক্ষণ/পরিবর্তনের আলাদা গ্রাহক ঠিকানা ব্যবস্থার Backend এখনও নিশ্চিত নয়; তাই এখানে ভুয়া সংরক্ষিত ঠিকানা দেখানো হচ্ছে না।</p><button onclick="go('cart')">কার্ট থেকে Checkout করুন</button></div>`;
  } else if(customerAccountSection==='notifications'){
-  body=`${back}<div class="section">🔔 অর্ডার Push Notification</div><div class="panel"><p class="muted">দোকানদার ও Admin-এর চূড়ান্ত সিদ্ধান্তের পর এই ডিভাইসে অর্ডারের নোটিফিকেশন আসবে।</p><div id="pushNotificationControls"><button id="enablePushButton" class="small" onclick="mshEnablePushNotifications()">এই ডিভাইসে Notification চালু করুন</button></div><div id="pushNotificationStatus" class="muted" role="status" style="margin-top:8px">Notification-এর অবস্থা যাচাই হচ্ছে…</div></div>`;
+  body=`${back}<div class="section">🔔 অর্ডার Push Notification</div><div class="panel"><p class="muted">দোকানদার ও Admin-এর চূড়ান্ত সিদ্ধান্তের পর এই ডিভাইসে অর্ডারের নোটিফিকেশন আসবে।</p><div id="pushNotificationControls"><button id="enablePushButton" class="small" onclick="mshEnablePushNotifications()">এই ডিভাইসে Notification চালু করুন</button></div><button id="sendTestPushButton" class="small outline" style="margin-top:8px" onclick="mshSendTestPush()">নিজের ফোনে Test Notification পাঠান</button><div id="pushNotificationStatus" class="muted" role="status" style="margin-top:8px">Notification-এর অবস্থা যাচাই হচ্ছে…</div></div>`;
  } else if(customerAccountSection==='complaints'){
   body=`${back}<div class="section">🆘 আমার অভিযোগের অবস্থা</div><div class="panel"><div id="customerComplaints" class="muted">অভিযোগের ইতিহাস লোড হচ্ছে…</div></div>`;
  } else if(customerAccountSection==='support'){
