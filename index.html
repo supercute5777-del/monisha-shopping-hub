@@ -270,7 +270,7 @@ let shopTurnstileWidget=null;function renderShopTurnstile(){const box=document.g
  if(!name||!phone||!message){alert('নাম, মোবাইল নম্বর ও সমস্যার বিবরণ পূরণ করুন।');return;}
  button.disabled=true;button.textContent='সার্ভারে জমা হচ্ছে…';
  try{
-  const description='যোগাযোগের নাম: '+name+'\\nমোবাইল: '+phone+'\\n\\nবিবরণ:\\n'+message;
+  const description='যোগাযোগের নাম: '+name+'\nমোবাইল: '+phone+'\n\nবিবরণ:\n'+message;
   const result=await mshCustomerApi('/rest/v1/rpc/customer_submit_complaint',{
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({p_complaint_type:type,p_description:description,p_order_id:null})
