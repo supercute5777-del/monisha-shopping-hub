@@ -1268,7 +1268,17 @@ async function mshUpdateManagerProduct(e){
  }
  button.disabled=true;status.textContent='পরিবর্তন সংরক্ষণ হচ্ছে…';
  try{
-  const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(form.dataset.productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
+  const editDetails=Object.prototype.hasOwnProperty.call(payload,'name');
+  const rows=await mshManagerApi('/rest/v1/rpc/msh_manager_update_product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   p_product_id:form.dataset.productId,
+   p_stock_quantity:stock,
+   p_edit_details:editDetails,
+   p_name:editDetails?payload.name:null,
+   p_category:editDetails?payload.category:null,
+   p_description:editDetails?payload.description:null,
+   p_cost_price:editDetails?payload.cost_price:null,
+   p_selling_price:editDetails?payload.selling_price:null
+  })});
   if(!Array.isArray(rows)||rows.length!==1)throw new Error('পণ্য আপডেট নিশ্চিত করা যায়নি। নিজের দোকানের পণ্য কি না যাচাই করুন।');
   status.textContent='পরিবর্তন সংরক্ষিত হয়েছে।';await mshLoadManagerProducts();
  }catch(err){status.textContent='আপডেট হয়নি: '+err.message;}
