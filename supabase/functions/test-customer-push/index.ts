@@ -134,13 +134,20 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           message: {
             token: device.fcm_token,
+            notification: {
+              title: "Monisha Shopping Hub — Test",
+              body: "আপনার Push Notification সঠিকভাবে কাজ করছে। এটি শুধু একটি পরীক্ষামূলক বার্তা; কোনো অর্ডার তৈরি হয়নি।",
+            },
             data: {
               title: "Monisha Shopping Hub — Test",
               body: "আপনার Push Notification সঠিকভাবে কাজ করছে। এটি শুধু একটি পরীক্ষামূলক বার্তা; কোনো অর্ডার তৈরি হয়নি।",
               url: "/?tab=account",
               test: "true",
             },
-            webpush: { headers: { Urgency: "high" } },
+            webpush: {
+              headers: { Urgency: "high" },
+              fcmOptions: { link: "https://monisha-shopping-hub-test.supercute5777.workers.dev/?tab=account" },
+            },
           },
         }),
       },
