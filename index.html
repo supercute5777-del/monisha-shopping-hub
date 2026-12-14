@@ -864,7 +864,7 @@ async function mshLoadManagerProducts(){
    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" value="'+mshEscape(p.selling_price)+'" required>')+
    '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required>'+
    '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form>'+
-   '<form class="panel" style="margin-top:8px" data-product-id="'+id+'" data-approved="'+(approved?'true':'false')+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ '+(approved?'অনুমোদিত পণ্যের ছবি পরিবর্তন':'Pending পণ্যের ছবি সম্পাদনা')+'</b><div class="muted">শুধু Approved পণ্যের ছবি পরিবর্তন করা যাবে। নতুন ১–৫টি ছবি দিলে আগের ছবির জায়গায় নতুন ছবিগুলো বসবে; Admin অনুমোদন লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form></article>';
+   (approved?'<form class="panel" style="margin-top:8px" data-product-id="'+id+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ ছবি পরিবর্তন</b><div class="muted">Approved পণ্যের ছবি সরাসরি পরিবর্তন করুন। Admin অনুমোদন লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form>':'')+'</article>';
   };
   const pending=rows.filter(p=>p.approval_status!=='approved'),approved=rows.filter(p=>p.approval_status==='approved');
   pendingBox.innerHTML=pending.length?pending.map(renderProduct).join():'এখন কোনো Pending পণ্য নেই।';
@@ -895,9 +895,8 @@ async function mshReplaceManagerProductImages(e){
    urls.push(MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+path.split('/').map(encodeURIComponent).join('/'));
   }
   const productId=form.dataset.productId;
-  const productId=form.dataset.productId;
-  const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&approval_status=eq.approved',{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({image_urls:urls})});
-  if(!Array.isArray(rows)||rows.length!==1)throw new Error('শুধু নিজের দোকানের Approved পণ্যের ছবিই পরিবর্তন করা যাবে।');
+  const result=await mshManagerApi('/rest/v1/rpc/msh_manager_change_approved_product_images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_product_id:productId,p_image_urls:urls})});
+  if(result?.error)throw new Error(result.error);
   status.textContent='Approved পণ্যের ছবি সরাসরি পরিবর্তিত হয়েছে। কোনো Admin অনুমোদন প্রয়োজন নেই।';
   await mshLoadManagerProducts();
  }catch(err){
