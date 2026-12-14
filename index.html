@@ -391,20 +391,24 @@ async function mshSearchDeliveryAddress(btn){
  status.textContent='ঠিকানা ও পিনকোড মিলিয়ে একাধিকভাবে লোকেশন খোঁজা হচ্ছে…';btn.disabled=true;
  try{
   const clean=x=>String(x||'').normalize('NFC').replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/\\s+/g,' ').trim();
-  const v=clean(village).toLowerCase(),p=clean(post).toLowerCase();
+  const v=clean(village).toLowerCase(),p=clean(post).toLowerCase(),b=clean(block),d=clean(district),st=clean(state);
+  const blockEn=/পাথরপ্রতিমা/.test(b)?'Patharpratima':b;
+  const districtEn=/দক্ষিণ/.test(d)?'South 24 Parganas':d;
+  const stateEn=/পশ্চিমবঙ্গ/.test(st)?'West Bengal':st;
   let placeNames=[village,post];
-  if(/রাক্ষস|রাকশ|রক্ষস/.test(v+' '+p))placeNames=['Rakshashkhali','Rakshkhali','Rakshaskhali',...placeNames];
+  if(/রাক্ষস|রাকশ|রক্ষস/.test(v+' '+p))placeNames=['Rakshkhali','Rakshkhali B.O','Rakshashkhali','Rakshaskhali',...placeNames];
   if(/রামগঙ্গা/.test(v+' '+p))placeNames=['Ramganga',...placeNames];
-  if(/পাথরপ্রতিমা/.test(block))placeNames.push('Patharpratima');
+  if(/পাথরপ্রতিমা/.test(b))placeNames.push('Patharpratima');
   const unique=a=>[...new Set(a.map(x=>clean(x)).filter(Boolean))];
   const names=unique(placeNames);
-  const common=''+clean(block)+', '+clean(district)+', '+clean(state)+', India';
+  const common=blockEn+', '+districtEn+', '+stateEn+', India';
+  const landmarkEn=/হাই.?স্কুল/.test(landmark)?'High School Bazar':landmark;
   const requests=[];
   requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=12&countrycodes=in&postalcode='+encodeURIComponent(pin)+'&state='+encodeURIComponent(state)+'&country='+encodeURIComponent('India'));
   for(const name of names.slice(0,3)){
    requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=in&q='+encodeURIComponent(name+', '+common));
   }
-  if(landmark)requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=in&q='+encodeURIComponent(landmark+', '+names[0]+', '+common));
+  if(landmarkEn)requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=in&q='+encodeURIComponent(landmarkEn+', '+names[0]+', '+common));
   const collected=[];
   for(let i=0;i<requests.length;i++){
    if(i>0)await new Promise(resolve=>setTimeout(resolve,1100));
@@ -421,7 +425,7 @@ async function mshSearchDeliveryAddress(btn){
    const returnedPin=String(a.postcode||'').replace(/\\D/g,'');
    if(returnedPin&&returnedPin!==pin)continue;
    const admin=(String(a.state_district||a.county||'')+' '+String(a.state||'')).toLowerCase();
-   if(admin&&!/(south 24|24 parganas|west bengal|পশ্চিমবঙ্গ|দক্ষিণ ২৪)/.test(admin))continue;
+   if(admin&&!/(south 24|south twenty four|24 parganas|west bengal|পশ্চিমবঙ্গ|দক্ষিণ ২৪)/.test(admin))continue;
    const key=lat.toFixed(5)+','+lon.toFixed(5);if(seen.has(key))continue;seen.add(key);
    const label=String(r.display_name||'');
    const score=(returnedPin===pin?8:0)+(/raksh|রাক্ষস|রাকশ/i.test(label)?6:0)+(/pathar|পাথরপ্রতিমা/i.test(label)?3:0)+(/south 24|24 parganas|দক্ষিণ ২৪/i.test(label)?2:0);
