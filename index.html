@@ -266,10 +266,22 @@ let shopTurnstileWidget=null;function renderShopTurnstile(){const box=document.g
   if(!rows.length){box.textContent='আপনি এখনও কোনো অভিযোগ জমা দেননি।';return;}
   const labels={open:'নতুন',under_review:'তদন্তাধীন',awaiting_response:'আপনার তথ্যের অপেক্ষায়',resolved:'সমাধান হয়েছে',rejected:'প্রত্যাখ্যাত',appealed:'আপিল'};
   box.innerHTML=rows.map(c=>{
-   const status=String(c.status||'open');
-   return '<article style="padding:12px 0;border-top:1px solid #eee"><div class="row" style="justify-content:space-between"><b>অভিযোগ #'+mshEscape(String(c.id||'').slice(0,8))+'</b><span class="tag">'+mshEscape(labels[status]||status)+'</span></div><p class="muted">ধরন: '+mshEscape(c.complaint_type||'')+' · '+mshEscape(new Date(c.created_at).toLocaleString('bn-IN'))+'</p><p style="white-space:pre-wrap">'+mshEscape(c.description||'')+'</p>'+(c.admin_decision?'<p><b>Admin-এর নোট:</b> '+mshEscape(c.admin_decision)+'</p>':'')+'</article>';
+   const status=String(c.status||'open'),id=String(c.id||'');
+   const messages=Array.isArray(c.messages)?c.messages:[];
+   const thread=messages.map(m=>'<div style="margin:6px 0;padding:8px;background:#f5f3fb;border-radius:8px"><b>'+(m.sender_role==='admin'?'Admin':'আপনি')+':</b> <span style="white-space:pre-wrap">'+mshEscape(m.message||'')+'</span><div class="muted">'+mshEscape(new Date(m.created_at).toLocaleString('bn-IN'))+'</div></div>').join('');
+   const reply=status==='awaiting_response'?'<form onsubmit="replyComplaint(event,\''+mshEscape(id)+'\')"><label>অতিরিক্ত তথ্য / উত্তর</label><textarea class="field" name="message" rows="3" maxlength="3000" required placeholder="Admin-এর চাওয়া তথ্য লিখুন"></textarea><button class="small">উত্তর পাঠান</button></form>':'';
+   return '<article style="padding:12px 0;border-top:1px solid #eee"><div class="row" style="justify-content:space-between"><b>অভিযোগ #'+mshEscape(id.slice(0,8))+'</b><span class="tag">'+mshEscape(labels[status]||status)+'</span></div><p class="muted">ধরন: '+mshEscape(c.complaint_type||'')+' · '+mshEscape(new Date(c.created_at).toLocaleString('bn-IN'))+'</p><p style="white-space:pre-wrap">'+mshEscape(c.description||'')+'</p>'+(c.admin_decision?'<p><b>Admin-এর নোট:</b> '+mshEscape(c.admin_decision)+'</p>':'')+(thread?'<div><b>বার্তা</b>'+thread+'</div>':'')+reply+'</article>';
   }).join('');
  }catch(err){box.textContent='অভিযোগের অবস্থা লোড হয়নি: '+err.message;}
+}
+async function replyComplaint(event,id){
+ event.preventDefault();const form=event.currentTarget,button=form.querySelector('button'),message=String(new FormData(form).get('message')||'').trim();
+ if(!message)return;
+ button.disabled=true;button.textContent='পাঠানো হচ্ছে…';
+ try{
+  await mshCustomerApi('/rest/v1/rpc/customer_reply_to_complaint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_complaint_id:id,p_message:message})});
+  alert('আপনার উত্তর Admin-এর কাছে পাঠানো হয়েছে।');await loadCustomerComplaints();
+ }catch(err){alert('উত্তর পাঠানো যায়নি: '+err.message);button.disabled=false;button.textContent='উত্তর পাঠান';}
 }
 async function submitComplaint(e){
  e.preventDefault();
