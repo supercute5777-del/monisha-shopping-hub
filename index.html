@@ -113,6 +113,25 @@ function mshFirebaseReady(){
  return Object.values(MSH_FIREBASE_CONFIG).every(v=>typeof v==="string"&&!v.startsWith("REPLACE_"))&&
  typeof MSH_FIREBASE_VAPID_KEY==="string"&&!MSH_FIREBASE_VAPID_KEY.startsWith("REPLACE_");
 }
+function mshAttachForegroundPushListener(){
+ if(window.mshForegroundPushListenerAttached||!("Notification" in window)||Notification.permission!=="granted"||!window.firebase||!firebase.messaging||!mshFirebaseReady())return false;
+ try{
+  if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
+  const messaging=firebase.messaging();
+  messaging.onMessage(async payload=>{
+   try{
+    const title=payload.data?.title||"Monisha Shopping Hub";
+    const options={body:payload.data?.body||"আপনার অর্ডারের অবস্থা আপডেট হয়েছে।",icon:"/icons/icon-192.svg",data:{url:payload.data?.url||"/?tab=orders"},tag:payload.data?.order_id?"msh-order-"+payload.data.order_id:"msh-order-update",renotify:false};
+    await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    const sw=await navigator.serviceWorker.ready;
+    await sw.showNotification(title,options);
+   }catch(error){console.error("Foreground push display failed:",error);}
+  });
+  window.mshForegroundPushListenerAttached=true;
+  return true;
+ }catch(error){console.warn("Foreground push listener could not attach:",error);return false;}
+}
+document.addEventListener("DOMContentLoaded",()=>{mshAttachForegroundPushListener();});
 async function mshSendTestPush(){
  const status=document.getElementById("pushNotificationStatus");
  const button=document.getElementById("sendTestPushButton");
@@ -194,17 +213,8 @@ async function mshEnablePushNotifications(){
   if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
   const messaging=firebase.messaging();
   if(typeof messaging.isSupported==="function"&&!await messaging.isSupported())throw new Error("এই ডিভাইসে Firebase Web Push সমর্থিত নয়।");
-  // Foreground notifications are shown by the page; background notifications
-  // are shown by the service worker. The data-only payload prevents duplicates.
-  if(!window.mshForegroundPushListenerAttached){
-   messaging.onMessage(async payload=>{
-    const title=payload.data?.title||"Monisha Shopping Hub";
-    const options={body:payload.data?.body||"আপনার অর্ডারের অবস্থা আপডেট হয়েছে।",icon:"/icons/icon-192.svg",data:{url:payload.data?.url||"/?tab=orders"},tag:payload.data?.order_id?"msh-order-"+payload.data.order_id:"msh-order-update",renotify:false};
-    const sw=await navigator.serviceWorker.ready;
-    await sw.showNotification(title,options);
-   });
-   window.mshForegroundPushListenerAttached=true;
-  }
+  // Reattach the foreground listener after refresh or sign-in.
+  mshAttachForegroundPushListener();
   const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
   if(!token)throw new Error("Firebase Push Token পাওয়া যায়নি।");
   await mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=fcm_token",{
