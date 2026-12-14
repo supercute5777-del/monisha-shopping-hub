@@ -523,9 +523,7 @@ async function declineDeliveryOffer(offerId){
 async function startDeliveryTracking(orderId){
  if(!navigator.geolocation){alert('এই ডিভাইসে GPS সমর্থিত নয়।');return;}
  try{
-  const {data:orderState,error:stateError}=await fetch(MSH_SUPABASE_URL+'/rest/v1/orders?id=eq.'+encodeURIComponent(orderId)+'&select=order_status',{headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken,Accept:'application/json'}}).then(async r=>({data:await r.json(),error:r.ok?null:new Error('Order status load failed')}));
-  if(stateError)throw stateError;
-  const currentStatus=orderState?.[0]?.order_status;
+  const currentStatus=(mshDeliveryDashboard?.assigned||[]).find(order=>order.order_id===orderId)?.order_status;
   if(currentStatus==='packed')await mshDeliveryRpc('delivery_partner_start_pickup',{p_order_id:orderId});
   else if(currentStatus!=='picked_up')throw new Error('Order is not ready for pickup.');
   await mshDeliveryRpc('delivery_partner_mark_out_for_delivery',{p_order_id:orderId});
