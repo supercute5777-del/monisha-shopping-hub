@@ -382,19 +382,60 @@ function viewPendingProduct(i){let x=pendingProducts[i];if(!x)return;let v=docum
 let mshDeliveryGeocodeResults=[];
 async function mshSearchDeliveryAddress(btn){
  const form=btn.closest('form'),f=new FormData(form);
- const parts=[f.get('house'),f.get('village'),f.get('post_office'),f.get('block'),f.get('district'),f.get('state'),f.get('pincode'),'India'].map(x=>String(x||'').trim()).filter(Boolean);
- const query=parts.join(', '),status=document.getElementById('customerGpsStatus'),box=document.getElementById('mshDeliverySearchResults'),map=document.getElementById('mshDeliveryMap');
- if(parts.length<6){alert('বাড়ি, গ্রাম, পোস্ট অফিস, থানা/ব্লক, জেলা, রাজ্য ও পিনকোড পূরণ করুন।');return;}
- form.elements.lat.value='';form.elements.lng.value='';document.getElementById('mshPlaceOrderBtn').disabled=true;
- map.innerHTML='';box.innerHTML='';status.textContent='ঠিকানা খোঁজা হচ্ছে…';btn.disabled=true;
+ const get=n=>String(f.get(n)||'').trim();
+ const pin=get('pincode'),village=get('village'),post=get('post_office'),block=get('block'),district=get('district'),state=get('state'),house=get('house'),landmark=get('landmark');
+ const status=document.getElementById('customerGpsStatus'),box=document.getElementById('mshDeliverySearchResults'),map=document.getElementById('mshDeliveryMap'),submit=document.getElementById('mshPlaceOrderBtn');
+ if(!/^\\d{6}$/.test(pin)||!village||!post||!block||!district||!state){alert('৬ সংখ্যার পিনকোড, গ্রাম, পোস্ট অফিস, ব্লক/থানা, জেলা ও রাজ্য পূরণ করুন।');return;}
+ form.elements.lat.value='';form.elements.lng.value='';form.dataset.locationConfirmed='';
+ submit.disabled=true;submit.textContent='আগে লোকেশন Confirm করুন';map.innerHTML='';box.innerHTML='';
+ status.textContent='ঠিকানা ও পিনকোড মিলিয়ে একাধিকভাবে লোকেশন খোঁজা হচ্ছে…';btn.disabled=true;
  try{
-  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=in&q='+encodeURIComponent(query);
-  const response=await fetch(url,{headers:{'Accept':'application/json'}});
-  if(!response.ok)throw new Error('লোকেশন সার্চ পরিষেবা এখন উত্তর দিচ্ছে না। কিছুক্ষণ পরে আবার চেষ্টা করুন।');
-  const rows=await response.json();mshDeliveryGeocodeResults=Array.isArray(rows)?rows:[];
-  if(!mshDeliveryGeocodeResults.length){status.textContent='এই ঠিকানার মিল পাওয়া যায়নি। পিনকোড, গ্রামের বানান ও জেলা পরীক্ষা করে আবার সার্চ করুন।';return;}
-  status.textContent='নিচের ফলাফল থেকে আপনার বাড়ির সবচেয়ে কাছের সঠিক জায়গাটি বেছে নিন।';
-  box.innerHTML=mshDeliveryGeocodeResults.map((r,i)=>'<button type="button" class="panel" style="display:block;width:100%;text-align:left;margin:8px 0" onclick="mshSelectDeliveryLocation('+i+')"><b>ফলাফল '+(i+1)+'</b><div class="muted">'+mshEscape(r.display_name||'ঠিকানা পাওয়া গেছে')+'</div><span class="muted">মানচিত্রে দেখুন</span></button>').join('');
+  const clean=x=>String(x||'').normalize('NFC').replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/\\s+/g,' ').trim();
+  const v=clean(village).toLowerCase(),p=clean(post).toLowerCase();
+  let placeNames=[village,post];
+  if(/রাক্ষস|রাকশ|রক্ষস/.test(v+' '+p))placeNames=['Rakshashkhali','Rakshkhali','Rakshaskhali',...placeNames];
+  if(/রামগঙ্গা/.test(v+' '+p))placeNames=['Ramganga',...placeNames];
+  if(/পাথরপ্রতিমা/.test(block))placeNames.push('Patharpratima');
+  const unique=a=>[...new Set(a.map(x=>clean(x)).filter(Boolean))];
+  const names=unique(placeNames);
+  const common=''+clean(block)+', '+clean(district)+', '+clean(state)+', India';
+  const requests=[];
+  requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=12&countrycodes=in&postalcode='+encodeURIComponent(pin)+'&state='+encodeURIComponent(state)+'&country='+encodeURIComponent('India'));
+  for(const name of names.slice(0,3)){
+   requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=in&q='+encodeURIComponent(name+', '+common));
+  }
+  if(landmark)requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=in&q='+encodeURIComponent(landmark+', '+names[0]+', '+common));
+  const collected=[];
+  for(let i=0;i<requests.length;i++){
+   if(i>0)await new Promise(resolve=>setTimeout(resolve,1100));
+   const response=await fetch(requests[i],{headers:{'Accept':'application/json'}});
+   if(!response.ok)throw new Error('ঠিকানা সার্চ পরিষেবা সাময়িকভাবে ব্যস্ত। কিছুক্ষণ পরে আবার চেষ্টা করুন।');
+   const rows=await response.json();
+   if(Array.isArray(rows))collected.push(...rows);
+   status.textContent='লোকেশন যাচাই হচ্ছে… ('+(i+1)+'/'+requests.length+')';
+  }
+  const seen=new Set(),valid=[];
+  for(const r of collected){
+   const lat=Number(r.lat),lon=Number(r.lon),a=r.address||{};
+   if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+   const returnedPin=String(a.postcode||'').replace(/\\D/g,'');
+   if(returnedPin&&returnedPin!==pin)continue;
+   const admin=(String(a.state_district||a.county||'')+' '+String(a.state||'')).toLowerCase();
+   if(admin&&!/(south 24|24 parganas|west bengal|পশ্চিমবঙ্গ|দক্ষিণ ২৪)/.test(admin))continue;
+   const key=lat.toFixed(5)+','+lon.toFixed(5);if(seen.has(key))continue;seen.add(key);
+   const label=String(r.display_name||'');
+   const score=(returnedPin===pin?8:0)+(/raksh|রাক্ষস|রাকশ/i.test(label)?6:0)+(/pathar|পাথরপ্রতিমা/i.test(label)?3:0)+(/south 24|24 parganas|দক্ষিণ ২৪/i.test(label)?2:0);
+   valid.push({...r,_score:score,_pinMatched:returnedPin===pin});
+  }
+  valid.sort((a,b)=>b._score-a._score);
+  mshDeliveryGeocodeResults=valid.slice(0,12);
+  if(!mshDeliveryGeocodeResults.length){
+   status.textContent='এই বানানে সরাসরি ফল পাওয়া যায়নি। পিনকোডের পোস্ট অফিস/গ্রামভিত্তিক কাছাকাছি ফলও মেলেনি। গ্রামের নাম ইংরেজিতে লিখে আবার চেষ্টা করুন, অথবা মানচিত্রে নিজে পিন বসানোর সুবিধা ব্যবহার করুন।';
+   box.innerHTML='<div class="notice">আপনার PIN '+mshEscape(pin)+' দক্ষিণ ২৪ পরগনার একাধিক পোস্ট অফিসে ব্যবহৃত হতে পারে। শুধু PIN দিয়ে বাড়ির নির্দিষ্ট অবস্থান নিশ্চিত করা যায় না।</div>';
+   return;
+  }
+  status.textContent='সম্ভাব্য জায়গাগুলি দেখানো হয়েছে। সঠিক গ্রাম/পোস্ট অফিসের ফল বেছে নিয়ে মানচিত্রে বাড়ির কাছাকাছি অবস্থান যাচাই করুন।';
+  box.innerHTML=mshDeliveryGeocodeResults.map((r,i)=>'<button type="button" class="panel" style="display:block;width:100%;text-align:left;margin:8px 0" onclick="mshSelectDeliveryLocation('+i+')"><b>সম্ভাব্য ফলাফল '+(i+1)+(r._pinMatched?' · PIN মিলেছে':'')+'</b><div class="muted">'+mshEscape(r.display_name||'ঠিকানা পাওয়া গেছে')+'</div><span class="muted">এই ফলাফল মানচিত্রে দেখুন</span></button>').join('');
  }catch(err){status.textContent=err.message||'লোকেশন সার্চ করা যায়নি।';}
  finally{btn.disabled=false;}
 }
