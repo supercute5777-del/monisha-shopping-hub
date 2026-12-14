@@ -977,37 +977,40 @@ function mshOrderEventLabel(type){
  return labels[type]||String(type||'স্ট্যাটাস আপডেট').replaceAll('_',' ');
 }
 async function mshLoadManagerCodOrders(){
- const box=document.getElementById('managerCodOrders');
- if(!box||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
+ const box=document.querySelector('[data-msh-manager-section="orders"] #managerCodOrders')||document.getElementById('managerCodOrders')||document.getElementById('managerCodOrdersLegacy');
+ if(!box)return;
+ if(!managerUser?.shopId||!mshManagerSession?.accessToken){box.textContent='Manager session পাওয়া যায়নি। আবার Sign In করুন।';return;}
  box.textContent='দোকানের অর্ডার লোড হচ্ছে…';
  try{
   const fields='id,customer_name_snapshot,customer_phone_snapshot,order_status,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,created_at,order_items(product_name_snapshot,quantity,unit_price)';
   const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
-  const ids=rows.map(o=>o.id);
-  const events=ids.length?await mshManagerApi('/rest/v1/delivery_events?select=order_id,event_type,created_at&order_id=in.('+ids.join(',')+')&order=created_at.asc'):[];
-  const byOrder={};(events||[]).forEach(e=>(byOrder[e.order_id]??=[]).push(e));
-  box.innerHTML=rows.length?rows.map(o=>{
-   const id=mshEscape(o.id),gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'লিখিত ঠিকানা';
-   const items=(o.order_items||[]).map(x=>mshEscape(x.product_name_snapshot)+' × '+Number(x.quantity)).join(' · ');
-   const timeline=(byOrder[o.id]||[]).map(e=>'<div class="muted">✓ '+mshEscape(mshOrderEventLabel(e.event_type))+' · '+mshEscape(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||'<div class="muted">অর্ডার কনফার্ম হয়েছে</div>';
+  if(!rows.length){box.innerHTML='<div class="notice">এখনও কোনো COD অর্ডার নেই।</div>';return;}
+  const label={accepted:'অর্ডার কনফার্ম',processing:'প্রক্রিয়াধীন',packed:'প্যাকিং সম্পন্ন',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'বাতিল'};
+  box.innerHTML=rows.map(o=>{
+   const id=mshEscape(o.id);
+   const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'';
+   const items=Array.isArray(o.order_items)?o.order_items.map(x=>mshEscape(x.product_name_snapshot||'পণ্য')+' × '+Number(x.quantity||0)+' · ₹'+(Number(x.unit_price)||0)).join('<br>'):'';
+   const status=label[o.order_status]||mshEscape(o.order_status||'অবস্থা পাওয়া যায়নি');
    const pack=o.order_status==='accepted'?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন</button>':'';
-   return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+mshEscape(o.order_status)+'</span></div>'+
-    '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'')+'<br>'+gps+'</div>'+
-    '<div class="muted" style="margin-top:7px">'+items+'</div>'+
+   return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+status+'</span></div>'+
+    '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'ঠিকানা দেওয়া নেই')+'<br>'+gps+'</div>'+
+    '<div class="muted" style="margin-top:8px">'+items+'</div>'+
     '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি ₹'+mshEscape(o.delivery_fee)+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
-    '<div class="statusline">অর্ডার স্ট্যাটাস: '+mshEscape(o.order_status)+' · COD</div>'+
-    '<div class="muted" style="margin:8px 0"><b>অর্ডার টাইমলাইন</b>'+timeline+'</div>'+pack+'</article>';
-  }).join(''):'এখনও কোনো অর্ডার নেই।';
+    '<div class="statusline">COD · '+status+'</div>'+pack+'</article>';
+  }).join('');
   box.querySelectorAll('[data-pack-order]').forEach(button=>button.addEventListener('click',async()=>{
-   if(!confirm('পণ্য প্যাক করা সম্পন্ন হয়েছে? এটি গ্রাহক ও Admin-এর অর্ডার স্ট্যাটাসে দেখা যাবে।'))return;
+   if(!confirm('পণ্য প্যাক করা সম্পন্ন হয়েছে?'))return;
    button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';
-   try{await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});alert('প্যাকিং স্ট্যাটাস সংরক্ষিত। Delivery Partner-দের কাছে Offer পাঠানো হয়েছে।');await mshLoadManagerCodOrders();}
-   catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
+   try{
+    await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});
+    alert('প্যাকিং স্ট্যাটাস সংরক্ষিত হয়েছে।');await mshLoadManagerCodOrders();
+   }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
- }catch(err){box.textContent='অর্ডার লোড হয়নি: '+err.message;}
+ }catch(err){
+  box.innerHTML='<div class="notice">অর্ডার লোড হয়নি: '+mshEscape(err.message)+'<br><button type="button" class="small outline" onclick="mshLoadManagerCodOrders()">আবার চেষ্টা করুন</button></div>';
+ }
 }
-
 async function mshLoadManagerProducts(){
  const pendingBox=document.getElementById('managerPendingProducts'),approvedBox=document.getElementById('managerApprovedProducts');
  if(!pendingBox||!approvedBox||!managerUser?.shopId)return;
@@ -1171,7 +1174,7 @@ render=function(){
    '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
    '<div class="section">🕒 Pending পণ্য — Admin অনুমোদনের অপেক্ষায়</div><div id="managerPendingProducts" class="panel">Pending পণ্য লোড হচ্ছে…</div>'+
    '<div class="section">✅ অনুমোদিত পণ্য — স্টক ও ছবি পরিবর্তন</div><div id="managerApprovedProducts" class="panel">অনুমোদিত পণ্য লোড হচ্ছে…</div>'+
-   '<div class="section">🧾 আমার দোকানের COD অর্ডার</div><div class="notice">প্রতিটি অর্ডারে পণ্য উপলব্ধ আছে কি না নিশ্চিত করুন। আপনার সিদ্ধান্ত Admin-এর সিদ্ধান্তের সঙ্গে মিললেই গ্রাহকের কাছে চূড়ান্ত প্রস্তাব যাবে।</div><div id="managerCodOrders" class="panel">অর্ডার লোড হচ্ছে…</div>'+
+   '<div class="section">🧾 আমার দোকানের COD অর্ডার</div><div class="notice">প্রতিটি অর্ডারে পণ্য উপলব্ধ আছে কি না নিশ্চিত করুন। আপনার সিদ্ধান্ত Admin-এর সিদ্ধান্তের সঙ্গে মিললেই গ্রাহকের কাছে চূড়ান্ত প্রস্তাব যাবে।</div><div id="managerCodOrdersLegacy" class="panel">অর্ডার লোড হচ্ছে…</div>'+
    '<div class="notice">নতুন পণ্য যোগ করলে Admin Approval লাগবে। Approved পণ্যের নাম, বিভাগ, বিবরণ ও দাম Manager নিজে পরিবর্তন করতে পারবেন না; তবে নিজের পণ্যের ছবি ও স্টক পরিবর্তন করতে পারবেন।</div>'+
    '<button class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button>';
   mshLoadManagerProducts();
