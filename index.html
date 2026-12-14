@@ -372,23 +372,51 @@ function viewPendingProduct(i){let x=pendingProducts[i];if(!x)return;let v=docum
  '<label>রাজ্য</label><input class="field" name="state" value="পশ্চিমবঙ্গ" required>'+
  '<label>ল্যান্ডমার্ক / অতিরিক্ত নির্দেশ</label><input class="field" name="landmark" placeholder="নিকটবর্তী স্কুল/বাজার, বাড়ি চিনতে সুবিধা হবে এমন তথ্য">'+
  '<input type="hidden" name="lat"><input type="hidden" name="lng">'+
- '<button type="button" class="outline" onclick="captureCustomerLocation(this)">📍 চাইলে বর্তমান GPS লোকেশন যোগ করুন (ঐচ্ছিক)</button>'+
- '<div class="muted" id="customerGpsStatus">GPS না দিলেও ঠিকানা দিয়ে অর্ডার করা যাবে। আপনি Bangalore-এ থেকেও Patharpratima-র ঠিকানা দিতে পারবেন।</div>'+
- '<button type="submit" style="width:100%;margin-top:12px">COD অর্ডার জমা দিন</button></form>';
+ '<button type="button" class="outline" id="mshSearchDeliveryBtn" onclick="mshSearchDeliveryAddress(this)">🔎 ঠিকানা সার্চ করুন</button>'+
+ '<div class="muted" id="customerGpsStatus">ঠিকানা লিখে সার্চ করুন। মানচিত্রে সঠিক জায়গা দেখে Confirm করলে তবেই অর্ডার জমা হবে।</div>'+
+ '<div id="mshDeliverySearchResults"></div><div id="mshDeliveryMap"></div>'+
+ '<button type="submit" id="mshPlaceOrderBtn" style="width:100%;margin-top:12px" disabled>আগে লোকেশন Confirm করুন</button></form>';
 }
-function captureCustomerLocation(btn){
- if(!navigator.geolocation){alert('এই ব্রাউজারে GPS সমর্থিত নয়। ঠিকানা দিয়ে অর্ডার চালিয়ে যান।');return;}
- btn.disabled=true;navigator.geolocation.getCurrentPosition(pos=>{
-  let f=btn.closest('form');f.elements.lat.value=pos.coords.latitude;f.elements.lng.value=pos.coords.longitude;
-  document.getElementById('customerGpsStatus').textContent='ঐচ্ছিক GPS লোকেশন যুক্ত হয়েছে।';btn.disabled=false;
- },err=>{document.getElementById('customerGpsStatus').textContent='GPS পাওয়া যায়নি। সমস্যা নেই—লিখিত ডেলিভারি ঠিকানা দিয়ে অর্ডার করতে পারবেন।';btn.disabled=false;},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+let mshDeliveryGeocodeResults=[];
+async function mshSearchDeliveryAddress(btn){
+ const form=btn.closest('form'),f=new FormData(form);
+ const parts=[f.get('house'),f.get('village'),f.get('post_office'),f.get('block'),f.get('district'),f.get('state'),f.get('pincode'),'India'].map(x=>String(x||'').trim()).filter(Boolean);
+ const query=parts.join(', '),status=document.getElementById('customerGpsStatus'),box=document.getElementById('mshDeliverySearchResults'),map=document.getElementById('mshDeliveryMap');
+ if(parts.length<6){alert('বাড়ি, গ্রাম, পোস্ট অফিস, থানা/ব্লক, জেলা, রাজ্য ও পিনকোড পূরণ করুন।');return;}
+ form.elements.lat.value='';form.elements.lng.value='';document.getElementById('mshPlaceOrderBtn').disabled=true;
+ map.innerHTML='';box.innerHTML='';status.textContent='ঠিকানা খোঁজা হচ্ছে…';btn.disabled=true;
+ try{
+  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=in&q='+encodeURIComponent(query);
+  const response=await fetch(url,{headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('লোকেশন সার্চ পরিষেবা এখন উত্তর দিচ্ছে না। কিছুক্ষণ পরে আবার চেষ্টা করুন।');
+  const rows=await response.json();mshDeliveryGeocodeResults=Array.isArray(rows)?rows:[];
+  if(!mshDeliveryGeocodeResults.length){status.textContent='এই ঠিকানার মিল পাওয়া যায়নি। পিনকোড, গ্রামের বানান ও জেলা পরীক্ষা করে আবার সার্চ করুন।';return;}
+  status.textContent='নিচের ফলাফল থেকে আপনার বাড়ির সবচেয়ে কাছের সঠিক জায়গাটি বেছে নিন।';
+  box.innerHTML=mshDeliveryGeocodeResults.map((r,i)=>'<button type="button" class="panel" style="display:block;width:100%;text-align:left;margin:8px 0" onclick="mshSelectDeliveryLocation('+i+')"><b>ফলাফল '+(i+1)+'</b><div class="muted">'+mshEscape(r.display_name||'ঠিকানা পাওয়া গেছে')+'</div><span class="muted">মানচিত্রে দেখুন</span></button>').join('');
+ }catch(err){status.textContent=err.message||'লোকেশন সার্চ করা যায়নি।';}
+ finally{btn.disabled=false;}
+}
+function mshSelectDeliveryLocation(index){
+ const r=mshDeliveryGeocodeResults[index];if(!r)return;
+ const lat=Number(r.lat),lng=Number(r.lon);if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+ const form=document.querySelector('#view form[onsubmit="placeOrder(event)"]');if(!form)return;
+ form.elements.lat.value=String(lat);form.elements.lng.value=String(lng);
+ const map=document.getElementById('mshDeliveryMap'),status=document.getElementById('customerGpsStatus');
+ const safeLat=encodeURIComponent(lat),safeLng=encodeURIComponent(lng);
+ map.innerHTML='<div class="panel" style="margin-top:10px"><b>আপনার নির্বাচিত ডেলিভারি লোকেশন</b><iframe title="নির্বাচিত ডেলিভারি লোকেশন" width="100%" height="240" style="border:0;border-radius:10px;margin-top:8px" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox='+encodeURIComponent((lng-0.01)+','+(lat-0.01)+','+(lng+0.01)+','+(lat+0.01))+'&layer=mapnik&marker='+safeLat+'%2C'+safeLng+'"></iframe><div class="muted">'+mshEscape(r.display_name||'')+'</div><button type="button" style="width:100%;margin-top:10px" onclick="mshConfirmDeliveryLocation()">এই জায়গাটি সঠিক — Confirm করুন</button></div>';
+ status.textContent='মানচিত্রে জায়গাটি দেখে নিশ্চিত করুন।';
+ document.getElementById('mshPlaceOrderBtn').disabled=true;
+}
+function mshConfirmDeliveryLocation(){
+ const form=document.querySelector('#view form[onsubmit="placeOrder(event)"]');if(!form||!form.elements.lat.value||!form.elements.lng.value)return;
+ form.dataset.locationConfirmed='yes';document.getElementById('mshPlaceOrderBtn').disabled=false;document.getElementById('mshPlaceOrderBtn').textContent='COD অর্ডার জমা দিন';document.getElementById('customerGpsStatus').textContent='লোকেশন Confirm হয়েছে। এখন অর্ডার জমা দিতে পারবেন।';
 }
 async function placeOrder(e){
  e.preventDefault();const form=e.currentTarget,f=new FormData(form),button=form.querySelector('button');
  if(!mshCustomerSession?.accessToken||(!customerUser&&!(deliveryUser&&mshDeliveryMode==='customer'))){alert('প্রথমে Customer Mode-এ Sign In করুন।');return;}
  const latRaw=String(f.get('lat')||'').trim(),lngRaw=String(f.get('lng')||'').trim();
  const lat=latRaw===''?null:Number(latRaw),lng=lngRaw===''?null:Number(lngRaw);
- if((lat===null)!==(lng===null)||(lat!==null&&(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180))){alert('GPS লোকেশন অসম্পূর্ণ বা ভুল। আবার GPS নিন, অথবা GPS ছাড়া ঠিকানা দিয়ে অর্ডার করুন।');return;}
+ if(form.dataset.locationConfirmed!=='yes'||lat===null||lng===null||!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180){alert('ঠিকানা সার্চ করে মানচিত্রে সঠিক জায়গা নির্বাচন ও Confirm করুন।');return;}
  const addressParts=[f.get('house'),f.get('village'),f.get('post_office'),f.get('block'),f.get('district'),f.get('state'),'পিনকোড: '+f.get('pincode')].map(x=>String(x||'').trim()).filter(Boolean);
  const deliveryAddress=addressParts.join(', ');
  if(deliveryAddress.length<12){alert('সম্পূর্ণ ডেলিভারি ঠিকানা লিখুন।');return;}
