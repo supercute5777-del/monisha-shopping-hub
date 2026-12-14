@@ -1005,7 +1005,7 @@ function mshManagerShowSection(name){
  document.querySelectorAll('[data-msh-manager-section]').forEach(el=>{el.hidden=el.dataset.mshManagerSection!==name;});
  document.querySelectorAll('[data-msh-manager-nav]').forEach(el=>{const active=el.dataset.mshManagerNav===name;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
  const title=document.getElementById('mshManagerPageTitle');
- const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'দোকানের তথ্য',products:'পণ্য পরিচালনা',orders:'অর্ডার পরিচালনা',settings:'সেটিংস'};
+ const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'দোকানের তথ্য',products:'পণ্য পরিচালনা',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',settings:'সেটিংস'};
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
 }
 async function mshLoadManagerShopProfile(){
@@ -1052,6 +1052,7 @@ function mshRenderManagerWorkspace(){
   <button type="button" data-msh-manager-nav="shop" onclick="mshManagerShowSection('shop')"><span>🏪</span>দোকান</button>
   <button type="button" data-msh-manager-nav="products" onclick="mshManagerShowSection('products')"><span>📦</span>পণ্য</button>
   <button type="button" data-msh-manager-nav="orders" onclick="mshManagerShowSection('orders')"><span>🧾</span>অর্ডার</button>
+  <button type="button" data-msh-manager-nav="earnings" onclick="mshManagerShowSection('earnings')"><span>📈</span>আয়</button>
   <button type="button" data-msh-manager-nav="settings" onclick="mshManagerShowSection('settings')"><span>⚙️</span>সেটিংস</button>
  </nav>
  <section data-msh-manager-section="overview">
@@ -1103,6 +1104,27 @@ function mshRenderManagerWorkspace(){
   <div class="notice">প্রতিটি অর্ডারে পণ্য Available / Not Available সিদ্ধান্ত দিন। Admin-এর সিদ্ধান্তের সঙ্গে মিললেই পরবর্তী ধাপ চলবে।</div>
   <div id="managerCodOrders" class="panel">অর্ডার লোড হচ্ছে…</div>
  </section>
+ <section data-msh-manager-section="earnings" hidden>
+  <div class="section">📈 গত ২৮ দিনের আয় ও বিক্রির হিসাব</div>
+  <div class="notice">শুধু আপনার দোকানের Delivered এবং Paid অর্ডার গণনা করা হচ্ছে। বিক্রির অঙ্ক পণ্যের বিক্রয়মূল্য (Subtotal); এটি খরচ বাদ দেওয়া নিট লাভ নয়।</div>
+  <div class="msh-mgr-stat" id="mshManagerEarningStats">
+   <div class="msh-mgr-card">মোট বিক্রি<strong>লোড হচ্ছে…</strong><small class="muted">গত ২৮ দিন</small></div>
+   <div class="msh-mgr-card">সম্পন্ন অর্ডার<strong>—</strong><small class="muted">Delivered + Paid</small></div>
+   <div class="msh-mgr-card">প্রতিদিন গড় বিক্রি<strong>—</strong><small class="muted">২৮ দিনের গড়</small></div>
+   <div class="msh-mgr-card">গড় অর্ডার মূল্য<strong>—</strong><small class="muted">প্রতি অর্ডার</small></div>
+  </div>
+  <div class="msh-mgr-card">
+   <b>দৈনিক বিক্রির চার্ট · ২৮ দিন</b>
+   <div id="mshManagerEarningChart" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;min-height:160px;margin-top:14px">তথ্য লোড হচ্ছে…</div>
+   <div id="mshManagerEarningChartLabels" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:6px"></div>
+  </div>
+  <div class="msh-mgr-card"><b>হিসাবের নিয়ম</b><div class="msh-profile-list">
+   <div><small>মোট বিক্রি</small><b>Delivered + Paid অর্ডারের Subtotal</b></div>
+   <div><small>নিট লাভ</small><b>এখানে দেখানো হচ্ছে না—পণ্যভিত্তিক ক্রয়মূল্যের নির্ভরযোগ্য ঐতিহাসিক রেকর্ড প্রয়োজন।</b></div>
+   <div><small>সময়কাল</small><b>আজসহ শেষ ২৮ দিন</b></div>
+  </div></div>
+  <div class="msh-mgr-card"><b>দৈনিক হিসাব</b><div id="mshManagerEarningDaily" class="msh-profile-list">লোড হচ্ছে…</div></div>
+ </section>
  <section data-msh-manager-section="settings" hidden>
   <div class="section">⚙️ Account Settings</div>
   <div class="msh-mgr-card"><b>পাসওয়ার্ড</b><p class="muted">পাসওয়ার্ড পরিবর্তনের জন্য Forgot Password ব্যবহার করুন।</p><button type="button" class="small outline" onclick="renderManagerAuth()">Password Reset / Account Login</button></div>
@@ -1113,6 +1135,7 @@ function mshRenderManagerWorkspace(){
  `;
  mshManagerLoadStats();
  mshLoadManagerShopProfile();
+ mshLoadManagerEarnings();
  mshLoadManagerProducts();
  mshLoadManagerCodOrders();
 }
@@ -1127,6 +1150,42 @@ async function mshManagerLoadStats(){
   if(cards[1])cards[1].innerHTML='🧾<strong>'+ordersRows.length+'</strong><small class="muted">COD অর্ডার</small>';
  }catch(err){console.warn('Manager overview stats unavailable:',err.message);}
 }
+
+async function mshLoadManagerEarnings(){
+ const stats=document.getElementById('mshManagerEarningStats');
+ const chart=document.getElementById('mshManagerEarningChart');
+ const labels=document.getElementById('mshManagerEarningChartLabels');
+ const daily=document.getElementById('mshManagerEarningDaily');
+ if(!stats||!chart||!daily||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
+ stats.querySelectorAll('strong').forEach(x=>x.textContent='লোড হচ্ছে…');
+ try{
+  const end=new Date();end.setHours(23,59,59,999);
+  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-27);
+  const iso=start.toISOString();
+  const rows=await mshManagerApi('/rest/v1/orders?select=id,subtotal,order_status,payment_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order_status=eq.delivered&payment_status=eq.paid&created_at=gte.'+encodeURIComponent(iso)+'&order=created_at.asc&limit=1000');
+  if(!Array.isArray(rows))throw new Error('বিক্রির তথ্য সঠিকভাবে পাওয়া যায়নি।');
+  const totals=Array.from({length:28},(_,i)=>({date:new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),amount:0,count:0}));
+  let revenue=0;
+  rows.forEach(o=>{
+   const d=new Date(o.created_at);const idx=Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(start.getFullYear(),start.getMonth(),start.getDate()))/86400000);
+   const amount=Number(o.subtotal)||0;
+   if(idx>=0&&idx<28){totals[idx].amount+=amount;totals[idx].count++;revenue+=amount;}
+  });
+  const count=rows.length,avg=count?revenue/count:0,perDay=revenue/28;
+  const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const strong=stats.querySelectorAll('strong');
+  [money(revenue),String(count),money(perDay),money(avg)].forEach((v,i)=>{if(strong[i])strong[i].textContent=v;});
+  const max=Math.max(1,...totals.map(x=>x.amount));
+  chart.innerHTML=totals.map((x,i)=>'<div title="'+x.date.toLocaleDateString('en-IN')+': '+money(x.amount)+'" style="height:135px;display:flex;align-items:end;justify-content:center"><div style="width:100%;max-width:22px;height:'+Math.max(3,Math.round(x.amount/max*112))+'px;background:linear-gradient(180deg,#8c73e6,#5636b7);border-radius:5px 5px 0 0"></div></div>').join('');
+  labels.innerHTML=totals.map((x,i)=>i%4===0||i===27?'<small style="font-size:10px;text-align:center">'+x.date.getDate()+'/'+(x.date.getMonth()+1)+'</small>':'<small></small>').join('');
+  const active=totals.filter(x=>x.count>0).reverse();
+  daily.innerHTML=active.length?active.map(x=>'<div><small>'+x.date.toLocaleDateString('bn-IN',{day:'numeric',month:'short'})+'</small><b>'+money(x.amount)+'</b><small>'+x.count+'টি সম্পন্ন অর্ডার</small></div>').join(''): '<div>গত ২৮ দিনে কোনো Delivered + Paid অর্ডার পাওয়া যায়নি।</div>';
+ }catch(err){
+  stats.innerHTML='<div class="notice" style="grid-column:1/-1">আয়ের তথ্য লোড করা যায়নি: '+mshEscape(err.message)+'</div>';
+  chart.textContent='চার্ট দেখানো যাচ্ছে না।';daily.textContent='দৈনিক হিসাব পাওয়া যায়নি।';
+ }
+}
+
 const mshPreviousManagerRender=render;
 render=function(){
  mshPreviousManagerRender();
