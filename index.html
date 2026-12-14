@@ -332,7 +332,7 @@ else if(tab==='categories'){if(!selectedCategory){v.innerHTML=`<div class="secti
 else if(tab==='products'){let ps=products.filter(p=>{let hay=(p[1]+' '+p[2]+' '+(p[5]||'')+' '+(p[6]||'')).toLowerCase();let ok=!selectedCategory||(selectedCategory==='পুরুষ'?p[5]==='পুরুষ':selectedCategory==='মহিলা'?p[5]==='মহিলা':selectedCategory==='ইলেকট্রনিক্স'?p[5]==='ইলেকট্রনিক্স':p[2].includes(selectedCategory)||p[5]===selectedCategory);let sub=!selectedSubcategory||selectedSubcategory===''||hay.includes(selectedSubcategory.toLowerCase())||(p[6]||'').toLowerCase().includes(selectedSubcategory.toLowerCase());return ok&&sub&&hay.includes(q)});v.innerHTML=`<button class="small outline" onclick="go('categories')">← ক্যাটাগরিতে ফিরে যান</button><div class="section">${selectedSubcategory||selectedCategory||'সব পণ্য'}</div><div class="grid">${ps.map(productCard).join('')||'<div class="empty">এই বিভাগের পণ্য এখনও যোগ করা হয়নি।</div>'}</div>`}
 else if(tab==='shops'){let ss=shops.filter(s=>(s[1]+' '+s[2]).toLowerCase().includes(q));v.innerHTML=`<div class="section">আপনার এলাকার পরিচিত দোকান</div><div class="notice">এখানে এলাকার পরিচিত ও জনপ্রিয় দোকানের নাম থাকবে। প্রতিটি দোকানে ঢুকলে সেই দোকানের পণ্যের তালিকা দেখা যাবে। নমুনা দোকান ও পণ্যগুলো ডেমো।</div>${ss.map(s=>`<div class="shop"><div class="row"><div style="font-size:30px">${s[4]}</div><span class="tag">ডেমো দোকান</span></div><b>${s[1]}</b><div class="muted">${s[2]} · ${s[3]}</div><div class="row" style="margin-top:12px"><button class="small" onclick="openShop('${s[0]}')">দোকানে প্রবেশ করুন</button></div></div>`).join('')||'<div class="empty">কোনো দোকান পাওয়া যায়নি</div>'}<div class="notice">দোকানের তালিকা ও পণ্য আমি দোকানদারের সঙ্গে কথা বলে এবং অনুমতি নিয়ে যুক্ত করব।</div>`}
 else if(tab==='store'){let s=shops.find(x=>x[0]===currentShopId),ps=shopProducts[currentShopId]||[];v.innerHTML=`<button class="small outline" onclick="go('shops')">← সব দোকানে ফিরে যান</button><div class="section">${s?s[1]:'দোকান'}</div><div class="muted">${s?s[2]+' · '+s[3]:''}</div><div class="notice">এই দোকানের অনুমোদিত পণ্যের তালিকা।</div><div class="grid">${ps.map(productCard).join('')}</div><div class="panel"><b>অর্ডার নেওয়ার ব্যবস্থা</b><p class="muted">চেকআউটের সময় দোকান থেকে সংগ্রহ অথবা দোকানদারের ডেলিভারি বেছে নেওয়ার ব্যবস্থা থাকবে।</p></div>`}
-else if(tab==='cart'){for(const id of Object.keys(cart)){if(!products.some(p=>String(p[0])===String(id))||!Number.isFinite(Number(cart[id]))||Number(cart[id])<=0)delete cart[id];}save();let items=products.filter(p=>cart[p[0]]),total=items.reduce((sum,p)=>sum+(Number(String(p[3]||'').replace(/[^0-9.]/g,''))||0)*Number(cart[p[0]]||0),0);v.innerHTML=`<div class="section">আমার কার্ট (${items.length}টি পণ্য)</div>${items.length?items.map(p=>`<div class="panel" style="padding:12px;margin:10px 0"><div style="display:flex;gap:12px;align-items:flex-start"><div style="width:108px;height:124px;flex:0 0 108px;background:#f7f5fb;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center">${String(p[4]||'').startsWith('data:image')||String(p[4]||'').startsWith('https://')?`<img src="${p[4]}" alt="${mshEscape(p[1])}" style="width:100%;height:100%;object-fit:contain">`:'<span style="font-size:38px">🛍️</span>'}</div><div style="min-width:0;flex:1"><b style="font-size:15px;line-height:1.4;display:block">${mshEscape(p[1])}</b><div class="muted" style="margin:5px 0;line-height:1.4">${mshEscape(p[2]||'')}</div><div style="font-weight:800;font-size:18px;margin:8px 0">${p[3]}</div><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap"><div class="qty"><button class="outline" onclick="changeQty('${p[0]}',-1)">−</button><b>${cart[p[0]]}</b><button onclick="changeQty('${p[0]}',1)">+</button></div><button class="small outline" onclick="changeQty('${p[0]}',-${cart[p[0]]})">সরিয়ে দিন</button></div></div></div></div>`).join('')+`<div class="panel"><b>মূল্য বিবরণী</b><div class="row" style="margin-top:12px"><span>পণ্যের মোট দাম</span><b>₹${total.toFixed(2)}</b></div><div class="row" style="margin-top:8px"><span>ডেলিভারি চার্জ</span><span class="muted">পরে জানানো হবে</span></div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div class="row"><b>সর্বমোট (আনুমানিক)</b><b style="font-size:18px">₹${total.toFixed(2)}</b></div></div><button style="width:100%;padding:14px" onclick="checkout()">COD Checkout</button>`:'<div class="empty">আপনার কার্ট এখন খালি।</div>'}`}
+else if(tab==='cart'){for(const id of Object.keys(cart)){if(!products.some(p=>String(p[0])===String(id))||!Number.isFinite(Number(cart[id]))||Number(cart[id])<=0)delete cart[id];}save();let items=products.filter(p=>cart[p[0]]),total=items.reduce((sum,p)=>sum+(Number(String(p[3]||'').replace(/[^0-9.]/g,''))||0)*Number(cart[p[0]]||0),0);v.innerHTML=`<div class="section">আমার কার্ট (${items.length}টি পণ্য)</div>${items.length?items.map(p=>`<div class="panel" style="padding:12px;margin:10px 0"><div style="display:flex;gap:12px;align-items:flex-start"><div style="width:108px;height:124px;flex:0 0 108px;background:#f7f5fb;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center">${String(p[4]||'').startsWith('data:image')||String(p[4]||'').startsWith('https://')?`<img src="${p[4]}" alt="${mshEscape(p[1])}" style="width:100%;height:100%;object-fit:contain">`:'<span style="font-size:38px">🛍️</span>'}</div><div style="min-width:0;flex:1"><b style="font-size:15px;line-height:1.4;display:block">${mshEscape(p[1])}</b><div class="muted" style="margin:5px 0;line-height:1.4">${mshEscape(p[2]||'')}</div><div style="font-weight:800;font-size:18px;margin:8px 0">${p[3]}</div><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap"><div class="qty"><button class="outline" onclick="changeQty('${p[0]}',-1)">−</button><b>${cart[p[0]]}</b><button onclick="changeQty('${p[0]}',1)">+</button></div><button class="small outline" onclick="changeQty('${p[0]}',-${cart[p[0]]})">সরিয়ে দিন</button></div></div></div></div>`).join('')+`<div class="panel"><b>মূল্য বিবরণী</b><div class="row" style="margin-top:12px"><span>পণ্যের মোট দাম</span><b>₹${total.toFixed(2)}</b></div><div class="row" style="margin-top:8px"><span>ডেলিভারি চার্জ</span><span class="muted">₹৫০</span></div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div class="row"><b>সর্বমোট (আনুমানিক)</b><b style="font-size:18px">₹${(total+50).toFixed(2)}</b></div></div><button style="width:100%;padding:14px" onclick="checkout()">COD Checkout</button>`:'<div class="empty">আপনার কার্ট এখন খালি।</div>'}`}
 else if(tab==='orders'){v.innerHTML='<div class="section">আমার অর্ডার</div><div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><b>অর্ডার ইতিহাস</b><button class="small outline" onclick="loadCustomerOrders()">↻ রিফ্রেশ</button></div><div id="customerOrders" style="margin-top:10px">সার্ভার থেকে অর্ডার লোড হচ্ছে…</div></div>';setTimeout(loadCustomerOrders,0)}
 else if(tab==='vendor'){v.innerHTML=`<div class="section">দোকান যুক্ত করার আবেদন</div><div class="notice">আপনি নিজের দোকান যুক্ত করতে পারেন, অথবা পরিচিত কোনো দোকানের নাম প্রস্তাব করতে পারেন। আবেদন পাওয়ার পর Admin দোকানদারের সঙ্গে কথা বলে অনুমতি ও পণ্যের তালিকা যাচাই করবেন। অনুমোদনের আগে দোকানটি প্রকাশ হবে না।</div><form id="shopApplicationForm" onsubmit="applyShop(event)"><label>দোকানের নাম</label><input class="field" name="shop" placeholder="যেমন: মিতালী স্টোর" required><label>দোকানের ধরন</label><select class="field" name="type"><option>মুদি</option><option>পোশাক</option><option>ইলেকট্রনিক্স</option><option>ফার্মেসি</option><option>খাবার</option><option>অন্যান্য</option></select><label>দোকানের ঠিকানা / এলাকা</label><input class="field" name="address" required><label>দোকানের যোগাযোগ নম্বর</label><input class="field" name="phone" inputmode="tel" pattern="[0-9]{10}" placeholder="১০ সংখ্যার মোবাইল নম্বর" required><label>আবেদনকারীর নাম</label><input class="field" name="applicant" placeholder="আপনার পুরো নাম" required><label>আবেদনকারীর ইমেল</label><input class="field" name="email" type="email" placeholder="name@example.com" required><label>দোকান বা পণ্য সম্পর্কে তথ্য</label><textarea class="field" name="details" rows="3" placeholder="কী কী পণ্য পাওয়া যায়?"></textarea><div id="shopTurnstile" style="margin:14px 0"></div><div class="muted" id="shopApplyStatus">নিরাপত্তা যাচাই সম্পন্ন করে আবেদন জমা দিন।</div><button id="shopApplyButton">আবেদন জমা দিন</button></form>`;setTimeout(renderShopTurnstile,300)}
 else if(tab==='account'){
@@ -426,7 +426,7 @@ async function placeOrder(e){
    p_delivery_latitude:lat,p_delivery_longitude:lng,p_delivery_landmark:landmark
   })});
   if(!result?.order_id)throw new Error('সার্ভার অর্ডার ID ফেরত দেয়নি।');
-  cart={};save();await loadCustomerOrders();go('orders');alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। Admin ও দোকানদারের সিদ্ধান্তের অপেক্ষায় আছে।');
+  cart={};save();await loadCustomerOrders();go('orders');alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। অর্ডারটি স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে। প্রতি অর্ডারে ₹৫০ ডেলিভারি চার্জসহ COD-তে টাকা দেবেন।');
  }catch(err){alert('অর্ডার জমা হয়নি: '+err.message);}
  finally{button.disabled=false;button.textContent='COD অর্ডার জমা দিন';}
 }
@@ -956,42 +956,40 @@ async function mshSubmitRealProduct(e){
  finally{button.disabled=false;button.textContent='Admin অনুমোদনের জন্য পণ্য জমা দিন';}
 }
 
+function mshOrderEventLabel(type){
+ const labels={order_confirmed:'অর্ডার কনফার্ম',packed:'প্যাকিং সম্পন্ন',partner_offer_accepted:'ডেলিভারি পার্টনার অর্ডার গ্রহণ করেছেন',partner_offer_declined:'একজন পার্টনার অফার প্রত্যাখ্যান করেছেন',picked_up:'পণ্য দোকান থেকে সংগ্রহ',out_for_delivery:'ডেলিভারির জন্য বেরিয়েছেন',delivered:'ডেলিভারি সম্পন্ন'};
+ return labels[type]||String(type||'স্ট্যাটাস আপডেট').replaceAll('_',' ');
+}
 async function mshLoadManagerCodOrders(){
  const box=document.getElementById('managerCodOrders');
  if(!box||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
- box.textContent='দোকানের COD অর্ডার লোড হচ্ছে…';
+ box.textContent='দোকানের অর্ডার লোড হচ্ছে…';
  try{
-  // Requires the COD workflow migration; manager decisions are shown only while pending.
-  const fields='id,customer_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,shop_availability_decision,admin_order_decision,customer_confirmation_status,delivery_fee_set_at,created_at';
+  const fields='id,customer_name_snapshot,customer_phone_snapshot,order_status,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,created_at,order_items(product_name_snapshot,quantity,unit_price)';
   const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
+  const ids=rows.map(o=>o.id);
+  const events=ids.length?await mshManagerApi('/rest/v1/delivery_events?select=order_id,event_type,created_at&order_id=in.('+ids.join(',')+')&order=created_at.asc'):[];
+  const byOrder={};(events||[]).forEach(e=>(byOrder[e.order_id]??=[]).push(e));
   box.innerHTML=rows.length?rows.map(o=>{
-   const id=mshEscape(o.id),hasGps=o.delivery_latitude!==null&&o.delivery_longitude!==null&&Number.isFinite(Number(o.delivery_latitude))&&Number.isFinite(Number(o.delivery_longitude));
-   const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 গ্রাহকের লোকেশন</a>':'GPS নেই';
-   const created=o.created_at?new Date(o.created_at).toLocaleString('bn-IN'):'';
-   const pending=o.customer_confirmation_status==='pending';
-   const canDecide=pending&&!o.shop_availability_decision;
-   const decisionButtons=canDecide?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="small" data-shop-cod-id="'+id+'" data-shop-cod-decision="available">Available</button><button type="button" class="small danger" data-shop-cod-id="'+id+'" data-shop-cod-decision="unavailable">Not Available</button></div>':'';
-   return '<div style="padding:12px 0;border-bottom:1px solid #eee"><b>অর্ডার #'+id.slice(0,8)+'</b>'+
-    '<div class="muted">গ্রাহক ID: '+mshEscape(o.customer_id||'')+'<br>'+mshEscape(o.delivery_address||'')+'<br>'+gps+'</div>'+
-    '<div class="statusline">অর্ডারের অবস্থা: '+mshEscape(o.order_status||'')+' · পেমেন্ট: '+mshEscape(o.payment_status||'pending')+'</div>'+
-    '<div class="muted">পণ্যের মূল্য ₹'+mshEscape(o.subtotal)+' · ডেলিভারি ₹'+mshEscape(o.delivery_fee)+' · মোট ₹'+mshEscape(o.total_amount)+'<br>'+mshEscape(created)+'</div>'+
-    '<div class="notice">আপনার সিদ্ধান্ত: '+mshEscape(o.shop_availability_decision||'অপেক্ষমাণ')+' · Admin সিদ্ধান্ত: '+mshEscape(o.admin_order_decision||'অপেক্ষমাণ')+' · গ্রাহকের অবস্থা: '+mshEscape(o.customer_confirmation_status||'pending')+'</div>'+
-    decisionButtons+'</div>';
-  }).join(''):'এখনও কোনো COD অর্ডার নেই।';
-  box.querySelectorAll('button[data-shop-cod-id]').forEach(button=>button.addEventListener('click',()=>mshShopDecideCodOrder(button.dataset.shopCodId,button.dataset.shopCodDecision)));
+   const id=mshEscape(o.id),gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'লিখিত ঠিকানা';
+   const items=(o.order_items||[]).map(x=>mshEscape(x.product_name_snapshot)+' × '+Number(x.quantity)).join(' · ');
+   const timeline=(byOrder[o.id]||[]).map(e=>'<div class="muted">✓ '+mshEscape(mshOrderEventLabel(e.event_type))+' · '+mshEscape(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||'<div class="muted">অর্ডার কনফার্ম হয়েছে</div>';
+   const pack=o.order_status==='accepted'?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন</button>':'';
+   return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+mshEscape(o.order_status)+'</span></div>'+
+    '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'')+'<br>'+gps+'</div>'+
+    '<div class="muted" style="margin-top:7px">'+items+'</div>'+
+    '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি ₹'+mshEscape(o.delivery_fee)+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
+    '<div class="statusline">অর্ডার স্ট্যাটাস: '+mshEscape(o.order_status)+' · COD</div>'+
+    '<div class="muted" style="margin:8px 0"><b>অর্ডার টাইমলাইন</b>'+timeline+'</div>'+pack+'</article>';
+  }).join(''):'এখনও কোনো অর্ডার নেই।';
+  box.querySelectorAll('[data-pack-order]').forEach(button=>button.addEventListener('click',async()=>{
+   if(!confirm('পণ্য প্যাক করা সম্পন্ন হয়েছে? এটি গ্রাহক ও Admin-এর অর্ডার স্ট্যাটাসে দেখা যাবে।'))return;
+   button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';
+   try{await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});alert('প্যাকিং স্ট্যাটাস সংরক্ষিত। Delivery Partner-দের কাছে Offer পাঠানো হয়েছে।');await mshLoadManagerCodOrders();}
+   catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
+  }));
  }catch(err){box.textContent='অর্ডার লোড হয়নি: '+err.message;}
-}
-async function mshShopDecideCodOrder(id,decision){
- const label=decision==='available'?'পণ্য Available':'পণ্য Not Available';
- if(!confirm('এই অর্ডারের জন্য "'+label+'" সিদ্ধান্ত দেবেন?'))return;
- try{
-  const response=await fetch(MSH_SUPABASE_URL+'/functions/v1/decide-cod-order',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':'application/json'},body:JSON.stringify({actor:'shop_manager',order_id:id,decision})});
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok||result.error)throw new Error(result.error||'HTTP '+response.status);
-  alert('দোকানের সিদ্ধান্ত সংরক্ষিত হয়েছে। Push: '+(result.push||'অপেক্ষমাণ')+'. Admin-এর সিদ্ধান্তের জন্য অপেক্ষা করুন।');
-  await mshLoadManagerCodOrders();
- }catch(err){alert('সিদ্ধান্ত সংরক্ষণ হয়নি: '+err.message);}
 }
 
 async function mshLoadManagerProducts(){
