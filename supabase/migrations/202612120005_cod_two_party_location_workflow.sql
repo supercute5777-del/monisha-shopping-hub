@@ -392,9 +392,12 @@ REVOKE INSERT (
   id, order_id, product_id, product_name_snapshot, quantity, unit_price
 ) ON public.order_items FROM authenticated;
 
--- Preserve existing order_items UPDATE and profiles INSERT privileges.
--- They are outside the COD creation path and must not be changed without
--- a separate audit of delivery and customer-signup workflows.
+-- The inspected customer/manager/admin frontend has no direct order_items
+-- UPDATE callsite. Close this bypass; order_items are created only by the
+-- guarded checkout RPC and remain readable under the existing RLS policy.
+REVOKE UPDATE ON public.order_items FROM authenticated;
+
+-- Preserve profiles INSERT; the trusted auth trigger creates customer profiles.
 
 COMMIT;
 
