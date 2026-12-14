@@ -219,7 +219,8 @@ async function loadDeliveryPartners(){
   const id=escapeHtml(p.user_id);
   return '<article class="application"><div class="row"><b>'+escapeHtml(profile.full_name||'নাম দেওয়া নেই')+'</b><span class="tag">'+escapeHtml(p.identity_verification_status)+'</span></div>'+
    '<p>ফোন: '+escapeHtml(profile.phone||'—')+' · Role: '+escapeHtml(profile.app_role||'—')+'</p>'+
-   '<p>যানবাহন: '+escapeHtml(p.vehicle_type||'—')+' · রেজিস্ট্রেশন: '+escapeHtml(p.vehicle_registration||'—')+'</p>'+\n   '<p>পছন্দের ডেলিভারি এলাকা: <b>'+escapeHtml(p.preferred_delivery_area||'—')+'</b></p>'+
+   '<p>যানবাহন: '+escapeHtml(p.vehicle_type||'—')+' · রেজিস্ট্রেশন: '+escapeHtml(p.vehicle_registration||'—')+'</p>'+
+   '<p>পছন্দের ডেলিভারি এলাকা: <b>'+escapeHtml(p.preferred_delivery_area||'—')+'</b></p>'+
    '<p>Availability: '+escapeHtml(p.availability)+' · Account: '+escapeHtml(profile.account_status||'—')+'</p>'+
    (!p.approved&&p.identity_verification_status==='pending'?'<div class="row"><button data-partner-id="'+id+'" data-partner-decision="approved">যাচাই করে অনুমোদন</button><button class="danger" data-partner-id="'+id+'" data-partner-decision="rejected">প্রত্যাখ্যান</button></div>':'')+
    '</article>';
