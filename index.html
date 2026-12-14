@@ -385,12 +385,12 @@ async function mshSearchDeliveryAddress(btn){
  const get=n=>String(f.get(n)||'').trim();
  const pin=get('pincode'),village=get('village'),post=get('post_office'),block=get('block'),district=get('district'),state=get('state'),house=get('house'),landmark=get('landmark');
  const status=document.getElementById('customerGpsStatus'),box=document.getElementById('mshDeliverySearchResults'),map=document.getElementById('mshDeliveryMap'),submit=document.getElementById('mshPlaceOrderBtn');
- if(!/^\\d{6}$/.test(pin)||!village||!post||!block||!district||!state){alert('৬ সংখ্যার পিনকোড, গ্রাম, পোস্ট অফিস, ব্লক/থানা, জেলা ও রাজ্য পূরণ করুন।');return;}
+ if(!/^\d{6}$/.test(pin)||!village||!post||!block||!district||!state){alert('৬ সংখ্যার পিনকোড, গ্রাম, পোস্ট অফিস, ব্লক/থানা, জেলা ও রাজ্য পূরণ করুন।');return;}
  form.elements.lat.value='';form.elements.lng.value='';form.dataset.locationConfirmed='';
  submit.disabled=true;submit.textContent='প্রথমে ঠিকানা সার্চ করুন';map.innerHTML='';box.innerHTML='';
  status.textContent='ঠিকানা ও পিনকোড মিলিয়ে একাধিকভাবে লোকেশন খোঁজা হচ্ছে…';btn.disabled=true;
  try{
-  const clean=x=>String(x||'').normalize('NFC').replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/\\s+/g,' ').trim();
+  const clean=x=>String(x||'').normalize('NFC').replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/\s+/g,' ').trim();
   const v=clean(village).toLowerCase(),p=clean(post).toLowerCase(),b=clean(block),d=clean(district),st=clean(state);
   const blockEn=/পাথরপ্রতিমা/.test(b)?'Patharpratima':b;
   const districtEn=/দক্ষিণ/.test(d)?'South 24 Parganas':d;
