@@ -1056,6 +1056,25 @@ async function mshSubmitManagerProduct(e){
  }catch(err){status.textContent='পণ্য জমা হয়নি: '+err.message;}
  finally{button.disabled=false;button.textContent='পণ্য Admin Approval-এর জন্য জমা দিন';}
 }
+async function mshManagerUpdateProfile(event){
+ event.preventDefault();
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),status=document.getElementById('mshManagerProfileStatus');
+ const fullName=String(new FormData(form).get('full_name')||'').trim();
+ if(!mshManagerSession?.accessToken){if(status)status.textContent='Manager session নেই। আবার Sign In করুন।';return;}
+ if(!fullName||fullName.length>100){if(status)status.textContent='সঠিক নাম লিখুন (সর্বোচ্চ ১০০ অক্ষর)।';return;}
+ if(button){button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';}
+ try{
+  const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/user',{method:'PUT',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':'application/json'},body:JSON.stringify({data:{...(mshManagerSession.user?.user_metadata||{}),full_name:fullName}})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.msg||data.message||data.error_description||data.error||('Auth HTTP '+response.status));
+  mshManagerSession.user=data;
+  managerUser={...managerUser,name:fullName};
+  const display=document.querySelector('#mshManagerPersonalProfile .msh-profile-list b');
+  if(display)display.textContent=fullName;
+  if(status)status.textContent='প্রোফাইলের নাম সফলভাবে সংরক্ষণ হয়েছে।';
+ }catch(error){if(status)status.textContent='নাম সংরক্ষণ হয়নি: '+error.message;}
+ finally{if(button){button.disabled=false;button.textContent='নাম সংরক্ষণ করুন';}}
+}
 function mshManagerSignOut(){mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');go('account');}
 managerSetup=function(){renderManagerAuth();};
 managerLogin=function(){renderManagerAuth();};
@@ -1173,7 +1192,14 @@ function mshRenderManagerWorkspace(){
    <div><small>Role</small><b>Shop Manager</b></div>
    <div><small>Account Status</small><b>Active Session</b></div>
   </div></div>
-  <div class="notice">নিরাপত্তার জন্য পাসওয়ার্ড এখানে দেখানো হয় না। Password পরিবর্তন করতে Sign In পেজের Forgot Password ব্যবহার করুন।</div>
+  <form class="msh-mgr-card" onsubmit="mshManagerUpdateProfile(event)">
+   <b>প্রোফাইলের নাম পরিবর্তন</b>
+   <label>Manager-এর নাম</label>
+   <input class="field" name="full_name" maxlength="100" autocomplete="name" value="${mshEscape(mshManagerSession?.user?.user_metadata?.full_name||mshManagerSession?.user?.user_metadata?.name||'')}" required>
+   <button type="submit" class="small">নাম সংরক্ষণ করুন</button>
+   <div class="muted" id="mshManagerProfileStatus" role="status"></div>
+  </form>
+  <div class="notice">ইমেল পরিবর্তন ও পাসওয়ার্ড পরিবর্তনের জন্য Account Security যাচাই প্রয়োজন। পাসওয়ার্ড পরিবর্তন করতে Forgot Password ব্যবহার করুন।</div>
  </section>
  <section data-msh-manager-section="shop" hidden>
   <div class="section">🏪 আমার দোকানের প্রোফাইল</div>
