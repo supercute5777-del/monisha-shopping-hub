@@ -356,32 +356,42 @@ else if(tab==='admin'){v.innerHTML=`<div class="section">Admin — দোকা�
 function startDemo(){let i=applications.findIndex(a=>a.demoSample===true);if(i<0){applications.push({shop:'মিতালী স্টোর (ডেমো)',type:'পোশাক',address:'ডেমো ঠিকানা: বাজার রোড',phone:'0000000000',applicant:'ডেমো দোকানদার',details:'শুধুমাত্র পরীক্ষার জন্য নমুনা দোকান',status:'অনুমোদিত — দোকান ম্যানেজার অ্যাক্সেস',demoSample:true});i=applications.length-1;pendingProducts.unshift({appIndex:i,name:'কটন টি-শার্ট (ডেমো)',category:'পুরুষদের পোশাক',cost:200,price:300,details:'নমুনা পণ্যের তথ্য; বাস্তব বিক্রয় নয়',status:'Admin যাচাইয়ের অপেক্ষায়',demoSample:true});save()}openManager(i)}function openShop(id){currentShopId=id;document.getElementById('search').value='';go('store')}function openManager(i){managerShopIndex=i;go('manager')}function submitManagerProduct(e){e.preventDefault();let f=new FormData(e.target),file=f.get('photo');if(!confirm('আমি নিশ্চিত করছি পণ্যের ছবি, বিবরণ, ব্র্যান্ড, গুণমান, মেয়াদ ও মূল্য সঠিক; নকল/নিষিদ্ধ/মেয়াদোত্তীর্ণ পণ্য জমা দিচ্ছি না।'))return;if(!file||!file.type.startsWith('image/')){alert('পণ্যের ছবি নির্বাচন করুন।');return;}let reader=new FileReader();reader.onload=()=>{pendingProducts.unshift({appIndex:managerShopIndex,name:f.get('name'),category:f.get('category'),cost:Number(f.get('cost')),price:Number(f.get('price')),details:f.get('details'),photo:reader.result,status:'Admin যাচাইয়ের অপেক্ষায়'});save();alert('ছবিসহ পণ্য Admin-এর অনুমোদনের জন্য জমা হয়েছে।');render()};reader.readAsDataURL(file)}
 function viewPendingProduct(i){let x=pendingProducts[i];if(!x)return;let v=document.getElementById('view');let box=document.createElement('div');box.className='panel';box.style.border='2px solid #8b75d6';box.innerHTML=`<div class="row"><h3>পণ্যের সম্পূর্ণ বিবরণ</h3><button class="small outline" onclick="this.closest('.panel').remove()">বন্ধ করুন ✕</button></div><h3>${x.name}</h3>${x.photo?`<img class="product-photo" style="width:100%;max-height:420px;object-fit:contain;background:#f5f2fa" src="${x.photo}" alt="${x.name}">`:'<div class="notice">পণ্যের ছবি দেওয়া হয়নি</div>'}<p><b>দোকান:</b> ${applications[x.appIndex]?.shop||'—'}</p><p><b>বিভাগ:</b> ${x.category}</p><p><b>ক্রয়মূল্য:</b> ₹${x.cost}</p><p><b>প্রস্তাবিত বিক্রয়মূল্য:</b> ₹${x.price}</p><p><b>সম্ভাব্য লাভ:</b> ₹${(Number(x.price)-Number(x.cost)).toFixed(2)}</p><p><b>বিবরণ:</b> ${x.details||'বিবরণ দেওয়া হয়নি'}</p><span class="tag">${x.status}</span></div>`;v.prepend(box);box.scrollIntoView({behavior:'smooth',block:'start'})}function approveProduct(i){let x=pendingProducts[i],a=applications[x.appIndex];if(!x||!a)return;let id='ap'+Date.now();let item=[id,x.name,x.category,'₹'+Number(x.price).toFixed(2),x.photo||'🛍️',x.details||''];products.push(item);let shopId='app'+x.appIndex;if(!shopProducts[shopId])shopProducts[shopId]=[];shopProducts[shopId].push(item);if(!shops.some(z=>z[0]===shopId))shops.push([shopId,a.shop,a.type,a.address,'🏪']);x.status='Admin অনুমোদিত — পণ্য প্রকাশিত';save();render()}function rejectProduct(i){pendingProducts[i].status='Admin প্রত্যাখ্যান করেছেন';save();render()}function changeQty(id,d){const p=products.find(x=>String(x[0])===String(id));if(d>0){if(!p||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id))){alert('শুধু অনুমোদিত লাইভ পণ্য কার্টে রাখা যাবে।');return;}const stock=Number(p[8]);if(!Number.isFinite(stock)||stock<=Number(cart[id]||0)){alert('স্টকের বেশি পণ্য যোগ করা যাবে না।');return;}}cart[id]=(cart[id]||0)+d;if(cart[id]<=0)delete cart[id];save();render()}function checkout(){
  if(managerUser?.backend){alert('Shop Manager Customer View-তে অর্ডার করতে পারবেন না।');return;}
- if(deliveryUser&&mshDeliveryMode!=='customer'){alert('অর্ডার করতে Customer Mode নির্বাচন করুন।');return;}
+ if(deliveryUser&&mshDeliveryMode!=='customer'){alert('অর্ডার করতে আগে Customer Mode নির্বাচন করুন।');return;}
  let n=Object.values(cart).reduce((a,b)=>a+b,0);if(!n)return;
  if(!customerUser||!mshCustomerSession?.accessToken){authScreen('signin','cart');return;}
  let v=document.getElementById('view');
- v.innerHTML='<div class="section">ডেলিভারি ঠিকানা ও GPS দিন</div><div class="notice">অর্ডার পাঠাতে GPS লোকেশন বাধ্যতামূলক। Admin ও দোকানদার সিদ্ধান্ত দেওয়ার পর অর্ডারের চূড়ান্ত অবস্থা ও মোট টাকা এখানে দেখা যাবে। ডেলিভারি চার্জ Admin নির্ধারণ করবেন।</div>'+
+ v.innerHTML='<div class="section">ডেলিভারি ঠিকানা দিন</div><div class="notice">আপনি বর্তমানে যেখানে আছেন, সেখানেই ডেলিভারি নিতে হবে এমন নয়। আপনার বাড়ি বা পছন্দের ডেলিভারি ঠিকানা লিখুন—যেমন পাথরপ্রতিমা, দক্ষিণ ২৪ পরগনা। GPS ঐচ্ছিক; ঠিকানা দিয়েই অর্ডার করা যাবে। Admin ডেলিভারি চার্জ ও পরিষেবা-এলাকা যাচাই করবেন।</div>'+
  '<form class="panel" onsubmit="placeOrder(event)"><label>গ্রাহকের নাম</label><input class="field" name="name" value="'+mshEscape(customerUser.name||'')+'" required>'+
  '<label>মোবাইল নম্বর</label><input class="field" name="phone" value="'+mshEscape(customerUser.phone||'')+'" required>'+
- '<label>সম্পূর্ণ ডেলিভারি ঠিকানা</label><textarea class="field" name="address" required placeholder="বাড়ি/রাস্তা, গ্রাম, পোস্ট অফিস, থানা, জেলা, পিনকোড"></textarea>'+
- '<label>ল্যান্ডমার্ক / অতিরিক্ত নির্দেশ</label><input class="field" name="landmark" placeholder="নিকটবর্তী স্কুল/বাজার ইত্যাদি">'+
+ '<label>পিনকোড</label><input class="field" name="pincode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="৬ সংখ্যার পিনকোড">'+
+ '<label>বাড়ি / রাস্তা / পাড়া</label><input class="field" name="house" required placeholder="বাড়ি নম্বর, রাস্তা, পাড়া">'+
+ '<label>গ্রাম / শহর</label><input class="field" name="village" required placeholder="গ্রাম বা শহরের নাম">'+
+ '<label>পোস্ট অফিস</label><input class="field" name="post_office" required placeholder="পোস্ট অফিস">'+
+ '<label>ব্লক / থানা</label><input class="field" name="block" required placeholder="ব্লক বা থানা">'+
+ '<label>জেলা</label><input class="field" name="district" required placeholder="জেলা">'+
+ '<label>রাজ্য</label><input class="field" name="state" value="পশ্চিমবঙ্গ" required>'+
+ '<label>ল্যান্ডমার্ক / অতিরিক্ত নির্দেশ</label><input class="field" name="landmark" placeholder="নিকটবর্তী স্কুল/বাজার, বাড়ি চিনতে সুবিধা হবে এমন তথ্য">'+
  '<input type="hidden" name="lat"><input type="hidden" name="lng">'+
- '<button type="button" class="outline" onclick="captureCustomerLocation(this)">📍 বাধ্যতামূলক GPS লোকেশন নিন</button>'+
- '<div class="muted" id="customerGpsStatus">GPS লোকেশন না পাওয়া পর্যন্ত অর্ডার জমা দেওয়া যাবে না।</div>'+
+ '<button type="button" class="outline" onclick="captureCustomerLocation(this)">📍 চাইলে বর্তমান GPS লোকেশন যোগ করুন (ঐচ্ছিক)</button>'+
+ '<div class="muted" id="customerGpsStatus">GPS না দিলেও ঠিকানা দিয়ে অর্ডার করা যাবে। আপনি Bangalore-এ থেকেও Patharpratima-র ঠিকানা দিতে পারবেন।</div>'+
  '<button type="submit" style="width:100%;margin-top:12px">COD অর্ডার জমা দিন</button></form>';
 }
 function captureCustomerLocation(btn){
- if(!navigator.geolocation){alert('এই ব্রাউজারে GPS সমর্থিত নয়।');return;}
+ if(!navigator.geolocation){alert('এই ব্রাউজারে GPS সমর্থিত নয়। ঠিকানা দিয়ে অর্ডার চালিয়ে যান।');return;}
  btn.disabled=true;navigator.geolocation.getCurrentPosition(pos=>{
   let f=btn.closest('form');f.elements.lat.value=pos.coords.latitude;f.elements.lng.value=pos.coords.longitude;
-  document.getElementById('customerGpsStatus').textContent='GPS লোকেশন নেওয়া হয়েছে।';btn.disabled=false;
- },err=>{alert('GPS পাওয়া যায়নি। ফোনের Location চালু করে Chrome-কে অনুমতি দিন।');btn.disabled=false;},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  document.getElementById('customerGpsStatus').textContent='ঐচ্ছিক GPS লোকেশন যুক্ত হয়েছে।';btn.disabled=false;
+ },err=>{document.getElementById('customerGpsStatus').textContent='GPS পাওয়া যায়নি। সমস্যা নেই—লিখিত ডেলিভারি ঠিকানা দিয়ে অর্ডার করতে পারবেন।';btn.disabled=false;},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
 async function placeOrder(e){
  e.preventDefault();const form=e.currentTarget,f=new FormData(form),button=form.querySelector('button');
  if(!mshCustomerSession?.accessToken||(!customerUser&&!(deliveryUser&&mshDeliveryMode==='customer'))){alert('প্রথমে Customer Mode-এ Sign In করুন।');return;}
- const lat=Number(f.get('lat')),lng=Number(f.get('lng'));
- if(!f.get('lat')||!f.get('lng')||!Number.isFinite(lat)||!Number.isFinite(lng)){alert('অর্ডার জমা দিতে GPS লোকেশন বাধ্যতামূলক।');return;}
+ const latRaw=String(f.get('lat')||'').trim(),lngRaw=String(f.get('lng')||'').trim();
+ const lat=latRaw===''?null:Number(latRaw),lng=lngRaw===''?null:Number(lngRaw);
+ if((lat===null)!==(lng===null)||(lat!==null&&(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180))){alert('GPS লোকেশন অসম্পূর্ণ বা ভুল। আবার GPS নিন, অথবা GPS ছাড়া ঠিকানা দিয়ে অর্ডার করুন।');return;}
+ const addressParts=[f.get('house'),f.get('village'),f.get('post_office'),f.get('block'),f.get('district'),f.get('state'),'পিনকোড: '+f.get('pincode')].map(x=>String(x||'').trim()).filter(Boolean);
+ const deliveryAddress=addressParts.join(', ');
+ if(deliveryAddress.length<12){alert('সম্পূর্ণ ডেলিভারি ঠিকানা লিখুন।');return;}
  const items=Object.entries(cart).filter(([id,qty])=>Number(qty)>0).map(([product_id,quantity])=>({product_id,quantity:Number(quantity)}));
  if(!items.length){alert('কার্ট খালি।');return;}
  const selectedProducts=items.map(item=>products.find(p=>String(p[0])===item.product_id));
@@ -391,7 +401,7 @@ async function placeOrder(e){
  try{
   const result=await mshCustomerApi('/rest/v1/rpc/create_cod_order_with_location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
    p_items:items,p_customer_name:String(f.get('name')||'').trim(),p_customer_phone:String(f.get('phone')||'').trim(),
-   p_delivery_address:String(f.get('address')||'').trim(),p_delivery_latitude:lat,p_delivery_longitude:lng,
+   p_delivery_address:deliveryAddress,p_delivery_latitude:lat,p_delivery_longitude:lng,
    p_delivery_landmark:String(f.get('landmark')||'').trim()||null
   })});
   if(!result?.order_id)throw new Error('সার্ভার অর্ডার ID ফেরত দেয়নি।');
