@@ -862,10 +862,18 @@ async function mshRestoreManagerSession(){
 async function mshManagerApi(path,options={}){
  if(!mshManagerSession?.accessToken)throw new Error('Manager session নেই। আবার Sign In করুন।');
  const headers={apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,Accept:'application/json',...(options.headers||{})};
- const response=await fetch(MSH_SUPABASE_URL+path,{...options,headers});
- const body=await response.json().catch(()=>null);
- if(!response.ok)throw new Error(body?.message||body?.details||body?.hint||('HTTP '+response.status));
- return body;
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),15000);
+ let response;
+ try{
+  response=await fetch(MSH_SUPABASE_URL+path,{...options,signal:options.signal||controller.signal,headers});
+  const body=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error(body?.message||body?.details||body?.hint||('HTTP '+response.status));
+  return body;
+ }catch(error){
+  if(error?.name==='AbortError')throw new Error('Supabase থেকে ১৫ সেকেন্ডেও উত্তর আসেনি। নেটওয়ার্ক/API সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।');
+  throw error;
+ }finally{clearTimeout(timeout);}
 }
 
 function mshOpenCategoryPicker(button){
