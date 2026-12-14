@@ -391,16 +391,10 @@ REVOKE INSERT ON public.order_items FROM authenticated;
 REVOKE INSERT (
   id, order_id, product_id, product_name_snapshot, quantity, unit_price
 ) ON public.order_items FROM authenticated;
-REVOKE UPDATE ON public.order_items FROM authenticated;
-REVOKE UPDATE (
-  id, order_id, product_id, product_name_snapshot, quantity, unit_price
-) ON public.order_items FROM authenticated;
 
--- Profiles are created by the trusted auth trigger, not by client INSERTs.
-REVOKE INSERT ON public.profiles FROM authenticated;
-REVOKE INSERT (
-  id, full_name, phone, app_role, account_status, created_at, updated_at
-) ON public.profiles FROM authenticated;
+-- Preserve existing order_items UPDATE and profiles INSERT privileges.
+-- They are outside the COD creation path and must not be changed without
+-- a separate audit of delivery and customer-signup workflows.
 
 COMMIT;
 
