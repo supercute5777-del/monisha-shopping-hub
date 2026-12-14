@@ -578,7 +578,8 @@ async function renderDelivery(){
  try{
   const data=await refreshDeliveryDashboard(),p=data.profile,offers=data.offers||[],assigned=data.assigned||[],payouts=data.payouts||[];
   const payoutTotal=payouts.filter(x=>x.status==='paid').reduce((n,x)=>n+Number(x.amount||0),0);
-  v.innerHTML='<div class="section">🚴 Delivery Partner Dashboard</div>'+
+  v.innerHTML='<div class="panel" style="border:2px solid #6b45c5"><b>আপনি এখন Delivery Partner Mode-এ আছেন</b><div class="muted" style="margin:6px 0 10px">নিজের কেনাকাটা করতে Customer Mode নির্বাচন করুন। ডেলিভারির কাজ করতে এই Mode-এ থাকুন।</div><div class="row" style="gap:10px;flex-wrap:wrap"><button class="small" onclick="mshSwitchDeliveryMode(\'customer\')">🛍️ Customer Mode</button><button class="small outline" disabled>🚴 Delivery Partner Mode · চালু</button></div></div>'+
+   '<div class="section">🚴 Delivery Partner Dashboard</div>'+
    '<div class="panel"><b>'+mshEscape(deliveryUser.name||'Delivery Partner')+'</b><div class="muted">'+mshEscape(p.vehicle_type||'')+' · '+mshEscape(p.vehicle_registration||'')+'</div><span class="tag">'+(p.availability==='online'?'Online':'Offline')+'</span><div class="row" style="margin-top:10px"><button class="small" onclick="togglePartnerOnline()">'+(p.availability==='online'?'Offline হোন':'Online হোন')+'</button><button class="small outline" onclick="showRolePolicy(\'delivery\')">নীতিমালা</button><button class="small outline" onclick="deliveryLogout()">লগআউট</button></div></div>'+
    '<div class="panel"><b>সার্ভারে রেকর্ডকৃত Paid Earnings: ₹'+payoutTotal.toFixed(2)+'</b><div class="muted">শুধু Admin দ্বারা Paid হিসেবে রেকর্ড করা পেআউট গণনা করা হয়েছে।</div></div>'+
    '<div class="section">নতুন Order Offer ('+offers.length+')</div>'+
