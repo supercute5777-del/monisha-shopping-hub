@@ -111,7 +111,10 @@ Deno.serve(async (req: Request) => {
     .from("customer_push_tokens")
     .select("id,fcm_token")
     .eq("customer_id", authData.user.id);
-  if (tokenError) return reply(500, { error: "Could not read this customer's registered devices" });
+  if (tokenError) {
+    console.error("test-customer-push token query failed", { code: tokenError.code, message: tokenError.message, details: tokenError.details, hint: tokenError.hint });
+    return reply(500, { error: "Could not read this customer's registered devices", database_code: tokenError.code || null, database_message: tokenError.message || null, database_hint: tokenError.hint || null });
+  }
   if (!devices?.length) return reply(404, { error: "No registered push device found for this account" });
 
   let googleToken: string;
