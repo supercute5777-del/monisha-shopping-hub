@@ -829,7 +829,7 @@ function mshSearchCategoryPicker(input){
 function mshChooseCategory(button){
  const value=button&&button.dataset&&button.dataset.category;if(!value)return;
  const panel=button.closest('[id$="CategoryPicker"]');if(!panel)return;
- const prefix=panel.id.indexOf('mshBackend')===0?'mshBackend':'mshLegacy';
+ const prefix=panel.id.indexOf('mshActive')===0?'mshActive':(panel.id.indexOf('mshBackend')===0?'mshBackend':'mshLegacy');
  const field=document.getElementById(prefix+'CategoryValue');if(field)field.value=value;
  if(prefix==='mshActive'){const button=document.getElementById('mshActiveCategoryButton');if(button)button.textContent='✓ '+value;}
  panel.hidden=true;
