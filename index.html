@@ -268,19 +268,52 @@ let shopTurnstileWidget=null;function renderShopTurnstile(){const box=document.g
   box.innerHTML=rows.map(c=>{
    const status=String(c.status||'open'),id=String(c.id||'');
    const messages=Array.isArray(c.messages)?c.messages:[];
-   const thread=messages.map(m=>'<div style="margin:6px 0;padding:8px;background:#f5f3fb;border-radius:8px"><b>'+(m.sender_role==='admin'?'Admin':'আপনি')+':</b> <span style="white-space:pre-wrap">'+mshEscape(m.message||'')+'</span><div class="muted">'+mshEscape(new Date(m.created_at).toLocaleString('bn-IN'))+'</div></div>').join('');
-   const reply=status==='awaiting_response'?'<form onsubmit="replyComplaint(event,\''+mshEscape(id)+'\')"><label>অতিরিক্ত তথ্য / উত্তর</label><textarea class="field" name="message" rows="3" maxlength="3000" required placeholder="Admin-এর চাওয়া তথ্য লিখুন"></textarea><button class="small">উত্তর পাঠান</button></form>':'';
+   const thread=messages.map(m=>'<div style="margin:6px 0;padding:8px;background:#f5f3fb;border-radius:8px"><b>'+(m.sender_role==='admin'?'Admin':'আপনি')+':</b> <span style="white-space:pre-wrap">'+mshEscape(m.message||'')+'</span><div class="muted">'+mshEscape(new Date(m.created_at).toLocaleString('bn-IN'))+'</div><div data-complaint-images="'+mshEscape(JSON.stringify(m.image_paths||[]))+'"></div></div>').join('');
+   const reply=status==='awaiting_response'?'<form onsubmit="replyComplaint(event,\''+mshEscape(id)+'\')"><label>অতিরিক্ত তথ্য / উত্তর</label><textarea class="field" name="message" rows="3" maxlength="3000" required placeholder="Admin-এর চাওয়া তথ্য লিখুন"></textarea><label>সমস্যার ছবি (সর্বোচ্চ ৩টি, প্রতিটি ৫ MB)</label><input class="field" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple onchange="validateComplaintPhotos(this)"><div class="muted">JPG, PNG বা WebP। সর্বোচ্চ ৩টি ছবি।</div><button class="small">উত্তর পাঠান</button></form>':'';
    return '<article style="padding:12px 0;border-top:1px solid #eee"><div class="row" style="justify-content:space-between"><b>অভিযোগ #'+mshEscape(id.slice(0,8))+'</b><span class="tag">'+mshEscape(labels[status]||status)+'</span></div><p class="muted">ধরন: '+mshEscape(c.complaint_type||'')+' · '+mshEscape(new Date(c.created_at).toLocaleString('bn-IN'))+'</p><p style="white-space:pre-wrap">'+mshEscape(c.description||'')+'</p>'+(c.admin_decision?'<p><b>Admin-এর নোট:</b> '+mshEscape(c.admin_decision)+'</p>':'')+(thread?'<div><b>বার্তা</b>'+thread+'</div>':'')+reply+'</article>';
   }).join('');
+  await renderComplaintPhotoLinks(box,'customer');
  }catch(err){box.textContent='অভিযোগের অবস্থা লোড হয়নি: '+err.message;}
 }
+function validateComplaintPhotos(input){
+ const files=Array.from(input.files||[]);
+ if(files.length>3||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>5*1024*1024)){
+  alert('সর্বোচ্চ ৩টি JPG/PNG/WebP ছবি দিন। প্রতিটি ছবি ৫ MB-এর মধ্যে হতে হবে।');input.value='';
+ }
+}
+async function uploadComplaintPhotos(files,complaintId){
+ const paths=[];
+ for(const file of files){
+  const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+  const path=customerUser.id+'/'+complaintId+'/'+crypto.randomUUID()+'.'+ext;
+  const response=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/complaint-evidence/'+path,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken,'Content-Type':file.type,'x-upsert':'false'},body:file});
+  if(!response.ok){const body=await response.json().catch(()=>null);throw new Error(body?.message||'ছবি আপলোড হয়নি (HTTP '+response.status+')');}
+  paths.push(path);
+ }
+ return paths;
+}
+async function signComplaintPhoto(path,role){
+ const token=role==='customer'?mshCustomerSession?.accessToken:(await client.auth.getSession()).data.session?.access_token;
+ if(!token)return null;
+ const response=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/sign/complaint-evidence/'+path,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
+ if(!response.ok)return null;const data=await response.json();return MSH_SUPABASE_URL+'/storage/v1'+data.signedURL;
+}
+async function renderComplaintPhotoLinks(root,role){
+ for(const holder of root.querySelectorAll('[data-complaint-images]')){
+  let paths=[];try{paths=JSON.parse(holder.dataset.complaintImages||'[]')}catch(e){}
+  const urls=(await Promise.all(paths.map(p=>signComplaintPhoto(p,role)))).filter(Boolean);
+  holder.innerHTML=urls.map(u=>'<a href="'+mshEscape(u)+'" target="_blank" rel="noopener"><img src="'+mshEscape(u)+'" alt="অভিযোগের ছবি" style="width:90px;height:90px;object-fit:cover;border-radius:8px;margin:5px"></a>').join('');
+ }
+}
 async function replyComplaint(event,id){
- event.preventDefault();const form=event.currentTarget,button=form.querySelector('button'),message=String(new FormData(form).get('message')||'').trim();
- if(!message)return;
+ event.preventDefault();const form=event.currentTarget,button=form.querySelector('button'),message=String(new FormData(form).get('message')||'').trim(),files=Array.from(form.querySelector('[name="photos"]')?.files||[]);
+ if(!message){alert('উত্তর লিখুন।');return;}
+ if(files.length>3||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>5*1024*1024)){alert('সর্বোচ্চ ৩টি JPG/PNG/WebP ছবি দিন। প্রতিটি ৫ MB-এর মধ্যে।');return;}
  button.disabled=true;button.textContent='পাঠানো হচ্ছে…';
  try{
-  await mshCustomerApi('/rest/v1/rpc/customer_reply_to_complaint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_complaint_id:id,p_message:message})});
-  alert('আপনার উত্তর Admin-এর কাছে পাঠানো হয়েছে।');await loadCustomerComplaints();
+  const paths=await uploadComplaintPhotos(files,id);
+  await mshCustomerApi('/rest/v1/rpc/customer_reply_to_complaint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_complaint_id:id,p_message:message,p_image_paths:paths})});
+  alert('আপনার উত্তর ও ছবি Admin-এর কাছে পাঠানো হয়েছে।');await loadCustomerComplaints();
  }catch(err){alert('উত্তর পাঠানো যায়নি: '+err.message);button.disabled=false;button.textContent='উত্তর পাঠান';}
 }
 async function submitComplaint(e){
