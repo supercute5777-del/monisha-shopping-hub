@@ -18,7 +18,31 @@ async function boot(){const {data,error}=await client.auth.getSession();if(error
 function render(session){$('login').classList.toggle('hidden',!!session);$('dash').classList.toggle('hidden',!session);if(session){$('email').textContent=session.user.email||'';load();}else say('Partner লগইন করুন।')}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');const {data,error}=await client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error){say('লগইন হয়নি: '+error.message);return;}render(data.session)});
 $('logout').onclick=async()=>{await client.auth.signOut();render(null)};
-$('applyForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget),btn=e.currentTarget.querySelector('button');btn.disabled=true;btn.textContent='আবেদন জমা হচ্ছে…';say('আবেদন নিরাপদে জমা হচ্ছে…');const {error}=await client.rpc('delivery_partner_submit_application',{p_full_name:String(f.get('full_name')||'').trim(),p_vehicle_type:String(f.get('vehicle')||'').trim(),p_vehicle_registration:String(f.get('registration')||'').trim(),p_preferred_delivery_area:String(f.get('preferred_area')||'').trim()});if(error){say('আবেদন জমা হয়নি: '+error.message);btn.disabled=false;btn.textContent='আবেদন জমা দিন';return}e.currentTarget.reset();say('আবেদন জমা হয়েছে। Admin যাচাই ও অনুমোদনের অপেক্ষায় থাকুন।');await load();});
+$('applyForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const form=e.currentTarget, f=new FormData(form), btn=form.querySelector('button');
+ if(btn.disabled)return;
+ btn.disabled=true;btn.textContent='আবেদন জমা হচ্ছে…';say('আবেদন নিরাপদে জমা হচ্ছে…');
+ try{
+  const {error}=await client.rpc('delivery_partner_submit_application',{
+   p_full_name:String(f.get('full_name')||'').trim(),
+   p_vehicle_type:String(f.get('vehicle')||'').trim(),
+   p_vehicle_registration:String(f.get('registration')||'').trim(),
+   p_preferred_delivery_area:String(f.get('preferred_area')||'').trim()
+  });
+  if(error)throw error;
+  form.reset();
+  $('apply').classList.add('hidden');
+  $('active').classList.add('hidden');
+  $('approval').classList.remove('hidden');
+  $('approval').textContent='আপনার আবেদন সফলভাবে জমা হয়েছে। Admin আপনার তথ্য যাচাই করছেন। অনুমোদন না পাওয়া পর্যন্ত Delivery Partner সুবিধা চালু হবে না।';
+  say('আবেদন সফলভাবে জমা হয়েছে। Admin অনুমোদনের অপেক্ষায় থাকুন।');
+  btn.textContent='আবেদন জমা হয়েছে';
+ }catch(error){
+  say('আবেদন জমা হয়নি: '+(error.message||'সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।'));
+  btn.disabled=false;btn.textContent='আবার আবেদন জমা দিন';
+ }
+});
 $('refresh').onclick=load;
 async function load(){
  say('আপনার Partner তথ্য লোড হচ্ছে…');
