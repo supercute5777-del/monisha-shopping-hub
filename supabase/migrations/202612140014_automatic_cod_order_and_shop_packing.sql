@@ -1,8 +1,6 @@
 -- Monisha Shopping Hub: automatic COD confirmation, fixed delivery fee and shop-to-delivery workflow
 -- Apply to the Staging project first. Do not run against Production until verified.
-
 BEGIN;
-
 CREATE OR REPLACE FUNCTION public.create_cod_order_with_location(p_items jsonb, p_customer_name text, p_customer_phone text, p_delivery_address text, p_delivery_latitude double precision, p_delivery_longitude double precision, p_delivery_landmark text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -99,7 +97,6 @@ AS $function$
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            END;
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            $function$
 ;
-
 CREATE OR REPLACE FUNCTION public.shop_mark_order_packed(p_order_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -142,14 +139,12 @@ BEGIN
     AND p.account_status='active'
     AND d.approved=true
     AND d.identity_verification_status='verified'
-    AND d.availability='online'
   ON CONFLICT DO NOTHING;
 
   GET DIAGNOSTICS v_offers = ROW_COUNT;
   RETURN jsonb_build_object('success',true,'order_id',p_order_id,'status','packed','offers_created',v_offers);
 END;
 $function$
-
 
 CREATE OR REPLACE FUNCTION public.partner_respond_to_offer(p_offer_id uuid, p_response text)
  RETURNS void
@@ -161,7 +156,7 @@ declare v_offer public.partner_order_offers%rowtype; v_order public.orders%rowty
 begin
  if auth.uid() is null then raise exception 'Login required' using errcode='42501'; end if;
  if p_response not in ('accepted','declined') then raise exception 'Invalid response' using errcode='22023'; end if;
- if not exists(select 1 from public.profiles p join public.delivery_partner_profiles d on d.user_id=p.id where p.id=auth.uid() and p.app_role='delivery_partner' and p.account_status='active' and d.approved=true and d.identity_verification_status='verified') then
+ if not exists(select 1 from public.profiles p join public.delivery_partner_profiles d on d.user_id=p.id where p.id=auth.uid() and p.app_role='delivery_partner' and p.account_status='active' and d.approved=true and d.identity_verification_status='verified' and d.availability='online') then
    raise exception 'Verified delivery partner required' using errcode='42501';
  end if;
  select * into v_offer from public.partner_order_offers where id=p_offer_id and partner_id=auth.uid() for update;
@@ -179,6 +174,5 @@ begin
  insert into public.delivery_events(order_id,actor_id,event_type,note) values(v_offer.order_id,auth.uid(),'partner_offer_'||p_response,'Partner responded to delivery offer');
 end
 $function$
-
 
 COMMIT;
