@@ -44,6 +44,7 @@ label{font-weight:650;font-size:14px}
 <button class="secondary" data-admin-tab="products">🛍️ পণ্যের অনুমোদন</button>
 <button class="secondary" data-admin-tab="orders">📦 COD অর্ডার</button>
 <button class="secondary" data-admin-tab="delivery">🚴 Delivery Partner</button>
+<button class="secondary" data-admin-tab="complaints">🆘 অভিযোগ</button>
 </nav>
 <section id="adminTabShops">
 <div class="row"><h2>⏳ নতুন দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div><div id="applications"></div>
@@ -75,6 +76,11 @@ label{font-weight:650;font-size:14px}
 <div class="row"><h2>📦 COD অর্ডার যাচাই</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
 <p class="muted">দোকানদারের availability এবং Admin সিদ্ধান্ত—দুটিই না হওয়া পর্যন্ত গ্রাহকের অর্ডার চূড়ান্ত হবে না। GPS পিন খুলে দূরত্ব দেখে ডেলিভারি চার্জ নির্ধারণ করুন।</p><div id="codOrders"></div>
 </section>
+<section id="adminTabComplaints" class="hidden">
+<div class="row"><h2>🆘 গ্রাহকের অভিযোগ পরিচালনা</h2><span id="complaintCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">সার্ভারে জমা হওয়া অভিযোগ দেখুন, তদন্তাধীন রাখুন, অতিরিক্ত তথ্য চান অথবা সমাধান / প্রত্যাখ্যান করুন।</p>
+<div id="adminComplaints"></div>
+</section>
 
 </section>
 </main>
@@ -88,7 +94,7 @@ function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
-function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();}}
+function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();}}
 function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' ('+Math.round(ms/1000)+' সেকেন্ডে উত্তর আসেনি)')),ms)})]).finally(()=>clearTimeout(timer))}
 async function checkSession(){try{const {data,error}=await withTimeout(client.auth.getSession(),12000,'Supabase Session যাচাই');if(error)throw error;showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Supabase সংযোগে উত্তর পাওয়া যাচ্ছে না: '+(error.message||error)+'। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')}}
 $('passwordForm').addEventListener('submit',async e=>{
@@ -124,7 +130,7 @@ async function loadApplications(){
  say('দোকানের আবেদন আলাদা তালিকায় সাজানো হয়েছে।');
 }
 function showAdminTab(name){
- ['shops','approvedShops','products','orders','delivery'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
+ ['shops','approvedShops','products','orders','delivery','complaints'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
  document.querySelectorAll('[data-admin-tab]').forEach(button=>button.classList.toggle('secondary',button.dataset.adminTab!==name));
 }
 async function loadApprovedShops(){
@@ -194,7 +200,7 @@ async function review(id,status){
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
  say('সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadApplications();
 }
-$('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();});
+$('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();});
 $('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
 
 async function loadDeliveryPartners(){
@@ -308,6 +314,34 @@ async function adminDecideCodOrder(id,decision){
  if(data?.error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+data.error);return;}
  say('Admin সিদ্ধান্ত সংরক্ষিত। Push: '+(data?.push||'অপেক্ষমাণ')+'.');
  await loadCodOrders();
+}
+
+async function loadAdminComplaints(){
+ const box=$('adminComplaints');if(!box)return;
+ box.innerHTML='<div class="panel">অভিযোগ লোড হচ্ছে…</div>';
+ const {data,error}=await client.rpc('admin_list_complaints',{p_limit:150});
+ if(error){box.innerHTML='<div class="panel">অভিযোগ লোড হয়নি: '+escapeHtml(error.message)+'<br><span class="muted">Staging-এ Admin Complaint Review SQL migration প্রয়োগ ও Admin RPC permission যাচাই করুন।</span></div>';$('complaintCount').textContent='ত্রুটি';return;}
+ const rows=Array.isArray(data)?data:[];
+ $('complaintCount').textContent=bn(rows.length)+'টি';
+ if(!rows.length){box.innerHTML='<div class="panel">এখনও কোনো সার্ভার অভিযোগ নেই।</div>';return;}
+ const labels={open:'নতুন',under_review:'তদন্তাধীন',awaiting_response:'অতিরিক্ত তথ্য অপেক্ষমাণ',resolved:'সমাধান',rejected:'প্রত্যাখ্যাত',appealed:'আপিল'};
+ box.innerHTML=rows.map(c=>{
+  const id=escapeHtml(c.id),status=String(c.status||'open');
+  const detail=[['অভিযোগকারী',c.reporter_name],['ফোন',c.reporter_phone],['অ্যাকাউন্টের ধরন',c.subject_role],['Order ID',c.order_id],['ধরন',c.complaint_type],['বিবরণ',c.description],['জমার সময়',c.created_at],['Admin নোট',c.admin_decision]];
+  const actions=status==='resolved'||status==='rejected'?'':'<div class="row"><button class="secondary" data-complaint-id="'+id+'" data-complaint-decision="under_review">তদন্তাধীন</button><button class="secondary" data-complaint-id="'+id+'" data-complaint-decision="awaiting_response">তথ্য চাই</button><button data-complaint-id="'+id+'" data-complaint-decision="resolved">সমাধান</button><button class="danger" data-complaint-id="'+id+'" data-complaint-decision="rejected">প্রত্যাখ্যান</button></div>';
+  return '<article class="application"><div class="row"><b>অভিযোগ #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(labels[status]||status)+'</span></div>'+detail.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+actions+'</article>';
+ }).join('');
+ box.querySelectorAll('button[data-complaint-id]').forEach(b=>b.addEventListener('click',()=>reviewComplaint(b.dataset.complaintId,b.dataset.complaintDecision)));
+}
+async function reviewComplaint(id,decision){
+ const labels={under_review:'তদন্তাধীন',awaiting_response:'অতিরিক্ত তথ্য অপেক্ষমাণ',resolved:'সমাধান',rejected:'প্রত্যাখ্যান'};
+ const note=prompt('Admin নোট / সিদ্ধান্তের কারণ লিখুন (ঐচ্ছিক):');
+ if(note===null)return;
+ if(!confirm('এই অভিযোগের অবস্থা "'+labels[decision]+'" করবেন?'))return;
+ say('অভিযোগের সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {data,error}=await client.rpc('admin_review_complaint',{p_complaint_id:id,p_decision:decision,p_admin_note:note||null});
+ if(error){say('অভিযোগের সিদ্ধান্ত সংরক্ষিত হয়নি: '+error.message);return;}
+ say('অভিযোগের সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadAdminComplaints();
 }
 
 async function boot(){
