@@ -189,6 +189,38 @@ a{color:#405bd3}
  .tiles>.tile b,button.tile b,button.account-tile b{font-size:14px!important}
 }
 </style>
+<style id="msh-accessibility-polish">
+:root{--msh-text:#14213b;--msh-muted:#607089;--msh-line:#dce5f1;--msh-primary:#465bd7;--msh-focus:rgba(70,91,215,.24)}
+body{color:var(--msh-text)!important}
+p,.muted,.sub,.notice{line-height:1.55}
+button,a,input,select,textarea{font:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--msh-focus)!important;outline-offset:2px}
+button:disabled{opacity:.58;cursor:not-allowed;filter:grayscale(.15)}
+input,select,textarea{max-width:100%;min-height:43px}
+textarea{resize:vertical}
+img{max-width:100%}
+.panel,.card,.shop,.application,.stat{overflow-wrap:anywhere}
+.tag,.chip{font-weight:650}
+@media(max-width:520px){
+ body{font-size:15px}
+ .content,main{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+ .nav{padding-bottom:env(safe-area-inset-bottom,0px)}
+ .nav button{min-height:54px}
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tiles>.tile,button.tile,button.account-tile{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;
+  min-width:0;height:auto!important;min-height:112px!important;padding:14px!important;text-align:left!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;color:#14213b!important;-webkit-text-fill-color:#14213b!important;
+  background:linear-gradient(145deg,#fff,#f0f5ff)!important;border:1px solid #dce5f1!important;
+  border-radius:18px!important;box-shadow:0 8px 22px rgba(30,48,90,.07),inset 0 1px #fff!important
+ }
+ .tiles>.tile b,button.tile b,button.account-tile b{display:block!important;color:#172744!important;-webkit-text-fill-color:#172744!important;font-size:14px!important;font-weight:800!important;line-height:1.4!important;margin:5px 0 0!important}
+ .tiles>.tile small,button.tile small,button.account-tile small{display:block!important;color:#607089!important;-webkit-text-fill-color:#607089!important;font-size:12px!important;line-height:1.45!important;opacity:1!important}
+ .tiles>.tile span,button.tile span{font-size:24px!important;line-height:1.15!important;color:#465bd7!important}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+</style>
 </head><body><div class="app"><header class="top"><div class="brand">🛍️ Monisha Shopping Hub</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
 <script>
 const products=[
