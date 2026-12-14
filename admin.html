@@ -89,8 +89,8 @@ input,select,textarea{font-size:14px;min-height:42px;padding:9px 11px;border-rad
 <div class="row"><h2>🚴 Delivery Partner পরিচালনা</h2><span id="deliveryPartnerCount" class="tag">লোড হচ্ছে</span></div>
 <p class="muted">নতুন আবেদন যাচাই করুন। অনুমোদিত ও Online Partner-কে eligible COD Order-এর Offer পাঠান।</p>
 <div id="deliveryPartners"></div>
-<div class="panel">
-<h3>📨 নতুন Delivery Offer পাঠান</h3>
+<div class="panel hidden" id="adminDeliveryOfferTools">
+<h3>📨 স্বয়ংক্রিয় Delivery Offer</h3>
 <label>Eligible COD Order</label><select id="deliveryOrderSelect" style="width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px"></select>
 <label>Approved Online Partner</label><select id="deliveryPartnerSelect" style="width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px"></select>
 <label>Delivery Fee (₹)</label><input id="deliveryOfferFee" type="number" min="0" max="100000" step="0.01" value="30">
@@ -99,7 +99,7 @@ input,select,textarea{font-size:14px;min-height:42px;padding:9px 11px;border-rad
 </div>
 </section>
 <section id="adminTabOrders" class="hidden">
-<div class="row"><h2>📦 COD অর্ডার যাচাই</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
+<div class="row"><h2>📦 COD অর্ডার পর্যবেক্ষণ</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
 <p class="muted">Admin এখানে শুধু অর্ডার ও প্রতিটি স্ট্যাটাস পর্যবেক্ষণ করবেন। প্রতি অর্ডারে নির্দিষ্ট ₹৫০ ডেলিভারি চার্জ স্বয়ংক্রিয়ভাবে যোগ হয়; অর্ডার কনফার্ম করতে Admin-এর কোনো অনুমোদন লাগে না।</p><div id="codOrders"></div>
 </section>
 <section id="adminTabComplaints" class="hidden">
