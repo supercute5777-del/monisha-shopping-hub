@@ -144,6 +144,96 @@ img{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 </style>
+<style id="msh-world-class-design-v1">
+:root{
+ --msh-bg:#f4f6fb;--msh-surface:#ffffff;--msh-surface-soft:#f8f9fd;
+ --msh-ink:#172033;--msh-muted:#68748a;--msh-line:#e4e9f2;
+ --msh-brand:#5146d8;--msh-brand-dark:#3930a8;--msh-brand-soft:#eeedff;
+ --msh-success:#16845b;--msh-success-soft:#e8f7f0;
+ --msh-warning:#a66a12;--msh-warning-soft:#fff5df;
+ --msh-danger:#c13c52;--msh-danger-soft:#fff0f2;
+ --msh-radius:18px;--msh-shadow:0 8px 28px rgba(25,39,76,.065);
+ --msh-shadow-hover:0 14px 34px rgba(25,39,76,.11);
+}
+html{scroll-behavior:smooth;background:var(--msh-bg)}
+body{background:var(--msh-bg)!important;color:var(--msh-ink)!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Noto Sans Bengali",sans-serif!important;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,.section,.welcome{color:var(--msh-ink);letter-spacing:-.025em}
+h1{font-weight:850;line-height:1.2}
+h2{font-weight:800}
+p{line-height:1.6}
+.app,main,.content{max-width:920px}
+.panel,.application,.card,.shop,.tile,.msh-mgr-card,.stat{
+ background:var(--msh-surface)!important;border:1px solid var(--msh-line)!important;
+ border-radius:var(--msh-radius)!important;box-shadow:var(--msh-shadow)!important;
+}
+.panel,.application{padding:16px;margin:12px 0}
+.card,.shop{overflow:hidden}
+.tile,.account-tile{min-height:112px;border-radius:18px!important;padding:16px!important;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.tile b,.account-tile b{font-weight:800;line-height:1.35}
+.tile span{color:var(--msh-brand)}
+button{min-height:44px;border-radius:13px!important;font-weight:700;letter-spacing:-.01em;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+button:not(:disabled):active{transform:scale(.98)}
+button:disabled{opacity:.52;cursor:not-allowed}
+button.outline,button.secondary,button.alt{background:#fff!important;color:var(--msh-brand)!important;border:1px solid #d9dcf8!important;box-shadow:none!important}
+button.danger{background:var(--msh-danger)!important;color:#fff!important}
+input,select,textarea,.field{
+ width:100%;max-width:100%;min-height:46px;border:1px solid #dce2ed!important;
+ border-radius:12px!important;background:#fff!important;color:var(--msh-ink)!important;
+ padding:11px 13px!important;font:inherit!important;box-shadow:none!important;
+}
+textarea{min-height:96px;resize:vertical}
+input:focus,select:focus,textarea:focus,.field:focus{
+ outline:3px solid rgba(81,70,216,.13)!important;border-color:var(--msh-brand)!important;
+}
+label{display:block;line-height:1.45;font-weight:700;color:#354158;margin:10px 0 5px}
+.top,.head{
+ background:linear-gradient(135deg,#29266f 0%,#5146d8 58%,#8178f2 100%)!important;
+ color:#fff!important;box-shadow:0 12px 30px rgba(63,55,160,.18);
+}
+.top .brand,.head h1{color:#fff!important;font-weight:850}
+.search{border:1px solid rgba(255,255,255,.6)!important;box-shadow:0 5px 18px rgba(22,20,75,.12)!important}
+.section{font-size:17px;font-weight:850;margin:22px 0 11px}
+.welcome{font-size:22px;font-weight:850}
+.muted,.sub{color:var(--msh-muted)}
+.top .sub,.head .sub{color:rgba(255,255,255,.82)}
+.notice,.status,.statusline{
+ border:1px solid #e5e4ff!important;background:var(--msh-brand-soft)!important;
+ color:#46418b!important;border-radius:13px!important;padding:12px 14px!important;line-height:1.55
+}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:999px!important;padding:5px 10px!important;font-weight:750!important;background:var(--msh-warning-soft)!important;color:var(--msh-warning)!important}
+.chip{background:var(--msh-brand-soft)!important;color:var(--msh-brand-dark)!important;border-radius:999px!important;font-weight:700}
+.price{color:var(--msh-brand)!important;font-weight:850}
+.nav{background:rgba(255,255,255,.96)!important;border-top:1px solid var(--msh-line)!important;box-shadow:0 -8px 28px rgba(25,39,76,.07);backdrop-filter:blur(16px)}
+.nav button{min-height:52px!important;border-radius:12px!important;color:#788196!important}
+.nav button.active{color:var(--msh-brand)!important;background:var(--msh-brand-soft)!important}
+.grid,.tiles{gap:12px}
+.pic{background:linear-gradient(145deg,#f0f1ff,#f6f8fc)!important}
+.empty{background:var(--msh-surface);border:1px dashed #d8deea;border-radius:18px;margin:12px 0}
+.row{gap:10px}
+a{color:var(--msh-brand);text-underline-offset:3px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+ outline:3px solid rgba(81,70,216,.32)!important;outline-offset:2px!important
+}
+@media(hover:hover){
+ .tile:hover,.card:hover,.shop:hover{transform:translateY(-2px);box-shadow:var(--msh-shadow-hover)!important}
+ button:not(:disabled):hover{filter:brightness(1.035)}
+}
+@media(min-width:600px){
+ .content,main{padding-left:20px;padding-right:20px}
+ .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .panel,.application{padding:20px}
+}
+@media(max-width:420px){
+ .content,main{padding-left:12px;padding-right:12px}
+ .panel,.application{padding:13px}
+ .tiles,.grid{gap:9px}
+ .tile,.account-tile{padding:13px!important;min-height:104px}
+ .section{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+</style>
 </head><body><main>
 <header class="head"><h1>🚴 Monisha Shopping Hub</h1><div>Delivery Partner Dashboard</div></header><div id="msg" class="status">Supabase সংযোগ হচ্ছে…</div>
 <section id="login" class="panel hidden"><h2>Partner / Customer লগইন</h2><p class="muted">আগে থেকে Monisha Shopping Hub-এ Customer Account থাকলে সেটি দিয়েই লগইন করুন। নতুন ব্যবহারকারী হলে মূল অ্যাপ থেকে আগে Sign Up করুন।</p><form id="loginForm"><label>ইমেইল</label><input name="email" type="email" autocomplete="username" required><label>পাসওয়ার্ড</label><input name="password" type="password" autocomplete="current-password" required><button>লগইন</button></form></section>
