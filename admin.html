@@ -100,7 +100,7 @@ input,select,textarea{font-size:14px;min-height:42px;padding:9px 11px;border-rad
 </section>
 <section id="adminTabOrders" class="hidden">
 <div class="row"><h2>📦 COD অর্ডার যাচাই</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
-<p class="muted">দোকানদারের availability এবং Admin সিদ্ধান্ত—দুটিই না হওয়া পর্যন্ত গ্রাহকের অর্ডার চূড়ান্ত হবে না। GPS পিন খুলে দূরত্ব দেখে ডেলিভারি চার্জ নির্ধারণ করুন।</p><div id="codOrders"></div>
+<p class="muted">Admin এখানে শুধু অর্ডার ও প্রতিটি স্ট্যাটাস পর্যবেক্ষণ করবেন। প্রতি অর্ডারে নির্দিষ্ট ₹৫০ ডেলিভারি চার্জ স্বয়ংক্রিয়ভাবে যোগ হয়; অর্ডার কনফার্ম করতে Admin-এর কোনো অনুমোদন লাগে না।</p><div id="codOrders"></div>
 </section>
 <section id="adminTabComplaints" class="hidden">
 <div class="row"><h2>🆘 গ্রাহকের অভিযোগ পরিচালনা</h2><span id="complaintCount" class="tag">লোড হচ্ছে</span></div>
@@ -293,35 +293,36 @@ $('sendDeliveryOffer').addEventListener('click',async()=>{
  }catch(error){$('deliveryOfferStatus').textContent='Offer তৈরি হয়নি: '+error.message+'। Delivery Phase 3 Staging SQL Apply হয়েছে কি না যাচাই করুন।'}
  finally{$('sendDeliveryOffer').disabled=false;}
 });
+function adminOrderEventLabel(type){
+ const labels={order_confirmed:'অর্ডার কনফার্ম',packed:'প্যাকিং সম্পন্ন',partner_offer_accepted:'ডেলিভারি পার্টনার অর্ডার গ্রহণ করেছেন',partner_offer_declined:'একজন পার্টনার অফার প্রত্যাখ্যান করেছেন',picked_up:'পণ্য সংগ্রহ করেছেন',out_for_delivery:'ডেলিভারির জন্য বেরিয়েছেন',delivered:'ডেলিভারি সম্পন্ন'};
+ return labels[type]||String(type||'স্ট্যাটাস আপডেট').replaceAll('_',' ');
+}
 async function loadCodOrders(){
- const box=$('codOrders');
- if(!box)return;
- box.innerHTML='<div class="panel">COD অর্ডার লোড হচ্ছে…</div>';
- const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,shop_availability_decision,admin_order_decision,customer_confirmation_status,delivery_fee_set_at,created_at';
+ const box=$('codOrders');if(!box)return;
+ box.innerHTML='<div class="panel">অর্ডার লোড হচ্ছে…</div>';
+ const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,customer_confirmation_status,created_at,assigned_partner_id';
  const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).limit(100);
  if(error){box.innerHTML='<div class="panel">অর্ডার লোড হয়নি: '+escapeHtml(error.message)+'</div>';return;}
  $('codOrderCount').textContent=bn(data.length)+'টি';
  if(!data.length){box.innerHTML='<div class="panel">এখনও কোনো COD অর্ডার নেই।</div>';return;}
+ const ids=data.map(o=>o.id);
+ const {data:events,error:eventError}=await client.from('delivery_events').select('order_id,event_type,created_at,note').in('order_id',ids).order('created_at',{ascending:true});
+ const grouped={};(events||[]).forEach(e=>(grouped[e.order_id]??=[]).push(e));
  box.innerHTML=data.map(o=>{
-  const id=escapeHtml(o.id),lat=Number(o.delivery_latitude),lng=Number(o.delivery_longitude);
-  const hasGps=Number.isFinite(lat)&&Number.isFinite(lng);
-  const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)+'">📍 গ্রাহকের GPS লোকেশন দেখুন</a>':'<span class="muted">GPS লোকেশন নেই</span>';
-  const pending=o.customer_confirmation_status==='pending';
-  const canDecide=pending&&!o.admin_order_decision;
-  return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(o.order_status||'placed')+'</span></div>'+
+  const id=escapeHtml(o.id),lat=Number(o.delivery_latitude),lng=Number(o.delivery_longitude),hasGps=Number.isFinite(lat)&&Number.isFinite(lng);
+  const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)+'">📍 গ্রাহকের লোকেশন</a>':'<span class="muted">GPS নেই — লিখিত ঠিকানা দেওয়া আছে</span>';
+  const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+escapeHtml(adminOrderEventLabel(e.event_type))+' · '+escapeHtml(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||'<div class="muted">অর্ডার কনফার্ম হয়েছে</div>';
+  return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(o.order_status||'accepted')+'</span></div>'+
    '<p>গ্রাহক: '+escapeHtml(o.customer_name_snapshot||'')+' · '+escapeHtml(o.customer_phone_snapshot||'')+'</p>'+
    '<p>ঠিকানা: '+escapeHtml(o.delivery_address||'')+'</p><p>'+gps+'</p>'+
-   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · ডেলিভারি চার্জ: '+(o.delivery_fee_set_at?'₹'+bn(Number(o.delivery_fee||0)):'এখনও নির্ধারিত নয়')+'</p>'+
-   '<p>দোকানদারের সিদ্ধান্ত: <b>'+escapeHtml(o.shop_availability_decision||'অপেক্ষমাণ')+'</b></p>'+
-   '<p>Admin সিদ্ধান্ত: <b>'+escapeHtml(o.admin_order_decision||'অপেক্ষমাণ')+'</b></p>'+
-   '<p>গ্রাহক: <b>'+escapeHtml(o.customer_confirmation_status||'pending')+'</b></p>'+
-   (canDecide?'<div class="row"><button data-cod-id="'+id+'" data-cod-decision="confirm">Confirm + চার্জ ঠিক করুন</button><button class="danger" data-cod-id="'+id+'" data-cod-decision="cancel">Cancel</button></div>':'')+
-   ((o.customer_confirmation_status==='confirmed'||o.customer_confirmation_status==='cancelled'||(o.customer_confirmation_status==='not_required'&&o.order_status==='cancelled'))?'<button class="secondary" data-push-retry="'+id+'">Push Notification আবার পাঠান</button>':'')+
+   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · নির্দিষ্ট ডেলিভারি চার্জ: ₹'+bn(Number(o.delivery_fee||50))+' · <b>মোট: ₹'+bn(Number(o.total_amount||0))+'</b></p>'+
+   '<p>Delivery Partner: <b>'+(o.assigned_partner_id?'নির্ধারিত':'এখনও গ্রহণ করেননি')+'</b></p>'+
+   '<div class="statusline">বর্তমান স্ট্যাটাস: '+escapeHtml(o.order_status||'accepted')+' · COD · '+escapeHtml(o.payment_status||'pending')+'</div>'+
+   '<div class="panel"><b>সম্পূর্ণ অর্ডার টাইমলাইন</b>'+timeline+(eventError?'<div class="muted">টাইমলাইন লোড হয়নি: '+escapeHtml(eventError.message)+'</div>':'')+'</div>'+
    '</article>';
  }).join('');
- box.querySelectorAll('button[data-cod-id]').forEach(b=>b.addEventListener('click',()=>adminDecideCodOrder(b.dataset.codId,b.dataset.codDecision)));
- box.querySelectorAll('button[data-push-retry]').forEach(b=>b.addEventListener('click',()=>adminRetryCodPush(b.dataset.pushRetry)));
 }
+
 async function adminRetryCodPush(id){
  if(!confirm('এই অর্ডারের চূড়ান্ত Push Notification আবার পাঠানোর চেষ্টা করবেন?'))return;
  say('Push Notification আবার পাঠানো হচ্ছে…');
