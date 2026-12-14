@@ -1352,15 +1352,38 @@ async function mshLoadManagerShopProfile(){
   const rows=await mshManagerApi('/rest/v1/shops?select=id,shop_name,description,phone,address,opening_hours,approval_status&id=eq.'+encodeURIComponent(managerUser.shopId)+'&limit=1');
   const shop=Array.isArray(rows)?rows[0]:null;
   if(!shop)throw new Error('দোকানের তথ্য পাওয়া যায়নি।');
-  const safe=v=>mshEscape(v||'তথ্য দেওয়া নেই');
+  const safe=v=>mshEscape(v||'');
   box.innerHTML='<div class="msh-profile-list">'+
-   '<div><small>দোকানের নাম</small><b>'+safe(shop.shop_name)+'</b></div>'+
-   '<div><small>যোগাযোগ নম্বর</small><b>'+safe(shop.phone)+'</b></div>'+
-   '<div><small>দোকানের ঠিকানা</small><b>'+safe(shop.address)+'</b></div>'+
-   '<div><small>দোকানের বিবরণ</small><b>'+safe(shop.description)+'</b></div>'+
-   '<div><small>খোলার সময়</small><b>'+safe(shop.opening_hours)+'</b></div>'+
-   '<div><small>Admin Approval</small><b>'+safe(shop.approval_status)+'</b></div></div>';
+   '<div><small>Admin Approval</small><b>'+safe(shop.approval_status||'তথ্য নেই')+'</b></div></div>'+
+   '<form class="msh-mgr-card" onsubmit="mshManagerUpdateShop(event)">'+
+   '<b>দোকানের তথ্য সম্পাদনা</b>'+
+   '<label>দোকানের নাম</label><input name="shop_name" maxlength="150" value="'+safe(shop.shop_name)+'" required>'+
+   '<label>যোগাযোগ নম্বর</label><input name="phone" type="tel" maxlength="20" value="'+safe(shop.phone)+'" required>'+
+   '<label>দোকানের ঠিকানা</label><textarea name="address" maxlength="500" rows="2" required>'+safe(shop.address)+'</textarea>'+
+   '<label>দোকানের বিবরণ</label><textarea name="description" maxlength="2000" rows="3">'+safe(shop.description)+'</textarea>'+
+   '<label>খোলার সময়</label><input name="opening_hours" maxlength="160" value="'+safe(shop.opening_hours)+'" placeholder="যেমন: সকাল ৯টা – রাত ৯টা">'+
+   '<button type="submit" class="small">দোকানের তথ্য সংরক্ষণ করুন</button><div class="muted" data-shop-save-status role="status"></div></form>';
+  const countBox=document.getElementById('mshManagerShopProductCount');
+  if(countBox){
+   const products=await mshManagerApi('/rest/v1/products?select=id&shop_id=eq.'+encodeURIComponent(managerUser.shopId));
+   countBox.textContent=(Array.isArray(products)?products.length:0)+'টি পণ্য';
+  }
  }catch(err){box.textContent='দোকানের তথ্য লোড হয়নি: '+err.message;}
+}
+async function mshManagerUpdateShop(event){
+ event.preventDefault();
+ const form=event.currentTarget,status=form.querySelector('[data-shop-save-status]'),button=form.querySelector('button[type="submit"]');
+ if(!managerUser?.shopId||!mshManagerSession?.accessToken){status.textContent='Manager session নেই। আবার Sign In করুন।';return;}
+ const f=new FormData(form),payload={shop_name:String(f.get('shop_name')||'').trim(),phone:String(f.get('phone')||'').trim(),address:String(f.get('address')||'').trim(),description:String(f.get('description')||'').trim(),opening_hours:String(f.get('opening_hours')||'').trim()};
+ if(!payload.shop_name||!payload.phone||!payload.address){status.textContent='দোকানের নাম, ফোন ও ঠিকানা পূরণ করুন।';return;}
+ button.disabled=true;status.textContent='দোকানের তথ্য সংরক্ষণ হচ্ছে…';
+ try{
+  const rows=await mshManagerApi('/rest/v1/shops?id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
+  if(!Array.isArray(rows)||rows.length!==1)throw new Error('দোকানের তথ্য আপডেট নিশ্চিত করা যায়নি। Admin অনুমতি বা দোকানের মালিকানা যাচাই করুন।');
+  status.textContent='দোকানের তথ্য সফলভাবে সংরক্ষিত হয়েছে।';
+  const head=document.querySelector('.msh-mgr-head p');if(head)head.textContent=payload.shop_name+' · '+(managerUser.email||'');
+ }catch(err){status.textContent='সংরক্ষণ হয়নি: '+err.message;}
+ finally{button.disabled=false;}
 }
 function mshRenderManagerWorkspace(){
  const v=document.getElementById('view');
@@ -1419,11 +1442,15 @@ function mshRenderManagerWorkspace(){
    <button type="submit" class="small">নাম সংরক্ষণ করুন</button>
    <div class="muted" id="mshManagerProfileStatus" role="status"></div>
   </form>
-  <div class="notice">ইমেল পরিবর্তন ও পাসওয়ার্ড পরিবর্তনের জন্য Account Security যাচাই প্রয়োজন। পাসওয়ার্ড পরিবর্তন করতে Forgot Password ব্যবহার করুন।</div>
+  <div class="section">⚙️ Account Settings</div>
+  <div class="msh-mgr-card"><b>পাসওয়ার্ড ও লগইন</b><p class="muted">পাসওয়ার্ড পরিবর্তন বা অ্যাকাউন্টে প্রবেশের জন্য নিরাপদ Reset Link ব্যবহার করুন।</p><button type="button" class="small outline" onclick="renderManagerAuth()">Password Reset / Account Login</button></div>
+  <div class="msh-mgr-card"><b>সাহায্য ও Support</b><p class="muted">Manager Support যোগাযোগের তথ্য Admin থেকে নির্ধারিত হলে এখানে দেখানো হবে।</p></div>
+  <div class="msh-mgr-card"><b>সেশন</b><p class="muted">এই ডিভাইস থেকে নিরাপদে Sign Out করুন।</p><button type="button" class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button></div>
  </section>
  <section data-msh-manager-section="shop" hidden>
-  <div class="section">🏪 আমার দোকানের প্রোফাইল</div>
+  <div class="section">🏪 আমার দোকান ও দোকানের পণ্য</div>
   <div class="msh-mgr-card" id="mshManagerShopProfile">দোকানের তথ্য লোড হচ্ছে…</div>
+  <div class="msh-mgr-card"><div class="row"><b>আমার দোকানের পণ্য</b><span class="tag" id="mshManagerShopProductCount">লোড হচ্ছে…</span></div><p class="muted">আপনার দোকানের পণ্য, অনুমোদনের অবস্থা ও স্টক দেখতে এবং সম্পাদনা করতে পণ্য পরিচালনা খুলুন।</p><button type="button" class="small" onclick="mshManagerShowSection('products')">পণ্য দেখুন ও সম্পাদনা করুন</button></div>
  </section>
  <section data-msh-manager-section="products" hidden>
   <div class="section">➕ নতুন পণ্য যোগ করুন</div>
