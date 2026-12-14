@@ -42,6 +42,7 @@ label{font-weight:650;font-size:14px}
 <button class="secondary" data-admin-tab="shops">🏪 দোকানের আবেদন</button>
 <button class="secondary" data-admin-tab="approvedShops">🏬 অনুমোদিত দোকান</button>
 <button class="secondary" data-admin-tab="products">🛍️ পণ্যের অনুমোদন</button>
+<button class="secondary" data-admin-tab="imageRequests">🖼️ ছবি পরিবর্তনের আবেদন</button>
 <button class="secondary" data-admin-tab="orders">📦 COD অর্ডার</button>
 <button class="secondary" data-admin-tab="delivery">🚴 Delivery Partner</button>
 <button class="secondary" data-admin-tab="complaints">🆘 অভিযোগ</button>
@@ -54,6 +55,11 @@ label{font-weight:650;font-size:14px}
 <div class="row"><h2>🏬 অনুমোদিত দোকান পরিচালনা</h2><span id="approvedShopCount" class="tag">লোড হচ্ছে</span></div>
 <p class="muted">দোকান Suspend করলে গ্রাহকের Catalogue থেকে লুকানো হবে। পরে চাইলে আবার চালু করতে পারবেন; পুরোনো তথ্য ও অর্ডার মুছবে না।</p>
 <div id="approvedShops"></div>
+</section>
+<section id="adminTabImageRequests" class="hidden">
+<div class="row"><h2>🖼️ পণ্যের ছবি পরিবর্তনের আবেদন</h2><span id="imageRequestCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">Manager-এর অনুমোদিত পণ্যের নতুন ছবি যাচাই করে অনুমোদন বা প্রত্যাখ্যান করুন। অনুমোদনের আগে Customer Catalogue-এ পুরোনো ছবিই থাকবে।</p>
+<div id="imageRequests"></div>
 </section>
 <section id="adminTabProducts" class="hidden">
 <div class="row"><h2>🛍️ নতুন পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
@@ -94,7 +100,7 @@ function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
-function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();}}
+function showSession(session){$('passwordReset').classList.add('hidden');$('login').classList.toggle('hidden',!!session);$('dashboard').classList.toggle('hidden',!session);if(session){$('who').textContent=session.user.email||'Admin';loadApplications();loadApprovedShops();loadPendingProducts();loadImageChangeRequests();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();}}
 function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' ('+Math.round(ms/1000)+' সেকেন্ডে উত্তর আসেনি)')),ms)})]).finally(()=>clearTimeout(timer))}
 async function checkSession(){try{const {data,error}=await withTimeout(client.auth.getSession(),12000,'Supabase Session যাচাই');if(error)throw error;showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Supabase সংযোগে উত্তর পাওয়া যাচ্ছে না: '+(error.message||error)+'। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')}}
 $('passwordForm').addEventListener('submit',async e=>{
@@ -130,7 +136,7 @@ async function loadApplications(){
  say('দোকানের আবেদন আলাদা তালিকায় সাজানো হয়েছে।');
 }
 function showAdminTab(name){
- ['shops','approvedShops','products','orders','delivery','complaints'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
+ ['shops','approvedShops','products','imageRequests','orders','delivery','complaints'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
  document.querySelectorAll('[data-admin-tab]').forEach(button=>button.classList.toggle('secondary',button.dataset.adminTab!==name));
 }
 async function loadApprovedShops(){
@@ -161,6 +167,28 @@ async function setShopStatus(id,status){
 }
 
 document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>showAdminTab(button.dataset.adminTab)));
+async function loadImageChangeRequests(){
+ const box=$('imageRequests');if(!box)return;
+ box.innerHTML='<div class="panel">ছবি পরিবর্তনের আবেদন লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('product_image_change_requests').select('id,product_id,shop_id,proposed_image_urls,status,created_at,admin_note').eq('status','pending').order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="panel">আবেদন লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('imageRequestCount').textContent='ত্রুটি';return;}
+ $('imageRequestCount').textContent=bn(data.length)+'টি অপেক্ষমাণ';
+ if(!data.length){box.innerHTML='<div class="panel">কোনো Pending ছবি পরিবর্তনের আবেদন নেই।</div>';return;}
+ box.innerHTML=data.map(r=>{
+  const urls=Array.isArray(r.proposed_image_urls)?r.proposed_image_urls:[];
+  return '<article class="application"><div class="row"><b>পণ্য #'+escapeHtml(r.product_id.slice(0,8))+'</b><span class="tag">pending</span></div><p class="muted">Shop ID: '+escapeHtml(r.shop_id)+' · '+escapeHtml(new Date(r.created_at).toLocaleString('bn-IN'))+'</p><div style="display:flex;gap:8px;overflow:auto;margin:10px 0">'+urls.map(u=>/^https:\/\//i.test(u)?'<img src="'+escapeHtml(u)+'" style="width:100px;height:100px;object-fit:cover;border-radius:9px">':'').join('')+'</div><div class="row"><button data-image-request-id="'+escapeHtml(r.id)+'" data-decision="approved">অনুমোদন</button><button class="danger" data-image-request-id="'+escapeHtml(r.id)+'" data-decision="rejected">প্রত্যাখ্যান</button></div></article>';
+ }).join('');
+ box.querySelectorAll('button[data-image-request-id]').forEach(b=>b.addEventListener('click',()=>reviewImageChange(b.dataset.imageRequestId,b.dataset.decision)));
+}
+async function reviewImageChange(id,decision){
+ const label=decision==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('ছবি পরিবর্তনের আবেদন '+label+' করবেন?'))return;
+ let note=null;if(decision==='rejected'){note=prompt('প্রত্যাখ্যানের কারণ (ঐচ্ছিক):');if(note===null)return;}
+ say('ছবি পরিবর্তনের সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {error}=await client.rpc('admin_review_product_image_change',{p_request_id:id,p_decision:decision,p_admin_note:note});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ say('ছবি পরিবর্তনের সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadImageChangeRequests();
+}
 async function loadPendingProducts(){
  $('products').innerHTML='<div class="panel">Pending পণ্য লোড হচ্ছে…</div>';
  const {data,error}=await client.from('products').select('*').eq('approval_status','pending').order('created_at',{ascending:false});
