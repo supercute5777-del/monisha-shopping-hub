@@ -864,7 +864,7 @@ async function mshLoadManagerProducts(){
    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" value="'+mshEscape(p.selling_price)+'" required>')+
    '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required>'+
    '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form>'+
-   '<form class="panel" style="margin-top:8px" data-product-id="'+id+'" data-approved="'+(approved?'true':'false')+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ '+(approved?'অনুমোদিত পণ্যের ছবি পরিবর্তন':'Pending পণ্যের ছবি সম্পাদনা')+'</b><div class="muted">নতুন ১–৫টি ছবি দিলে আগের ছবির জায়গায় নতুন ছবিগুলো বসবে। ছবি পরিবর্তনে Admin Approval লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form></article>';
+   '<form class="panel" style="margin-top:8px" data-product-id="'+id+'" data-approved="'+(approved?'true':'false')+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ '+(approved?'অনুমোদিত পণ্যের ছবি পরিবর্তন':'Pending পণ্যের ছবি সম্পাদনা')+'</b><div class="muted">শুধু Approved পণ্যের ছবি পরিবর্তন করা যাবে। নতুন ১–৫টি ছবি দিলে আগের ছবির জায়গায় নতুন ছবিগুলো বসবে; Admin অনুমোদন লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form></article>';
   };
   const pending=rows.filter(p=>p.approval_status!=='approved'),approved=rows.filter(p=>p.approval_status==='approved');
   pendingBox.innerHTML=pending.length?pending.map(renderProduct).join():'এখন কোনো Pending পণ্য নেই।';
@@ -895,16 +895,10 @@ async function mshReplaceManagerProductImages(e){
    urls.push(MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+path.split('/').map(encodeURIComponent).join('/'));
   }
   const productId=form.dataset.productId;
-  if(form.dataset.approved==='true'){
-   const requests=await mshManagerApi('/rest/v1/product_image_change_requests',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({product_id:productId,shop_id:managerUser.shopId,manager_id:mshManagerSession.user.id,proposed_image_urls:urls})});
-   if(!Array.isArray(requests)||requests.length!==1)throw new Error('ছবি পরিবর্তনের আবেদন জমা নিশ্চিত হয়নি।');
-   status.textContent='ছবি পরিবর্তনের আবেদন Admin-এর কাছে জমা হয়েছে। অনুমোদনের আগে পুরোনো ছবিই দেখা যাবে।';
-   await mshLoadManagerImageRequests();
-  }else{
-   const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({image_urls:urls})});
-   if(!Array.isArray(rows)||rows.length!==1)throw new Error('ছবি সংরক্ষণ নিশ্চিত করা যায়নি।');
-   status.textContent='Pending পণ্যের ছবি আপডেট হয়েছে।';
-  }
+  const productId=form.dataset.productId;
+  const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&approval_status=eq.approved',{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({image_urls:urls})});
+  if(!Array.isArray(rows)||rows.length!==1)throw new Error('শুধু নিজের দোকানের Approved পণ্যের ছবিই পরিবর্তন করা যাবে।');
+  status.textContent='Approved পণ্যের ছবি সরাসরি পরিবর্তিত হয়েছে। কোনো Admin অনুমোদন প্রয়োজন নেই।';
   await mshLoadManagerProducts();
  }catch(err){
   for(const path of uploaded){try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+path.split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){}}
@@ -1012,7 +1006,7 @@ function mshManagerShowSection(name){
  document.querySelectorAll('[data-msh-manager-section]').forEach(el=>{el.hidden=el.dataset.mshManagerSection!==name;});
  document.querySelectorAll('[data-msh-manager-nav]').forEach(el=>{const active=el.dataset.mshManagerNav===name;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
  const title=document.getElementById('mshManagerPageTitle');
- const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'দোকানের তথ্য',products:'পণ্য পরিচালনা',imageRequests:'ছবি পরিবর্তনের আবেদন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',settings:'সেটিংস'};
+ const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'দোকানের তথ্য',products:'পণ্য পরিচালনা',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',settings:'সেটিংস'};
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
 }
 async function mshLoadManagerShopProfile(){
@@ -1058,7 +1052,6 @@ function mshRenderManagerWorkspace(){
   <button type="button" data-msh-manager-nav="profile" onclick="mshManagerShowSection('profile')"><span>👤</span>প্রোফাইল</button>
   <button type="button" data-msh-manager-nav="shop" onclick="mshManagerShowSection('shop')"><span>🏪</span>দোকান</button>
   <button type="button" data-msh-manager-nav="products" onclick="mshManagerShowSection('products')"><span>📦</span>পণ্য</button>
-  <button type="button" data-msh-manager-nav="imageRequests" onclick="mshManagerShowSection('imageRequests')"><span>🖼️</span>ছবি পরিবর্তন</button>
   <button type="button" data-msh-manager-nav="orders" onclick="mshManagerShowSection('orders')"><span>🧾</span>অর্ডার</button>
   <button type="button" data-msh-manager-nav="earnings" onclick="mshManagerShowSection('earnings')"><span>📈</span>আয়</button>
   <button type="button" data-msh-manager-nav="settings" onclick="mshManagerShowSection('settings')"><span>⚙️</span>সেটিংস</button>
@@ -1107,11 +1100,7 @@ function mshRenderManagerWorkspace(){
   <div class="section">🕒 Pending পণ্য</div><div id="managerPendingProducts" class="panel">লোড হচ্ছে…</div>
   <div class="section">✅ অনুমোদিত পণ্য</div><div id="managerApprovedProducts" class="panel">লোড হচ্ছে…</div>
  </section>
- <section data-msh-manager-section="imageRequests" hidden>
-  <div class="section">🖼️ পণ্যের ছবি পরিবর্তনের আবেদন</div>
-  <div class="notice">অনুমোদিত পণ্যের নতুন ছবি জমা দিন। Admin অনুমোদন না করা পর্যন্ত গ্রাহকের কাছে পুরোনো ছবিই থাকবে।</div>
-  <div id="mshManagerImageRequests" class="msh-mgr-card">ছবির আবেদন লোড হচ্ছে…</div>
- </section>
+</section>
  <section data-msh-manager-section="orders" hidden>
   <div class="section">🧾 আমার দোকানের COD অর্ডার</div>
   <div class="notice">প্রতিটি অর্ডারে পণ্য Available / Not Available সিদ্ধান্ত দিন। Admin-এর সিদ্ধান্তের সঙ্গে মিললেই পরবর্তী ধাপ চলবে।</div>
@@ -1165,16 +1154,6 @@ async function mshManagerLoadStats(){
  }catch(err){console.warn('Manager overview stats unavailable:',err.message);}
 }
 
-async function mshLoadManagerImageRequests(){
- const box=document.getElementById('mshManagerImageRequests');
- if(!box||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
- box.textContent='ছবির আবেদন লোড হচ্ছে…';
- try{
-  const rows=await mshManagerApi('/rest/v1/product_image_change_requests?select=id,product_id,proposed_image_urls,status,admin_note,created_at,reviewed_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc&limit=100');
-  if(!Array.isArray(rows))throw new Error('আবেদনের তালিকা সঠিক নয়।');
-  box.innerHTML=rows.length?rows.map(r=>'<article style="padding:12px 0;border-bottom:1px solid #eee"><b>পণ্য #'+mshEscape(r.product_id.slice(0,8))+'</b><div style="display:flex;gap:7px;overflow:auto;margin:8px 0">'+(r.proposed_image_urls||[]).map(u=>'<img src="'+mshEscape(mshSafeImage(u))+'" style="width:68px;height:68px;object-fit:cover;border-radius:8px">').join('')+'</div><span class="tag">'+mshEscape(r.status)+'</span><div class="muted">'+mshEscape(new Date(r.created_at).toLocaleString('bn-IN'))+'</div>'+(r.admin_note?'<div class="muted">Admin মন্তব্য: '+mshEscape(r.admin_note)+'</div>':'')+'</article>').join(''):'এখনও কোনো ছবি পরিবর্তনের আবেদন নেই।';
- }catch(err){box.textContent='আবেদন লোড হয়নি: '+err.message;}
-}
 async function mshLoadManagerEarnings(){
  const stats=document.getElementById('mshManagerEarningStats');
  const chart=document.getElementById('mshManagerEarningChart');
