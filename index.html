@@ -42,6 +42,18 @@ input,select,textarea{font-size:14px;min-height:42px;padding:9px 11px;border-rad
 
 
 .wishlist-heart{position:absolute;top:8px;right:8px;z-index:2;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;background:rgba(255,255,255,.94);color:#6d6478;font-size:20px;line-height:1;box-shadow:0 2px 9px #24134a20}.wishlist-heart.is-saved{color:#d84365;background:#fff1f4}
+
+/* Manager workspace refinement: calmer premium layout and compact navigation */
+.msh-mgr-head{background:linear-gradient(135deg,#244f43,#26765c)!important;border-radius:17px!important;padding:17px!important;box-shadow:0 8px 22px rgba(25,82,62,.13)}
+.msh-mgr-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px!important;margin:11px 0 15px!important}
+.msh-mgr-nav button{min-height:58px!important;padding:8px 4px!important;border-radius:11px!important;font-size:11px!important;box-shadow:none!important}
+.msh-mgr-nav span{font-size:18px!important;margin-bottom:2px!important}
+.msh-mgr-nav button.active{background:#e9f3ee!important;color:#205c47!important;border-color:#9bc8b3!important}
+.msh-mgr-card{border-radius:13px!important;padding:13px!important;box-shadow:0 3px 14px rgba(25,52,42,.045)}
+.msh-mgr-stat{gap:8px!important}
+.msh-mgr-stat .msh-mgr-card{min-width:0;padding:11px!important}
+.msh-mgr-stat strong{font-size:18px!important;overflow-wrap:anywhere}
+@media(max-width:380px){.msh-mgr-nav{grid-template-columns:repeat(3,minmax(0,1fr))!important}.msh-mgr-head h2{font-size:20px!important}}
 /* Premium compact refinement — consistent across customer, admin and delivery */
 :root{--p:#5636bd;--ink:#211b30;--muted:#756f82;--bg:#f7f6fb;--line:#e9e5f1;--surface:#fff;--soft:#f1edfa;--shadow:0 5px 18px rgba(38,24,82,.055)}
 body{background:var(--bg);color:var(--ink);font-size:14px;line-height:1.48;letter-spacing:.005em;-webkit-font-smoothing:antialiased}
