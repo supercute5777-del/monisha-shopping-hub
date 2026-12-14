@@ -48,6 +48,7 @@ AS $fn$
 DECLARE
   v_uid uuid := auth.uid();
   v_role text;
+  v_subject_role text;
   v_status text;
   v_id uuid;
 BEGIN
@@ -60,9 +61,11 @@ BEGIN
 
   IF v_status IS DISTINCT FROM 'active'
      OR v_role IS NULL
-     OR v_role NOT IN ('customer','delivery_partner','shop_manager') THEN
-    RAISE EXCEPTION 'Active customer or delivery partner account required' USING ERRCODE='42501';
+     OR v_role NOT IN ('customer','delivery_partner','shopkeeper') THEN
+    RAISE EXCEPTION 'Active customer, shopkeeper or delivery partner account required' USING ERRCODE='42501';
   END IF;
+  -- Core schema's complaints.subject_role constraint uses shopkeeper (not shop_manager).
+  v_subject_role := CASE WHEN v_role='shopkeeper' THEN 'shopkeeper' ELSE v_role END;
 
   IF nullif(btrim(p_complaint_type),'') IS NULL
      OR length(p_complaint_type)>100
@@ -80,7 +83,7 @@ BEGIN
   END IF;
 
   INSERT INTO public.complaints(raised_by,subject_role,order_id,complaint_type,description)
-  VALUES(v_uid,v_role,p_order_id,btrim(p_complaint_type),btrim(p_description))
+  VALUES(v_uid,v_subject_role,p_order_id,btrim(p_complaint_type),btrim(p_description))
   RETURNING id INTO v_id;
 
   RETURN jsonb_build_object('success',true,'complaint_id',v_id,'status','open');
