@@ -139,12 +139,13 @@ async function mshDisablePushNotifications(){
  const button=document.getElementById("disablePushButton");
  if(button)button.disabled=true;
  try{
+  let currentToken=null;
   if(window.firebase?.messaging&&firebase.apps.length){
-   try{await firebase.messaging().deleteToken();}catch(e){/* Remove the server token even if local token deletion is unsupported. */}
+   try{currentToken=await firebase.messaging().getToken({vapidKey:MSH_FIREBASE_VAPID_KEY});}catch(e){}
+   try{await firebase.messaging().deleteToken();}catch(e){}
   }
-  const rows=await mshCustomerApi("/rest/v1/customer_push_tokens?select=fcm_token&customer_id=eq."+encodeURIComponent(customerUser.id));
-  if(Array.isArray(rows))for(const row of rows){
-   await mshCustomerApi("/rest/v1/customer_push_tokens?customer_id=eq."+encodeURIComponent(customerUser.id)+"&fcm_token=eq."+encodeURIComponent(row.fcm_token),{method:"DELETE"});
+  if(currentToken){
+   await mshCustomerApi("/rest/v1/customer_push_tokens?customer_id=eq."+encodeURIComponent(customerUser.id)+"&fcm_token=eq."+encodeURIComponent(currentToken),{method:"DELETE"});
   }
   if(controls)controls.innerHTML='<button id="enablePushButton" class="small" onclick="mshEnablePushNotifications()">এই ডিভাইসে Notification চালু করুন</button>';
   if(status)status.textContent="⚪ এই ডিভাইসের Push Notification বন্ধ করা হয়েছে।";
