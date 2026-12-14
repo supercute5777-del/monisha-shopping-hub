@@ -20,23 +20,39 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=ne
 $('logout').onclick=async()=>{await client.auth.signOut();render(null)};
 $('applyForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget),btn=e.currentTarget.querySelector('button');btn.disabled=true;btn.textContent='আবেদন জমা হচ্ছে…';say('আবেদন নিরাপদে জমা হচ্ছে…');const {error}=await client.rpc('delivery_partner_submit_application',{p_vehicle_type:String(f.get('vehicle')||'').trim(),p_vehicle_registration:String(f.get('registration')||'').trim()});if(error){say('আবেদন জমা হয়নি: '+error.message);btn.disabled=false;btn.textContent='আবেদন জমা দিন';return}e.currentTarget.reset();say('আবেদন জমা হয়েছে। Admin যাচাই ও অনুমোদনের অপেক্ষায় থাকুন।');await load();});
 $('refresh').onclick=load;
-async function load(){say('আপনার Partner তথ্য লোড হচ্ছে…');const {data:{user}}=await client.auth.getUser();if(!user){render(null);return}
-const [{data:p,error:pe},{data:offers,error:oe},{data:payouts,error:payErr},{data:profile,error:profileErr}]=await Promise.all([
- client.from('delivery_partner_profiles').select('user_id,vehicle_type,vehicle_registration,identity_verification_status,availability,approved').eq('user_id',user.id).maybeSingle(),
- client.from('partner_order_offers').select('id,order_id,offered_fee,response,offered_at,responded_at').eq('partner_id',user.id).order('offered_at',{ascending:false}).limit(50),
- client.from('partner_payouts').select('id,order_id,amount,payout_status,payment_reference,paid_at,created_at').eq('partner_id',user.id).order('created_at',{ascending:false}).limit(100),
- client.from('profiles').select('id,full_name,app_role,account_status').eq('id',user.id).maybeSingle()
-]);
-if(pe||profileErr){say('Profile লোড হয়নি: '+(pe?.message||profileErr?.message));return}if(!p){$('active').classList.add('hidden');$('approval').classList.remove('hidden');$('apply').classList.toggle('hidden',profile?.app_role!=='customer'||profile?.account_status!=='active');$('approval').textContent=profile?.app_role==='admin'?'এই অ্যাকাউন্টটি Admin। নিরাপত্তার কারণে Admin অ্যাকাউন্ট দিয়ে Partner আবেদন করা যাবে না।':profile?.app_role==='customer'?'আপনার Delivery Partner Profile এখনো নেই। নিচের ফর্ম থেকে আবেদন করুন।':'এই অ্যাকাউন্ট থেকে Delivery Partner আবেদন করা যাবে না।';return}else $('apply').classList.add('hidden');
-$('name').textContent=user.user_metadata?.full_name||'Delivery Partner';
-if(!p.approved||p.identity_verification_status!=='verified'){$('approval').classList.remove('hidden');$('approval').innerHTML='<b>আবেদন যাচাই চলছে</b><p>পরিচয় যাচাই: '+esc(p.identity_verification_status)+' · Approval: '+(p.approved?'Approved':'Pending')+'</p><p class="muted">Admin অনুমোদন না দেওয়া পর্যন্ত Online হওয়া বা Offer গ্রহণ করা যাবে না।</p>';$('active').classList.add('hidden');say('আপনার আবেদন এখনও অনুমোদিত হয়নি।');return}
-$('approval').classList.add('hidden');$('active').classList.remove('hidden');$('availabilityText').textContent=p.availability==='online'?'আপনি Online — নতুন Offer পেতে পারেন।':'আপনি Offline — নতুন Offer পাবেন না।';$('toggleAvailability').textContent=p.availability==='online'?'Offline করুন':'Online করুন';$('toggleAvailability').onclick=async()=>{const next=p.availability==='online'?'offline':'online';const {error}=await client.rpc('partner_set_availability',{p_availability:next});if(error){say('Availability পরিবর্তন হয়নি: '+error.message);return}await load()};
-if(oe){$('offers').innerHTML='<div class="panel">Offer লোড হয়নি: '+esc(oe.message)+'</div>'}else $('offers').innerHTML=offers.length?offers.map(o=>'<article class="card"><div class="row"><b>Order #'+esc(o.order_id.slice(0,8))+'</b><span class="tag">'+esc(o.response)+'</span></div><p>আপনার Delivery Fee: <b>₹'+bn(o.offered_fee)+'</b></p><p class="muted">Offer: '+new Date(o.offered_at).toLocaleString('bn-IN')+'</p>'+(o.response==='offered'?'<div class="row"><button data-offer="'+esc(o.id)+'" data-response="accepted">Offer গ্রহণ</button><button class="alt" data-offer="'+esc(o.id)+'" data-response="declined">প্রত্যাখ্যান</button></div>':'')+'</article>').join(''):'<div class="panel">এখন কোনো Delivery Offer নেই।</div>';
-$('offers').querySelectorAll('button[data-offer]').forEach(b=>b.onclick=async()=>{if(!confirm(b.dataset.response==='accepted'?'এই Delivery Offer গ্রহণ করবেন?':'এই Offer প্রত্যাখ্যান করবেন?'))return;b.disabled=true;const {error}=await client.rpc('partner_respond_to_offer',{p_offer_id:b.dataset.offer,p_response:b.dataset.response});if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);b.disabled=false;return}say('আপনার সিদ্ধান্ত সংরক্ষিত হয়েছে।');await load()});
-if(payErr){$('payouts').innerHTML='<div class="panel">আয়ের হিসাব লোড হয়নি: '+esc(payErr.message)+'</div>';return}
-const paid=payouts.filter(x=>x.payout_status==='paid').reduce((s,x)=>s+Number(x.amount),0),pending=payouts.filter(x=>['pending','approved'].includes(x.payout_status)).reduce((s,x)=>s+Number(x.amount),0);$('paid').textContent='₹'+bn(paid);$('pending').textContent='₹'+bn(pending);
-$('payouts').innerHTML=payouts.length?payouts.map(x=>'<article class="card"><div class="row"><b>₹'+bn(x.amount)+'</b><span class="tag">'+esc(x.payout_status)+'</span></div><div class="muted">Order: '+esc(x.order_id||'—')+' · '+new Date(x.created_at).toLocaleDateString('bn-IN')+'</div></article>').join(''):'<div class="panel">এখনও কোনো payout record নেই। আয়/পেমেন্ট রেকর্ড তৈরি হলে এখানে দেখা যাবে।</div>';
-say('Partner Dashboard আপডেট হয়েছে।');
+async function load(){
+ say('আপনার Partner তথ্য লোড হচ্ছে…');
+ const {data:{user}}=await client.auth.getUser();if(!user){render(null);return}
+ const {data:profile,error:profileErr}=await client.from('profiles').select('id,full_name,app_role,account_status').eq('id',user.id).maybeSingle();
+ if(profileErr){say('Account Profile লোড হয়নি: '+profileErr.message);return}
+ $('name').textContent=profile?.full_name||user.user_metadata?.full_name||'Delivery Partner';
+ if(profile?.app_role==='admin'){$('approval').classList.remove('hidden');$('apply').classList.add('hidden');$('active').classList.add('hidden');$('approval').textContent='এই অ্যাকাউন্টটি Admin। নিরাপত্তার কারণে Admin অ্যাকাউন্ট দিয়ে Partner আবেদন করা যাবে না।';say('Admin account');return}
+ if(profile?.app_role==='customer'){
+  $('active').classList.add('hidden');$('approval').classList.remove('hidden');$('apply').classList.toggle('hidden',profile.account_status!=='active');
+  $('approval').textContent=profile.account_status==='active'?'আপনার Delivery Partner Profile এখনো নেই। নিচের ফর্ম থেকে আবেদন করুন।':'আপনার Customer Account সক্রিয় নয়।';
+  say('Customer Account — Partner আবেদন করতে পারবেন।');return;
+ }
+ if(profile?.app_role!=='delivery_partner'||profile.account_status!=='active'){
+  $('active').classList.add('hidden');$('apply').classList.add('hidden');$('approval').classList.remove('hidden');$('approval').textContent='এই অ্যাকাউন্ট Delivery Partner Dashboard ব্যবহারের জন্য অনুমোদিত নয়।';say('Access denied');return;
+ }
+ $('apply').classList.add('hidden');
+ const {data,error}=await client.rpc('delivery_partner_get_dashboard');
+ if(error){say('Partner Dashboard লোড হয়নি: '+error.message);return}
+ const p=data?.profile,offers=data?.offers||[],payouts=data?.payouts||[];
+ if(!p){$('approval').classList.remove('hidden');$('approval').textContent='আপনার Partner আবেদন পাওয়া যায়নি।';$('active').classList.add('hidden');return}
+ if(!p.approved||p.identity_verification_status!=='verified'){
+  $('approval').classList.remove('hidden');$('approval').innerHTML='<b>আবেদন যাচাই চলছে</b><p>পরিচয় যাচাই: '+esc(p.identity_verification_status)+' · Approval: '+(p.approved?'Approved':'Pending')+'</p><p class="muted">Admin অনুমোদন না দেওয়া পর্যন্ত Online হওয়া বা Offer গ্রহণ করা যাবে না।</p>';$('active').classList.add('hidden');say('আপনার আবেদন এখনও অনুমোদিত হয়নি।');return;
+ }
+ $('approval').classList.add('hidden');$('active').classList.remove('hidden');
+ $('availabilityText').textContent=p.availability==='online'?'আপনি Online — নতুন Offer পেতে পারেন।':'আপনি Offline — নতুন Offer পাবেন না।';
+ $('toggleAvailability').textContent=p.availability==='online'?'Offline করুন':'Online করুন';
+ $('toggleAvailability').onclick=async()=>{const next=p.availability==='online'?'offline':'online';const {error}=await client.rpc('partner_set_availability',{p_availability:next});if(error){say('Availability পরিবর্তন হয়নি: '+error.message);return}await load()};
+ $('offers').innerHTML=offers.length?offers.map(o=>'<article class="card"><div class="row"><b>Order #'+esc(String(o.order_id).slice(0,8))+'</b><span class="tag">'+esc(o.response)+'</span></div><p>আপনার Delivery Fee: <b>₹'+bn(o.offered_fee)+'</b></p><p class="muted">Offer: '+new Date(o.offered_at).toLocaleString('bn-IN')+'</p>'+(o.response==='offered'?'<div class="row"><button data-offer="'+esc(o.id)+'" data-response="accepted">Offer গ্রহণ</button><button class="alt" data-offer="'+esc(o.id)+'" data-response="declined">প্রত্যাখ্যান</button></div>':'')+'</article>').join(''):'<div class="panel">এখন কোনো Delivery Offer নেই।</div>';
+ $('offers').querySelectorAll('button[data-offer]').forEach(b=>b.onclick=async()=>{if(!confirm(b.dataset.response==='accepted'?'এই Delivery Offer গ্রহণ করবেন?':'এই Offer প্রত্যাখ্যান করবেন?'))return;b.disabled=true;const {error}=await client.rpc('partner_respond_to_offer',{p_offer_id:b.dataset.offer,p_response:b.dataset.response});if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);b.disabled=false;return}say('আপনার সিদ্ধান্ত সংরক্ষিত হয়েছে।');await load()});
+ const paid=payouts.filter(x=>x.payout_status==='paid').reduce((sum,x)=>sum+Number(x.amount),0),pending=payouts.filter(x=>['pending','approved'].includes(x.payout_status)).reduce((sum,x)=>sum+Number(x.amount),0);
+ $('paid').textContent='₹'+bn(paid);$('pending').textContent='₹'+bn(pending);
+ $('payouts').innerHTML=payouts.length?payouts.map(x=>'<article class="card"><div class="row"><b>₹'+bn(x.amount)+'</b><span class="tag">'+esc(x.payout_status)+'</span></div><div class="muted">Order: '+esc(x.order_id||'—')+' · '+new Date(x.created_at).toLocaleDateString('bn-IN')+'</div></article>').join(''):'<div class="panel">এখনও কোনো payout record নেই।</div>';
+ say('Partner Dashboard আপডেট হয়েছে।');
 }
 client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN')render(session);if(event==='SIGNED_OUT')render(null)});
 boot();
