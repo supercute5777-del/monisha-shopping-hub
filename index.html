@@ -820,6 +820,7 @@ function mshSearchCategoryPicker(input){
  const panel=input&&input.closest('[id$="CategoryPicker"]');if(!panel)return;
  const prefix=panel.id.indexOf('mshActive')===0?'mshActive':(panel.id.indexOf('mshBackend')===0?'mshBackend':'mshLegacy');
  const list=document.getElementById(prefix+'CategoryList'),results=panel.querySelector('[id$="Results"]');if(!list||!results)return;
+ if(prefix==='mshActive'&&!list.options.length){const source=document.getElementById('mshBackendCategoryList')||document.getElementById('mshLegacyCategoryList');if(source)Array.from(source.options).forEach(option=>list.appendChild(option.cloneNode(true)));}
  const q=String(input.value||'').trim().toLocaleLowerCase('bn');
  const opts=Array.from(list.options).filter(o=>o.value&&o.value!=='বিভাগ নির্বাচন করুন');
  const matches=opts.filter(o=>o.value.toLocaleLowerCase('bn').includes(q));
