@@ -161,8 +161,20 @@ async function mshRefreshPushStatus(){
  if(!status||!controls)return;
  if(!customerUser?.id||!mshCustomerSession?.accessToken){status.textContent="Notification-এর অবস্থা দেখতে Customer Sign In করুন।";return;}
  try{
-  const rows=await mshCustomerApi("/rest/v1/customer_push_tokens?select=fcm_token&customer_id=eq."+encodeURIComponent(customerUser.id)+"&limit=10");
-  const active=Array.isArray(rows)&&rows.length>0&&("Notification" in window)&&Notification.permission==="granted";
+  // Do not mistake another device's registered token for this device's token.
+  const permissionGranted=("Notification" in window)&&Notification.permission==="granted";
+  let currentToken=null;
+  if(permissionGranted&&("serviceWorker" in navigator)&&mshFirebaseReady()&&window.firebase?.messaging){
+   try{
+    const registration=await navigator.serviceWorker.getRegistration("/firebase-messaging-sw.js");
+    if(registration){
+     if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
+     currentToken=await firebase.messaging().getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
+    }
+   }catch(error){console.warn("Current device push token check failed:",error);}
+  }
+  const rows=currentToken?await mshCustomerApi("/rest/v1/customer_push_tokens?select=fcm_token&customer_id=eq."+encodeURIComponent(customerUser.id)+"&fcm_token=eq."+encodeURIComponent(currentToken)+"&limit=1"):[];
+  const active=permissionGranted&&!!currentToken&&Array.isArray(rows)&&rows.length>0;
   if(active){
    controls.innerHTML='<button id="disablePushButton" class="small outline" onclick="mshDisablePushNotifications()">Notification বন্ধ করুন</button>';
    status.textContent="🟢 এই ডিভাইসে Notification চালু আছে।";
