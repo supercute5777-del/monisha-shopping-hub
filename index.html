@@ -376,6 +376,8 @@ function viewPendingProduct(i){let x=pendingProducts[i];if(!x)return;let v=docum
  '<div class="muted" id="customerGpsStatus">ঠিকানা লিখে সার্চ করুন। মানচিত্রে সঠিক জায়গা দেখে Confirm করলে তবেই অর্ডার জমা হবে।</div>'+
  '<div id="mshDeliverySearchResults"></div><div id="mshDeliveryMap"></div>'+
  '<button type="submit" id="mshPlaceOrderBtn" style="width:100%;margin-top:12px" disabled>আগে লোকেশন Confirm করুন</button></form>';
+ const deliveryForm=v.querySelector('form[onsubmit="placeOrder(event)"]');
+ if(deliveryForm){['house','village','post_office','block','district','state','pincode'].forEach(name=>{const el=deliveryForm.elements[name];if(el)el.addEventListener('input',()=>{deliveryForm.dataset.locationConfirmed='';deliveryForm.elements.lat.value='';deliveryForm.elements.lng.value='';document.getElementById('mshDeliveryMap').innerHTML='';document.getElementById('mshPlaceOrderBtn').disabled=true;document.getElementById('mshPlaceOrderBtn').textContent='আগে লোকেশন Confirm করুন';document.getElementById('customerGpsStatus').textContent='ঠিকানা পরিবর্তন হয়েছে। আবার সার্চ করে নতুন লোকেশন Confirm করুন।';});});}
 }
 let mshDeliveryGeocodeResults=[];
 async function mshSearchDeliveryAddress(btn){
