@@ -44,7 +44,34 @@ label{font-size:13px;font-weight:650}
 .head,.top{box-shadow:0 8px 24px rgba(54,34,115,.12)}
 @media(max-width:480px){main{padding:12px 11px 32px}.content{padding:12px}.top{padding:17px 14px 15px}.head{padding:17px;border-radius:0 0 18px 18px}.panel,.application,.card,.shop{padding:12px;margin:9px 0}.tiles,.grid{gap:9px}.tile{padding:12px;min-height:82px}.section{margin:17px 0 9px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-</style></head><body><main>
+</style><style id="msh-modern-design-2026">
+:root{--p:#4658d8;--ink:#172238;--muted:#69758a;--bg:#f3f6fb;--line:#e3e9f3;--surface:#fff;--accent:#e9edff;--msh-teal:#10a99a;--msh-navy:#111d35;--shadow:0 8px 26px rgba(25,42,78,.065);color-scheme:light}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 8% 0%,rgba(79,105,220,.075),transparent 32%),radial-gradient(ellipse at 95% 18%,rgba(16,169,154,.055),transparent 28%),var(--bg)!important;color:var(--ink)!important}
+.top,.head{background:linear-gradient(118deg,#14213d 0%,#3048a8 58%,#087f89 125%)!important;color:#fff!important;box-shadow:0 14px 34px rgba(25,48,102,.18)!important}
+.brand,h1,h2,h3,.section{letter-spacing:-.025em}
+.panel,.application,.card,.shop,.tile,.account-tile,.stat{background:rgba(255,255,255,.94)!important;border:1px solid var(--line)!important;border-radius:17px!important;box-shadow:var(--shadow)!important}
+button{background:linear-gradient(120deg,#4658d8,#3446b4)!important;color:#fff!important;border:1px solid transparent!important;border-radius:11px!important;box-shadow:0 4px 12px rgba(65,83,201,.16)!important;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease!important}
+button:hover{filter:brightness(1.045);box-shadow:0 7px 17px rgba(65,83,201,.2)!important}
+button:active{transform:translateY(1px) scale(.99)!important}
+button.secondary,button.alt,button.outline,.outline{background:#fff!important;color:#4052c2!important;border:1px solid #d8e0f4!important;box-shadow:none!important}
+button.danger{background:linear-gradient(120deg,#d94b61,#b72e49)!important;color:#fff!important}
+input,select,textarea,.search{background:#fff!important;color:var(--ink)!important;border:1px solid #dce4f0!important;border-radius:11px!important;box-shadow:inset 0 1px 2px rgba(24,42,75,.025)}
+input:focus,select:focus,textarea:focus{outline:3px solid rgba(70,88,216,.13)!important;border-color:#7182e5!important}
+.price,.stat strong{color:#4054cb!important}
+.chip,.tag,.status,.notice,.statusline{background:#eaf0ff!important;color:#354cae!important;border:1px solid #dce5ff}
+.tile{transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.tile:active,.card:active{transform:scale(.993)}
+.pic{background:linear-gradient(135deg,#e5eaff,#e0f5f2)!important}
+.product-photo{background:#f0f4fa!important}
+#dashboard>nav,.nav,.navin{background:rgba(247,249,253,.94)!important;border-color:#e1e8f2!important;backdrop-filter:blur(16px)}
+#dashboard>nav button[aria-current="page"],.nav button.active{background:linear-gradient(120deg,#4658d8,#087f89)!important;color:#fff!important}
+.muted,.sub{color:var(--muted)!important}
+a{color:#4054cb}
+@media(max-width:520px){.top,.head{box-shadow:0 10px 25px rgba(25,48,102,.15)!important}.panel,.application,.card,.shop,.tile{border-radius:15px!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
+</style>
+</head><body><main>
 <header class="head"><h1>🚴 Monisha Shopping Hub</h1><div>Delivery Partner Dashboard</div></header><div id="msg" class="status">Supabase সংযোগ হচ্ছে…</div>
 <section id="login" class="panel hidden"><h2>Partner / Customer লগইন</h2><p class="muted">আগে থেকে Monisha Shopping Hub-এ Customer Account থাকলে সেটি দিয়েই লগইন করুন। নতুন ব্যবহারকারী হলে মূল অ্যাপ থেকে আগে Sign Up করুন।</p><form id="loginForm"><label>ইমেইল</label><input name="email" type="email" autocomplete="username" required><label>পাসওয়ার্ড</label><input name="password" type="password" autocomplete="current-password" required><button>লগইন</button></form></section>
 <section id="dash" class="hidden"><div class="panel row"><div><b id="name">Delivery Partner</b><div id="email" class="muted"></div></div><div><button class="alt" id="refresh">রিফ্রেশ</button> <button class="alt" id="logout">লগআউট</button></div></div>
