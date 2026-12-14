@@ -404,7 +404,8 @@ async function mshSearchDeliveryAddress(btn){
   const common=blockEn+', '+districtEn+', '+stateEn+', India';
   const landmarkEn=/হাই.?স্কুল/.test(landmark)?'High School Bazar':landmark;
   const requests=[];
-  requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=12&countrycodes=in&postalcode='+encodeURIComponent(pin)+'&state='+encodeURIComponent(state)+'&country='+encodeURIComponent('India'));
+  requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=30&countrycodes=in&postalcode='+encodeURIComponent(pin));
+  requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=15&countrycodes=in&q='+encodeURIComponent(pin+', Patharpratima, South 24 Parganas, West Bengal, India'));
   for(const name of names.slice(0,3)){
    requests.push('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=in&q='+encodeURIComponent(name+', '+common));
   }
@@ -434,14 +435,21 @@ async function mshSearchDeliveryAddress(btn){
   valid.sort((a,b)=>b._score-a._score);
   mshDeliveryGeocodeResults=valid.slice(0,12);
   if(!mshDeliveryGeocodeResults.length){
-   status.textContent='এই বানানে সরাসরি ফল পাওয়া যায়নি। পিনকোডের পোস্ট অফিস/গ্রামভিত্তিক কাছাকাছি ফলও মেলেনি। গ্রামের নাম ইংরেজিতে লিখে আবার চেষ্টা করুন, অথবা মানচিত্রে নিজে পিন বসানোর সুবিধা ব্যবহার করুন।';
-   box.innerHTML='<div class="notice">আপনার PIN '+mshEscape(pin)+' দক্ষিণ ২৪ পরগনার একাধিক পোস্ট অফিসে ব্যবহৃত হতে পারে। শুধু PIN দিয়ে বাড়ির নির্দিষ্ট অবস্থান নিশ্চিত করা যায় না।</div>';
+   status.textContent='ঠিকানার নাম থেকে ফল মেলেনি। PIN-এর সম্ভাব্য এলাকা বা কাছাকাছি Patharpratima ফল বেছে নিন।';
+   box.innerHTML='<div class="notice">PIN '+mshEscape(pin)+'-এর জন্য নির্ভরযোগ্য নামভিত্তিক ফল পাওয়া যায়নি। নিচের সাধারণ PIN-এলাকার ফল দেখুন, অথবা Google Maps-এ জায়গাটি খুলে মানচিত্রে সঠিক বাড়ির অবস্থান মিলিয়ে নিন।</div><button type="button" class="panel" style="width:100%;text-align:left;margin:8px 0" onclick="mshOpenManualDeliveryMap()">📍 Google Maps-এ ঠিকানা খুঁজুন এবং অবস্থান যাচাই করুন</button>';
    return;
   }
   status.textContent='সম্ভাব্য জায়গাগুলি দেখানো হয়েছে। সঠিক গ্রাম/পোস্ট অফিসের ফল বেছে নিয়ে মানচিত্রে বাড়ির কাছাকাছি অবস্থান যাচাই করুন।';
   box.innerHTML=mshDeliveryGeocodeResults.map((r,i)=>'<button type="button" class="panel" style="display:block;width:100%;text-align:left;margin:8px 0" onclick="mshSelectDeliveryLocation('+i+')"><b>সম্ভাব্য ফলাফল '+(i+1)+(r._pinMatched?' · PIN মিলেছে':'')+'</b><div class="muted">'+mshEscape(r.display_name||'ঠিকানা পাওয়া গেছে')+'</div><span class="muted">এই ফলাফল মানচিত্রে দেখুন</span></button>').join('');
  }catch(err){status.textContent=err.message||'লোকেশন সার্চ করা যায়নি।';}
  finally{btn.disabled=false;}
+}
+function mshOpenManualDeliveryMap(){
+ const f=document.querySelector('#view form[onsubmit="placeOrder(event)"]');if(!f)return;
+ const v=String(f.elements.village.value||'').trim(),p=String(f.elements.post_office.value||'').trim(),b=String(f.elements.block.value||'').trim(),d=String(f.elements.district.value||'').trim(),st=String(f.elements.state.value||'').trim(),pin=String(f.elements.pincode.value||'').trim(),h=String(f.elements.house.value||'').trim(),lm=String(f.elements.landmark.value||'').trim();
+ const q=[h,v,p,b,d,st,pin,lm,'India'].filter(Boolean).join(', ');
+ window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q),'_blank','noopener');
+ document.getElementById('customerGpsStatus').textContent='Google Maps-এ সঠিক জায়গা খুঁজে দেখুন। Google Maps-এর Share/Plus Code ব্যবহার করে সঠিক অবস্থান নিশ্চিত করা যেতে পারে।';
 }
 function mshSelectDeliveryLocation(index){
  const r=mshDeliveryGeocodeResults[index];if(!r)return;
