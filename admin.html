@@ -328,8 +328,10 @@ async function loadAdminComplaints(){
  box.innerHTML=rows.map(c=>{
   const id=escapeHtml(c.id),status=String(c.status||'open');
   const detail=[['অভিযোগকারী',c.reporter_name],['ফোন',c.reporter_phone],['অ্যাকাউন্টের ধরন',c.subject_role],['Order ID',c.order_id],['ধরন',c.complaint_type],['বিবরণ',c.description],['জমার সময়',c.created_at],['Admin নোট',c.admin_decision]];
+  const messages=Array.isArray(c.messages)?c.messages:[];
+  const thread=messages.map(m=>'<p style="padding:8px;background:#f4f1fb;border-radius:8px"><b>'+(m.sender_role==='admin'?'Admin':'Customer')+':</b> '+escapeHtml(m.message||'')+'<br><span class="muted">'+escapeHtml(m.created_at||'')+'</span></p>').join('');
   const actions=status==='resolved'||status==='rejected'?'':'<div class="row"><button class="secondary" data-complaint-id="'+id+'" data-complaint-decision="under_review">তদন্তাধীন</button><button class="secondary" data-complaint-id="'+id+'" data-complaint-decision="awaiting_response">তথ্য চাই</button><button data-complaint-id="'+id+'" data-complaint-decision="resolved">সমাধান</button><button class="danger" data-complaint-id="'+id+'" data-complaint-decision="rejected">প্রত্যাখ্যান</button></div>';
-  return '<article class="application"><div class="row"><b>অভিযোগ #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(labels[status]||status)+'</span></div>'+detail.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+actions+'</article>';
+  return '<article class="application"><div class="row"><b>অভিযোগ #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(labels[status]||status)+'</span></div>'+detail.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+(thread?'<h3>Customer-এর উত্তর</h3>'+thread:'')+actions+'</article>';
  }).join('');
  box.querySelectorAll('button[data-complaint-id]').forEach(b=>b.addEventListener('click',()=>reviewComplaint(b.dataset.complaintId,b.dataset.complaintDecision)));
 }
