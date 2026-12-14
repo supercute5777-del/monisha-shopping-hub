@@ -97,6 +97,47 @@ a{color:#4054cb}
 @media(max-width:520px){.top,.head{box-shadow:0 10px 25px rgba(25,48,102,.15)!important}.panel,.application,.card,.shop,.tile{border-radius:15px!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
 </style>
+<style id="msh-2050-aurora-interface">
+:root{--p:#5267f2;--ink:#14213b;--muted:#64748b;--bg:#eef3fb;--line:rgba(139,158,196,.22);--surface:rgba(255,255,255,.78);--accent:#e7edff;--shadow:0 16px 44px rgba(31,48,91,.09)}
+*{-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 0% 0%,rgba(90,116,255,.17),transparent 34%),radial-gradient(ellipse at 100% 12%,rgba(18,201,190,.13),transparent 30%),radial-gradient(ellipse at 52% 100%,rgba(164,112,255,.09),transparent 38%),#eef3fb!important;color:#14213b!important}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(120,145,190,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(120,145,190,.035) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(to bottom,black,transparent 82%)}
+.top,.head{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(116deg,#101b35 0%,#253b83 52%,#087f88 100%)!important;border:1px solid rgba(255,255,255,.17);box-shadow:0 22px 55px rgba(22,42,91,.25)!important}
+.top:after,.head:after{content:"";position:absolute;z-index:-1;width:240px;height:240px;right:-85px;top:-135px;border-radius:50%;background:radial-gradient(circle,rgba(104,236,226,.38),rgba(104,236,226,0) 68%);filter:blur(5px)}
+.top:before,.head:before{content:"";position:absolute;z-index:-1;width:210px;height:210px;right:35%;bottom:-175px;border-radius:50%;background:radial-gradient(circle,rgba(130,145,255,.42),transparent 70%)}
+.brand{font-size:clamp(21px,5vw,27px);font-weight:850;letter-spacing:-.045em}
+.sub{opacity:.82}
+.panel,.application,.card,.shop,.tile,.account-tile,.stat{background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(246,249,255,.78))!important;border:1px solid rgba(255,255,255,.95)!important;outline:1px solid rgba(135,157,199,.13);border-radius:21px!important;box-shadow:0 10px 30px rgba(31,49,92,.065),inset 0 1px 0 rgba(255,255,255,.95)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.tile{position:relative;overflow:hidden;min-height:90px}
+.tile:after{content:"";position:absolute;inset:auto -22px -38px auto;width:95px;height:95px;border-radius:50%;background:radial-gradient(circle,rgba(91,117,255,.11),transparent 70%);pointer-events:none}
+button{background:linear-gradient(115deg,#586df5,#4654cb 65%,#267eaa)!important;color:#fff!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:13px!important;min-height:40px;box-shadow:0 7px 17px rgba(69,88,207,.2),inset 0 1px 0 rgba(255,255,255,.22)!important;font-weight:700;letter-spacing:-.01em;transition:transform .2s ease,filter .2s ease,box-shadow .2s ease!important}
+button:hover{filter:saturate(1.16) brightness(1.04);box-shadow:0 10px 22px rgba(69,88,207,.25)!important}
+button:active{transform:scale(.975)!important}
+button.secondary,button.alt,button.outline,.outline{background:rgba(255,255,255,.84)!important;color:#4054b9!important;border:1px solid rgba(110,132,191,.28)!important;box-shadow:0 3px 10px rgba(35,55,100,.045)!important}
+button.danger{background:linear-gradient(115deg,#ed6479,#c93e61)!important}
+input,select,textarea,.search{background:rgba(255,255,255,.88)!important;color:#14213b!important;border:1px solid rgba(135,155,194,.3)!important;border-radius:13px!important;box-shadow:inset 0 2px 5px rgba(35,52,89,.035)!important}
+input:focus,select:focus,textarea:focus,.search:focus{outline:3px solid rgba(82,103,242,.14)!important;border-color:#7788f4!important}
+.price,.stat strong{color:#465bd7!important}
+.chip,.tag,.status,.notice,.statusline{background:linear-gradient(110deg,#e9efff,#e4f7f5)!important;color:#344baf!important;border:1px solid rgba(120,148,218,.2)!important;border-radius:999px}
+.pic{background:linear-gradient(135deg,#e5ebff,#dcf7f1)!important}
+.product-photo{background:linear-gradient(145deg,#f0f4fc,#eaf3f5)!important;border-radius:15px}
+.nav{background:rgba(246,249,255,.82)!important;border-top:1px solid rgba(140,158,195,.25)!important;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 -10px 34px rgba(30,48,89,.07)}
+.navin{background:transparent!important}
+.nav button{background:transparent!important;color:#64718c!important;box-shadow:none!important;border:0!important}
+.nav button.active{background:linear-gradient(125deg,rgba(83,105,241,.13),rgba(27,180,174,.1))!important;color:#4359d2!important}
+#dashboard>nav,.nav,.navin{backdrop-filter:blur(20px)}
+#dashboard>nav{background:rgba(245,248,255,.82)!important;border:1px solid rgba(135,155,194,.22)!important;border-radius:17px!important;box-shadow:0 8px 24px rgba(35,52,89,.055)}
+#dashboard>nav button[aria-current="page"],.nav button.active{background:linear-gradient(115deg,#586df5,#267eaa)!important;color:#fff!important}
+h1,h2,h3,.section{letter-spacing:-.035em}
+.section{font-weight:850}
+.row{gap:9px}
+a{color:#405bd3}
+@keyframes mshAuroraFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-5px,0)}}
+@media(min-width:700px){.tile:hover,.card:hover,.shop:hover{transform:translateY(-3px);transition:transform .2s ease,box-shadow .2s ease;box-shadow:0 18px 38px rgba(31,49,92,.11)!important}}
+@media(max-width:520px){.top,.head{border-radius:0 0 25px 25px!important}.panel,.application,.card,.shop,.tile{border-radius:18px!important}.content{padding-left:13px;padding-right:13px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body><main>
 <header class="head"><h1>🛡️ Monisha Shopping Hub — Admin</h1><div class="sub">দোকান, পণ্য ও ছবি পরিবর্তনের আবেদন যাচাই ও সিদ্ধান্ত</div></header>
