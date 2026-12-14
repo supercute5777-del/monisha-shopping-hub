@@ -234,6 +234,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
 </style>
+<style id="msh-unified-interface-2026">
+/* Unified MSH delivery partner interface */
+:root{--ui-bg:#f5f7fb;--ui-surface:#fff;--ui-ink:#182338;--ui-muted:#69758a;--ui-line:#e5eaf2;--ui-primary:#4056bd;--ui-shadow:0 4px 18px rgba(22,38,72,.055)}
+html,body{background:var(--ui-bg)!important;color:var(--ui-ink)!important;font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif!important;font-size:14px;line-height:1.55}
+main{max-width:760px!important;padding:16px 14px 42px!important}.head{background:#263b78!important;color:#fff!important;border-radius:16px!important;padding:20px!important;box-shadow:none!important}.head:before,.head:after{display:none!important}.head h1{font-size:22px!important;color:#fff!important}.head .muted{color:#e0e7ff!important}
+.panel,.card,.stat{background:#fff!important;border:1px solid var(--ui-line)!important;border-radius:14px!important;padding:14px!important;margin:10px 0!important;box-shadow:0 3px 14px rgba(22,38,72,.045)!important}.stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}.stat{margin:0!important;background:#fff!important}.stat b{font-size:21px!important;color:var(--ui-primary)!important}
+input,select{width:100%;min-height:44px!important;padding:10px 12px!important;border:1px solid #dce3ee!important;border-radius:10px!important;background:#fff!important;color:var(--ui-ink)!important;font:inherit!important;box-shadow:none!important}input:focus,select:focus{outline:3px solid rgba(64,86,189,.13)!important;border-color:var(--ui-primary)!important}
+button{min-height:40px!important;padding:9px 13px!important;border-radius:10px!important;background:var(--ui-primary)!important;color:#fff!important;border:1px solid var(--ui-primary)!important;box-shadow:none!important;font:600 13px system-ui,"Noto Sans Bengali",sans-serif!important}button.alt{background:#fff!important;color:var(--ui-primary)!important;border-color:#d7deef!important}button:disabled{opacity:.5!important}
+label{display:block;font-weight:650;margin:10px 0 5px}h2{font-size:18px!important}h3{font-size:15px!important}.muted{color:var(--ui-muted)!important}.status,.tag{border-radius:9px!important;background:#eef1ff!important;color:#344b91!important;padding:8px 10px!important}
+@media(max-width:420px){main{padding:12px 11px 32px!important}.panel,.card{padding:12px!important}.stats{gap:8px!important}.stat{padding:11px!important}}
+
+</style>
 </head><body><main>
 <header class="head"><h1>🚴 Monisha Shopping Hub</h1><div>Delivery Partner Dashboard</div></header><div id="msg" class="status">Supabase সংযোগ হচ্ছে…</div>
 <section id="login" class="panel hidden"><h2>Partner / Customer লগইন</h2><p class="muted">আগে থেকে Monisha Shopping Hub-এ Customer Account থাকলে সেটি দিয়েই লগইন করুন। নতুন ব্যবহারকারী হলে মূল অ্যাপ থেকে আগে Sign Up করুন।</p><form id="loginForm"><label>ইমেইল</label><input name="email" type="email" autocomplete="username" required><label>পাসওয়ার্ড</label><input name="password" type="password" autocomplete="current-password" required><button>লগইন</button></form></section>
