@@ -818,7 +818,7 @@ function mshOpenCategoryPicker(button){
 }
 function mshSearchCategoryPicker(input){
  const panel=input&&input.closest('[id$="CategoryPicker"]');if(!panel)return;
- const prefix=panel.id.indexOf('mshBackend')===0?'mshBackend':'mshLegacy';
+ const prefix=panel.id.indexOf('mshActive')===0?'mshActive':(panel.id.indexOf('mshBackend')===0?'mshBackend':'mshLegacy');
  const list=document.getElementById(prefix+'CategoryList'),results=panel.querySelector('[id$="Results"]');if(!list||!results)return;
  const q=String(input.value||'').trim().toLocaleLowerCase('bn');
  const opts=Array.from(list.options).filter(o=>o.value&&o.value!=='বিভাগ নির্বাচন করুন');
@@ -1073,7 +1073,7 @@ render=function(){
    '<div class="notice">আপনার পণ্য প্রথমে Pending হবে। Admin অনুমোদন না দেওয়া পর্যন্ত Guest Catalogue-এ দেখা যাবে না।</div>'+
    '<form class="panel" id="managerProductForm" onsubmit="mshSubmitManagerProduct(event)">'+
    '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" required>'+
-   '<label>বিভাগ / Category</label><input class="field" name="category" maxlength="80" required>'+
+   '<label>বিভাগ / Category</label><input class="field" id="mshActiveCategoryValue" name="category" placeholder="বিভাগ নির্বাচন করুন" readonly required><button type="button" class="small outline" onclick="mshOpenCategoryPicker(this)">📂 বিভাগ বেছে নিন</button><div id="mshActiveCategoryPicker" class="panel" hidden><label>🔎 বিভাগ খুঁজুন</label><input class="field" type="search" placeholder="যেমন: শাড়ি, মোবাইল, চাল" oninput="mshSearchCategoryPicker(this)"><div id="mshActiveCategoryResults"></div></div><datalist id="mshActiveCategoryList"></datalist>'+
    '<label>পণ্যের বিবরণ</label><textarea class="field" name="description" maxlength="2000" rows="3"></textarea>'+
    '<label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" required>'+
    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" required>'+
@@ -1182,7 +1182,7 @@ function mshRenderManagerWorkspace(){
   <div class="notice">পণ্য জমা দিলে Admin Approval-এর জন্য Pending থাকবে।</div>
   <form class="panel" id="managerProductForm" onsubmit="mshSubmitManagerProduct(event)">
    <label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" required>
-   <label>বিভাগ / Category</label><input class="field" name="category" maxlength="80" required>
+   <label>বিভাগ / Category</label><input class="field" id="mshActiveCategoryValue" name="category" placeholder="বিভাগ নির্বাচন করুন" readonly required><button type="button" class="small outline" onclick="mshOpenCategoryPicker(this)">📂 বিভাগ বেছে নিন</button><div id="mshActiveCategoryPicker" class="panel" hidden><label>🔎 বিভাগ খুঁজুন</label><input class="field" type="search" placeholder="যেমন: শাড়ি, মোবাইল, চাল" oninput="mshSearchCategoryPicker(this)"><div id="mshActiveCategoryResults"></div></div><datalist id="mshActiveCategoryList"></datalist>
    <label>পণ্যের বিবরণ</label><textarea class="field" name="description" maxlength="2000" rows="3"></textarea>
    <label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" required>
    <label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" required>
