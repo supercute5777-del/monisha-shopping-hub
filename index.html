@@ -1283,6 +1283,13 @@ async function mshLoadManagerCodOrders(){
   box.innerHTML='<div class="notice">অর্ডার লোড হয়নি: '+mshEscape(err.message)+'<br><button type="button" class="small outline" onclick="mshLoadManagerCodOrders()">আবার চেষ্টা করুন</button></div>';
  }
 }
+function mshFilterManagerProducts(input){
+ const query=String(input?.value||'').trim().toLocaleLowerCase('bn');
+ document.querySelectorAll('[data-msh-manager-product]').forEach(card=>{
+  const haystack=String(card.dataset.productSearch||'').toLocaleLowerCase('bn');
+  card.hidden=!!query&&!haystack.includes(query);
+ });
+}
 async function mshLoadManagerProducts(){
  const pendingBox=document.getElementById('managerPendingProducts'),approvedBox=document.getElementById('managerApprovedProducts');
  if(!pendingBox||!approvedBox||!managerUser?.shopId)return;
@@ -1293,7 +1300,7 @@ async function mshLoadManagerProducts(){
   const renderProduct=p=>{
    const id=mshEscape(p.id),approved=p.approval_status==='approved';
    const images=Array.isArray(p.image_urls)?p.image_urls.slice(0,5).map(url=>{const safe=mshSafeImage(url);if(!safe)return '';try{const parsed=new URL(safe);if(parsed.origin!==MSH_SUPABASE_URL||!parsed.pathname.startsWith('/storage/v1/object/public/product-images/'))return '';}catch(e){return '';}return '<img src="'+mshEscape(safe)+'" alt="'+mshEscape(p.name)+'" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid #e9e4f2">';}).filter(Boolean).join(''):'';
-   return '<article style="padding:12px 0;border-bottom:1px solid #eee">'+(images?'<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:10px">'+images+'</div>':'<div class="muted" style="margin-bottom:8px">কোনো ছবি যোগ করা হয়নি।</div>')+'<b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+
+   return '<article data-msh-manager-product data-product-search="'+mshEscape((String(p.name||'')+' '+String(p.category||'')).toLocaleLowerCase('bn'))+'" style="padding:12px 0;border-bottom:1px solid #eee">'+(images?'<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:10px">'+images+'</div>':'<div class="muted" style="margin-bottom:8px">কোনো ছবি যোগ করা হয়নি।</div>')+'<b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+
    '<form class="panel" style="margin-top:10px" onsubmit="mshUpdateManagerProduct(event)" data-product-id="'+id+'">'+
    (approved?'<div class="muted">অনুমোদিত পণ্যের নাম, বিভাগ, বিবরণ ও দাম অপরিবর্তিত থাকবে। এখানে শুধু স্টক আপডেট করুন।</div>':
    '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" value="'+mshEscape(p.name)+'" required>'+
@@ -1526,6 +1533,8 @@ function mshRenderManagerWorkspace(){
  .msh-profile-list{display:grid;gap:0}.msh-profile-list>div{padding:12px 0;border-bottom:1px solid #eee9f4;display:grid;gap:4px}.msh-profile-list>div:last-child{border:0}
  .msh-profile-list small{color:var(--muted)}.msh-profile-list b{overflow-wrap:anywhere}
  .msh-mgr-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.msh-mgr-actions button{min-height:66px}
+ [data-msh-manager-product][hidden]{display:none!important}
+ .msh-mgr-card input,.msh-mgr-card textarea{max-width:100%}
  [data-msh-manager-section][hidden]{display:none!important}
  </style>
  <div class="msh-mgr-head"><div class="eyebrow">MONISHA SHOPPING HUB · SHOP MANAGER</div><h2 id="mshManagerPageTitle">ড্যাশবোর্ড</h2><p>${mshEscape(managerUser.shopName||'আপনার দোকান')} · ${mshEscape(managerUser.email||'')}</p></div>
@@ -1575,6 +1584,11 @@ function mshRenderManagerWorkspace(){
   <div class="msh-mgr-card">
    <div class="row" style="align-items:center;justify-content:space-between"><b>দোকানের তথ্য</b><span class="tag" id="mshManagerShopProductCount">পণ্য গণনা হচ্ছে…</span></div>
    <div id="mshManagerShopProfile" style="margin-top:10px">দোকানের তথ্য লোড হচ্ছে…</div>
+  </div>
+  <div class="msh-mgr-card">
+   <label for="mshManagerProductSearch">🔎 নিজের পণ্য খুঁজুন</label>
+   <input class="field" id="mshManagerProductSearch" type="search" placeholder="পণ্যের নাম বা বিভাগ লিখুন" oninput="mshFilterManagerProducts(this)">
+   <small class="muted">পণ্যের নাম বা বিভাগ দিয়ে খুঁজুন। পণ্য সম্পাদনা করতে সংশ্লিষ্ট পণ্যের কার্ড খুলুন।</small>
   </div>
   <div class="msh-mgr-card">
    <div class="row" style="align-items:center;justify-content:space-between"><b>⏳ অনুমোদনের অপেক্ষায়</b><span class="muted">Pending</span></div>
