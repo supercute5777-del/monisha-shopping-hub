@@ -1193,6 +1193,7 @@ function mshManagerShowSection(name){
  const title=document.getElementById('mshManagerPageTitle');
  const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'দোকানের তথ্য',products:'পণ্য পরিচালনা',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',settings:'সেটিংস'};
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
+ if(name==='orders')mshLoadManagerCodOrders();
 }
 async function mshLoadManagerShopProfile(){
  const box=document.getElementById('mshManagerShopProfile');
