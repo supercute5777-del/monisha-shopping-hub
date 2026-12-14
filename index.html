@@ -1466,7 +1466,7 @@ function mshManagerShowSection(name){
  const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'আমার দোকানের পণ্য',products:'নতুন পণ্য যোগ করুন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',settings:'সেটিংস'};
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
  if(name==='orders')mshLoadManagerCodOrders();
- if(name==='shop')mshLoadManagerProducts();
+ if(name==='shop'){mshLoadManagerProducts();mshManagerLoadShopProfile();}
 }
 async function mshLoadManagerShopProfile(){
  const box=document.getElementById('mshManagerShopProfile');
@@ -1541,8 +1541,8 @@ function mshRenderManagerWorkspace(){
  <section data-msh-manager-section="overview">
   <div class="section">আপনার দোকানের সারাংশ</div>
   <div class="msh-mgr-stat">
-   <div class="msh-mgr-card">🛍️<strong>পণ্য</strong><small class="muted">পণ্য পরিচালনা বিভাগে দেখুন</small></div>
-   <div class="msh-mgr-card">🧾<strong>COD অর্ডার</strong><small class="muted">অর্ডার বিভাগে দেখুন</small></div>
+   <div class="msh-mgr-card">🛍️<strong id="mshManagerOverviewProductCount">—</strong><small class="muted">মোট পণ্য</small></div>
+   <div class="msh-mgr-card">🧾<strong id="mshManagerOverviewOrderCount">—</strong><small class="muted">COD অর্ডার</small></div>
   </div>
   <div class="msh-mgr-card"><b>দ্রুত কাজ</b><div class="msh-mgr-actions" style="margin-top:12px">
    <button type="button" onclick="mshManagerShowSection('products')">➕ পণ্য যোগ / পরিচালনা</button>
@@ -1571,13 +1571,17 @@ function mshRenderManagerWorkspace(){
   <div class="msh-mgr-card"><b>সেশন</b><p class="muted">এই ডিভাইস থেকে নিরাপদে Sign Out করুন।</p><button type="button" class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button></div>
  </section>
  <section data-msh-manager-section="shop" hidden>
-  <div class="section">🏪 আমার দোকানের পণ্য</div>
+  <div class="section">🏪 আমার দোকান ও পণ্য</div>
   <div class="msh-mgr-card">
-   <b>⏳ অনুমোদনের অপেক্ষায় থাকা পণ্য</b>
+   <div class="row" style="align-items:center;justify-content:space-between"><b>দোকানের তথ্য</b><span class="tag" id="mshManagerShopProductCount">পণ্য গণনা হচ্ছে…</span></div>
+   <div id="mshManagerShopProfile" style="margin-top:10px">দোকানের তথ্য লোড হচ্ছে…</div>
+  </div>
+  <div class="msh-mgr-card">
+   <div class="row" style="align-items:center;justify-content:space-between"><b>⏳ অনুমোদনের অপেক্ষায়</b><span class="muted">Pending</span></div>
    <div id="managerPendingProducts" class="msh-manager-product-list" style="margin-top:10px">পণ্য লোড হচ্ছে…</div>
   </div>
   <div class="msh-mgr-card">
-   <b>✅ দোকানে প্রকাশিত পণ্য</b>
+   <div class="row" style="align-items:center;justify-content:space-between"><b>✅ দোকানে প্রকাশিত</b><span class="muted">Approved</span></div>
    <div id="managerApprovedProducts" class="msh-manager-product-list" style="margin-top:10px">পণ্য লোড হচ্ছে…</div>
   </div>
  </section>
@@ -1596,8 +1600,8 @@ function mshRenderManagerWorkspace(){
    <button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>
    <div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div>
   </form>
-  <div class="section">🕒 Pending পণ্য</div><div id="managerPendingProducts" class="panel">লোড হচ্ছে…</div>
-  <div class="section">✅ অনুমোদিত পণ্য</div><div id="managerApprovedProducts" class="panel">লোড হচ্ছে…</div>
+  <div class="notice">পণ্য জমা দেওয়ার পর অনুমোদনের অবস্থা ও সম্পাদনার জন্য “আমার দোকান” বিভাগে যান।</div>
+  <button type="button" class="small outline" onclick="mshManagerShowSection('shop')">🏪 আমার দোকানের পণ্য দেখুন</button>
  </section>
 </section>
  <section data-msh-manager-section="orders" hidden>
@@ -1640,6 +1644,7 @@ function mshRenderManagerWorkspace(){
  mshLoadManagerEarnings();
  mshLoadManagerProducts();
  mshLoadManagerCodOrders();
+ mshManagerLoadShopProfile();
 }
 async function mshManagerLoadStats(){
  try{
@@ -1647,9 +1652,10 @@ async function mshManagerLoadStats(){
    mshManagerApi('/rest/v1/products?select=id,approval_status&shop_id=eq.'+encodeURIComponent(managerUser.shopId)),
    mshManagerApi('/rest/v1/orders?select=id&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod')
   ]);
-  const cards=document.querySelectorAll('.msh-mgr-stat .msh-mgr-card');
-  if(cards[0])cards[0].innerHTML='🛍️<strong>'+productsRows.length+'</strong><small class="muted">মোট পণ্য</small>';
-  if(cards[1])cards[1].innerHTML='🧾<strong>'+ordersRows.length+'</strong><small class="muted">COD অর্ডার</small>';
+  const productCount=document.getElementById('mshManagerOverviewProductCount');
+  const orderCount=document.getElementById('mshManagerOverviewOrderCount');
+  if(productCount)productCount.textContent=productsRows.length;
+  if(orderCount)orderCount.textContent=ordersRows.length;
  }catch(err){console.warn('Manager overview stats unavailable:',err.message);}
 }
 
