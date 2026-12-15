@@ -159,9 +159,9 @@ Deno.serve(async (req: Request) => {
     rpcResult = { success: true, status: "push_retry_requested" };
   } else if (actor === "admin") {
     if (!["confirm", "cancel"].includes(decision)) return reply(400, { error: "Invalid admin decision" });
-    const fee = 50;
-    if (decision === "confirm" && input.delivery_fee !== 50) {
-      return reply(400, { error: "Delivery fee is fixed at ₹50" });
+    const fee = input.delivery_fee;
+    if (decision === "confirm" && (typeof fee !== "number" || !Number.isFinite(fee) || fee < 0 || fee > 100000)) {
+      return reply(400, { error: "A valid delivery_fee is required for confirmation" });
     }
     const { data, error } = await caller.rpc("admin_decide_cod_order", {
       p_order_id: orderId,
