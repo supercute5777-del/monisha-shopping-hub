@@ -374,7 +374,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 </section>
 <section id="adminTabShopPayouts" class="hidden">
 <div class="row"><h2>🏪 দোকানদার পেমেন্ট ও পাওনা</h2><span id="shopPayoutCount" class="tag">লোড হচ্ছে</span></div>
-<p class="muted">দোকানদারের পণ্যের সংরক্ষিত ক্রয়মূল্যই তাঁর পাওনা। ওয়েবসাইটের বিক্রয়মূল্য ও ক্রয়মূল্যের পার্থক্য Monisha Shopping Hub-এর গ্রস মার্জিন। শুধু Delivered এবং Admin-এর কাছে COD Cash যাচাই হওয়া অর্ডার দেখাবে। পুরোনো অর্ডারে ক্রয়মূল্য Snapshot না থাকলে স্বয়ংক্রিয় পেমেন্ট তৈরি হবে না।</p>
+<p class="muted">Delivery Partner-এর কাছ থেকে Admin বাস্তবে সম্পূর্ণ COD Cash/UPI জমা নিয়ে Verified করার পরই দোকানদারের পাওনা তৈরি হবে। Admin-এর কাছে জমা হওয়া টাকা, দোকানদারের প্রাপ্য, Monisha-র গ্রস মার্জিন এবং পরিশোধের অবস্থা আলাদা দেখানো হবে। পুরোনো অর্ডারে অর্ডারের সময়কার Cost Snapshot না থাকলে অনুমান করে পেমেন্ট তৈরি হবে না।</p>
 <div id="shopPayouts"></div>
 </section>
 <section id="adminTabCodRemit" class="hidden">
@@ -824,7 +824,7 @@ async function loadShopPayouts(){
   const margin=items.reduce((s,x)=>s+Number(x.platform_margin||0),0);
   const detail=items.map(x=>{
    const id=escapeHtml(x.id);
-   return '<div class="statusline"><b>অর্ডার #'+escapeHtml(String(x.order_id||'').slice(0,8))+'</b> · '+escapeHtml(x.payout_status)+'<br>পণ্যের বিক্রয়: ₹'+bn(Number(x.product_sales||0))+' · দোকানদারের পাওনা: ₹'+bn(Number(x.amount||0))+' · আপনার গ্রস মার্জিন: ₹'+bn(Number(x.platform_margin||0))+
+   return '<div class="statusline"><b>অর্ডার #'+escapeHtml(String(x.order_id||'').slice(0,8))+'</b> · '+escapeHtml(x.payout_status)+'<br>Admin-এর কাছে COD জমা: ₹'+bn(Number(x.admin_received_amount||0))+' · পণ্যের বিক্রয়: ₹'+bn(Number(x.product_sales||0))+' · দোকানদারের পাওনা: ₹'+bn(Number(x.amount||0))+' · Monisha-র গ্রস মার্জিন: ₹'+bn(Number(x.platform_margin||0))+
     (x.paid_at?'<br>পেমেন্টের সময়: '+escapeHtml(new Date(x.paid_at).toLocaleString('bn-IN')):'')+
     (x.payment_method?'<br>পদ্ধতি: '+escapeHtml(x.payment_method):'')+
     (x.payment_reference?'<br>রেফারেন্স: '+escapeHtml(x.payment_reference):'')+
