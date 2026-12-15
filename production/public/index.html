@@ -396,7 +396,7 @@ async function mshSendTestPush(){
   });
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.success){
-   const diagnostic=[data.database_code,data.database_message,data.database_hint].filter(Boolean).join(" — ");
+   const diagnostic=[data.database_code,data.database_message,data.database_hint,data.detail].filter(Boolean).join(" — ");
    throw new Error((data.error||data.message||("HTTP "+response.status))+(diagnostic?" ["+diagnostic+"]":""));
   }
   say("🟢 Test Push Firebase গ্রহণ করেছে: "+data.devices_sent+"টি ডিভাইস। ফোনের Notification Bar পরীক্ষা করুন।");
