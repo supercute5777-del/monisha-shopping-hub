@@ -652,3 +652,14 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Production Worker and Production Supabase were not changed. The working source changes are on Main.
 - Remaining verification: real-device browser interaction is still required to confirm the visual Home Page, live shop/product cards, search, customer sign-in, cart, COD checkout and order history. CI smoke tests verify static routes and configuration, not authenticated UI interactions. Do not claim those user journeys have passed until tested with a real browser session.
 - No Staging customer/order/product/payout/complaint/profile records were changed during this fix.
+
+
+## 2026-12-15: Remaining foreign-key index pass
+- Supabase performance audit identified 12 remaining unindexed foreign keys across delivery push events, order push events, product image change requests, legacy shop payouts, and shop payouts.
+- Applied additive, non-destructive index migration to Staging project `hagyetelvyadnuqtqxlr` and Production project `ssmmwvzmrxmpvteamhgo`: `index_remaining_foreign_keys_20261215`.
+- Added matching source migration `supabase/migrations/20261215160000_index_remaining_foreign_keys.sql` to Main.
+- No rows, orders, payouts, customer records, or tokens were changed.
+- Post-migration Staging performance advisor no longer reports `unindexed_foreign_keys`; remaining info findings are unused-index notices (38). Do not drop those indexes based solely on short-term usage statistics.
+- Staging security advisor still reports leaked-password protection disabled and 50 authenticated-callable SECURITY DEFINER functions. The latter require function-by-function authorization review; many are intentional Admin/Manager/Customer/Partner RPCs and must not be blanket-revoked. RLS-enabled/no-policy notices are expected for internal tables accessed only through guarded SECURITY DEFINER RPCs, but require continued role-path verification.
+- Staging and Production DB migrations both applied successfully. Main source migration commit: `97913e70f550c680245abc3db8bc6d395f40755f`.
+- Latest Main app commit remains the previous application commit; this new commit only adds migration documentation/source. Production Worker deployment remains manual-only and has not been dispatched. Four-role real-device E2E and actual FCM receipt remain unverified.
