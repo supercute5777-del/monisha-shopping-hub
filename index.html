@@ -252,6 +252,19 @@ img{max-width:100%}
 .msh-manager-product-name{display:block;font-size:17px;margin:5px 0 8px}
 @media(min-width:600px){.msh-manager-product-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
+<style id="msh-manager-shop-products-gallery">
+.msh-manager-shop-products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.msh-manager-shop-product{min-width:0;border:1px solid #e5e1ed;border-radius:14px;padding:9px;background:#fff;overflow:hidden}
+.msh-manager-shop-product-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:9px}
+.msh-manager-shop-product-photo{display:block;width:100%;aspect-ratio:1/1;padding:0;border:0;border-radius:9px;overflow:hidden;background:#f4f1f8}
+.msh-manager-shop-product-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.msh-manager-shop-product-no-photo{grid-column:1/-1;min-height:105px;display:grid;place-content:center;text-align:center;color:#777;background:#f4f1f8;border-radius:9px}
+.msh-manager-shop-product-info{min-width:0;overflow-wrap:anywhere}
+.msh-manager-shop-product-info b{display:block;font-size:14px;line-height:1.45}
+.msh-manager-shop-product-price{font-size:18px;font-weight:800;color:#245b9b;margin:5px 0}
+.msh-manager-shop-empty{grid-column:1/-1;padding:18px;text-align:center;color:#666}
+@media(max-width:360px){.msh-manager-shop-products{grid-template-columns:1fr}}
+</style>
 </head><body><div class="app"><header class="top"><div class="brand">🛍️ Monisha Shopping Hub</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
 <script>
 const products=[
@@ -1662,12 +1675,33 @@ async function mshLoadManagerShopProfile(){
    '<label for="mshManagerShopDescription">দোকানের বিবরণ</label><textarea class="field" id="mshManagerShopDescription" name="description" maxlength="2000" rows="3">'+safe(shop.description)+'</textarea>'+
    '<label for="mshManagerShopHours">খোলার সময়</label><input class="field" id="mshManagerShopHours" name="opening_hours" maxlength="160" value="'+safe(shop.opening_hours)+'" placeholder="যেমন: সকাল ৯টা – রাত ৯টা">'+
    '<button type="submit" class="small">দোকানের তথ্য সংরক্ষণ করুন</button><div class="muted" data-shop-save-status role="status"></div></form>';
+  const productBox=document.getElementById('mshManagerShopProductList');
   const countBox=document.getElementById('mshManagerShopProductCount');
-  if(countBox){
-   const products=await mshManagerApi('/rest/v1/products?select=id&shop_id=eq.'+encodeURIComponent(managerUser.shopId));
-   countBox.textContent=(Array.isArray(products)?products.length:0)+'টি পণ্য';
+  if(productBox){
+   productBox.textContent='আপনার দোকানের পণ্য লোড হচ্ছে…';
+   const products=await mshManagerApi('/rest/v1/products?select=id,name,category,selling_price,stock_quantity,image_urls,approval_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
+   if(!Array.isArray(products))throw new Error('দোকানের পণ্যের তালিকা সঠিক নয়।');
+   if(countBox)countBox.textContent=products.length+'টি পণ্য';
+   if(!products.length){productBox.innerHTML='<div class="msh-manager-shop-empty">এখনও আপনার দোকানে কোনো পণ্য যোগ করা হয়নি।</div>';}
+   else{
+    productBox.innerHTML=products.map(p=>{
+     const urls=Array.isArray(p.image_urls)?p.image_urls:[];
+     const photos=urls.slice(0,5).map(url=>{
+      const safe=mshSafeImage(url);if(!safe)return '';
+      try{const parsed=new URL(safe);if(parsed.origin!==MSH_SUPABASE_URL||!parsed.pathname.startsWith('/storage/v1/object/public/product-images/'))return '';}catch(e){return '';}
+      const src=mshEscape(safe);
+      return '<button type="button" class="msh-manager-shop-product-photo" onclick="window.open(\''+src+'\',\'_blank\',\'noopener\')" aria-label="পণ্যের ছবি বড় করে দেখুন"><img src="'+src+'" alt="'+mshEscape(p.name)+'" loading="lazy" onerror="this.closest(\'button\').hidden=true"></button>';
+     }).filter(Boolean).join('');
+     const status=p.approval_status==='approved'?'অনুমোদিত':(p.approval_status==='rejected'?'বাতিল':'Pending');
+     return '<article class="msh-manager-shop-product"><div class="msh-manager-shop-product-gallery">'+(photos||'<div class="msh-manager-shop-product-no-photo">📷 ছবি নেই</div>')+'</div><div class="msh-manager-shop-product-info"><b>'+mshEscape(p.name||'নামহীন পণ্য')+'</b><div class="msh-manager-shop-product-price">₹'+mshEscape(p.selling_price)+'</div><div class="muted">'+mshEscape(p.category||'বিভাগ নেই')+' · স্টক '+mshEscape(p.stock_quantity??0)+'</div><span class="tag">'+status+'</span></div></article>';
+    }).join('');
+   }
   }
- }catch(err){box.textContent='দোকানের তথ্য লোড হয়নি: '+err.message;}
+ }catch(err){
+  const productBox=document.getElementById('mshManagerShopProductList');
+  if(productBox)productBox.textContent='দোকানের পণ্য লোড হয়নি: '+err.message;
+  else box.textContent='দোকানের তথ্য লোড হয়নি: '+err.message;
+ }
 }
 async function mshManagerUpdateShop(event){
  event.preventDefault();
@@ -1779,6 +1813,8 @@ function mshRenderManagerWorkspace(){
   <div class="notice">দোকানের নাম, যোগাযোগ নম্বর, ঠিকানা, বিবরণ ও খোলার সময় এখানে আপডেট করতে পারবেন।</div>
   <div class="msh-mgr-card"><b>দোকানের মোট পণ্য</b><div id="mshManagerShopProductCount" class="muted">গণনা হচ্ছে…</div></div>
   <div id="mshManagerShopProfile" class="msh-mgr-card">দোকানের তথ্য লোড হচ্ছে…</div>
+  <div class="section">🛍️ আমার দোকানের পণ্য ও দাম</div>
+  <div id="mshManagerShopProductList" class="msh-manager-shop-products msh-mgr-card">আপনার দোকানের পণ্য লোড হচ্ছে…</div>
  </section>
  <section data-msh-manager-section="products" hidden>
   <div class="section">➕ নতুন পণ্য যোগ করুন</div>
