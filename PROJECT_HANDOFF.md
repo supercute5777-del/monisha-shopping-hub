@@ -436,3 +436,18 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - No real push was sent, no partner offer/order was created, no token or business record was changed by this source-code audit. The new Partner token will only be registered when a signed-in, active Delivery Partner taps the new Notification button on the Test app.
 - Main, Production Worker and Production Supabase remain untouched.
 - Next: recheck the Test Worker deployment run conclusion and latest branch head; inspect actual Manager Profile/Shop Settings and Partner UI from a signed-in browser session when available; run four-role acceptance testing with a disposable Staging order and product only. Do not mutate existing real orders or the sole Staging product.
+
+
+## 12. Main Branch takeover and current work (2026-12-15)
+- User explicitly authorized moving all completed work to Main and continuing all future app development directly on `main`.
+- PR #2 was merged successfully: https://github.com/supercute5777-del/monisha-shopping-hub/pull/2
+- Main integration commit: `546f23765972a4242c57e8fba1d6587808c4a786` (parents: previous Main `77b017f...` and feature head `8049532...`). Feature work is integrated; previous Main commits are preserved.
+- Main branch now owns ongoing development. Do not continue feature branch work unless the user specifically asks. Do not deploy Production without separate explicit deployment confirmation.
+- Main validation workflow and Test Worker deployment workflow now trigger on pushes to `main` as well as existing branches.
+- Workflow config commits: validation trigger `114fc96540aaf0f659c0c9a400534568aaf25f04`; test deploy trigger `5a36e9fe079dc15905a9ee771d217b01a6a41497`.
+- Main validation and test deployment for `5a36e9f...` both completed successfully (runs 49525805376 and 49525805489).
+- Main commit `5f0716c5ee0b1fd448a3b357198f4f6b40dc9432` fixes Admin COD display: no invented default ₹50 fee when delivery_fee is null, and no false “order confirmed” timeline fallback when there are no delivery events. Admin complaint reply upload now removes uploaded evidence files if the reply RPC fails.
+- For `5f0716c...`, validation run 49526096966 and Test Worker deploy run 49526096786 were started; verify final status before claiming deployed.
+- Latest verified work is on Main. Production Supabase and Production Worker were not changed.
+- Updated operating rule: when user says “করো”, continue the next unfinished app work directly on `main`, preserving current design and avoiding repeated manual tests. Do not ask the user to repeat project history.
+- Next work: continue review of Admin payout/finance and complaint flows, Manager profile/product edit ownership and failure handling, then delivery workflow and push flow. Make only evidence-based code fixes; run Main validation and Test Worker deployment after each meaningful batch. User has already completed prior app-level tests; request another consolidated test only if a newly changed feature genuinely needs live account interaction.
