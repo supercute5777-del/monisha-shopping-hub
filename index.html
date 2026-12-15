@@ -1315,7 +1315,7 @@ async function mshSubmitManagerProduct(e){
  const f=new FormData(form),name=String(f.get('name')||'').trim(),category=String(f.get('category')||'').trim();
  const cost=Number(f.get('cost_price')),price=Number(f.get('selling_price')),stock=Number(f.get('stock_quantity'));
  const imageFiles=Array.from(f.getAll('image_files')).filter(file=>file&&file.size>0);
- if(!name||!category||!Number.isFinite(cost)||cost<0||!Number.isFinite(price)||price<=0||!Number.isInteger(stock)||stock<0){status.textContent='পণ্যের তথ্য সঠিকভাবে পূরণ করুন।';return;}
+ if(!name||!category||!Number.isFinite(cost)||cost<=0||!Number.isFinite(price)||price<=0||!Number.isInteger(stock)||stock<0){status.textContent='পণ্যের তথ্য সঠিকভাবে পূরণ করুন।';return;}
  if(imageFiles.length>5){status.textContent='একটি পণ্যের জন্য সর্বোচ্চ ৫টি ছবি নির্বাচন করুন।';return;}
  if(imageFiles.some(file=>file.size>5*1024*1024)){status.textContent='প্রতিটি ছবির সাইজ সর্বোচ্চ 5 MB হতে পারবে।';return;}
  if(imageFiles.some(file=>!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type))){status.textContent='শুধু JPEG, PNG, WebP অথবা AVIF ছবি নির্বাচন করুন।';return;}
