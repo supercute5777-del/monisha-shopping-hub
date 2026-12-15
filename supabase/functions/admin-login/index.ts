@@ -39,8 +39,7 @@ Deno.serve(async (req: Request) => {
     if (email !== ADMIN_EMAIL) return reply(401, { error: "ইমেইল বা পাসওয়ার্ড সঠিক নয়।" });
 
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-    const userAgent = req.headers.get("user-agent") ?? "unknown";
-    const identityHash = await sha256(email + "|" + ip + "|" + userAgent);
+    const identityHash = await sha256(email + "|" + ip);
     const remaining = Number(await rpc("msh_admin_login_check", identityHash));
     if (remaining > 0) return reply(429, {
       error: "দুইবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। নিরাপত্তার জন্য এই ডিভাইস/নেটওয়ার্ক থেকে ১ ঘণ্টা লগইন বন্ধ আছে।",
