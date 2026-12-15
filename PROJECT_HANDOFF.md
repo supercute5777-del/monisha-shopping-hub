@@ -368,3 +368,13 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Follow-up frontend fix: `mshDispatchDeliveryPartnerPush` now returns a structured success/failure result. After Manager marks an order packed, the UI distinguishes successful push dispatch from a queued/failed notification. The database-created Partner offers remain available in the Delivery Partner dashboard even if push dispatch is unavailable.
 - Follow-up commit: `691bc0c77c8f263d85bb84c6effeebcfbcead677`.
 - No production deployment, production DB migration, test order, or live notification was triggered by this follow-up.
+
+
+## 2026-12-15 follow-up: Staging workflow verification
+- Verified Test Worker deployment run #484 succeeded for commit `691bc0c77c8f263d85bb84c6effeebcfbcead677`; Validate run #557 succeeded.
+- Staging DB checks confirmed the core customer/manager/admin/partner RPCs are executable by authenticated users only (anon EXECUTE false for the sampled order, complaint, and partner RPCs); the functions contain internal role/ownership checks. Do not bulk-revoke authenticated EXECUTE from SECURITY DEFINER functions.
+- RLS policy review sampled orders, partner offers, partner profiles, customer push tokens, and products. Participant-only order reads, own-offer reads, own-partner-profile reads, active-account push-token scope, and pending-product manager insert checks were present.
+- Automatic Delivery Partner offer triggers are installed on packed/confirmed order changes and partner eligibility/availability changes. Assignment and offer push queue triggers are also installed.
+- Staging push queue snapshot: customer order-status events 10 sent; Delivery Partner events 4 sent; workflow events 24 sent and 1 pending. The remaining pending event is a Shop Manager payout notification. It has not been dispatched because the required authenticated Admin/Manager session is not available in this audit context.
+- Staging Supabase Advisor currently reports no critical issue in the latest prior audit, but warnings remain: leaked-password protection disabled and 47 authenticated-callable SECURITY DEFINER functions. These require careful role/session-aware review; no broad privilege changes were made.
+- Full four-role browser end-to-end tests remain outstanding because real user sessions are required. No test order, complaint, push, or payout was created/modified in this verification pass.
