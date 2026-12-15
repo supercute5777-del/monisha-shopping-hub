@@ -613,3 +613,12 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Staging migration history confirms `complaint_evidence_owner_delete` is recorded as applied (migration version `20261215124243`).
 - The Test Worker deployment action succeeded, but an independent direct HTTP fetch of the Test Worker could not be completed from the current runtime due to DNS/network resolution failure. Do not claim browser-level smoke verification has been completed. The user should perform one consolidated real-device check when the remaining source/backend review is finished.
 - Production Supabase and Production Worker remain untouched.
+
+
+## 25. Additional Staging order/notification/complaint audit (2026-12-15)
+- Read-only audit found 4 Staging orders: 3 are delivered and paid COD; 1 older order remains `processing`, COD payment pending, Admin decision `confirm`, customer confirmation `pending`. It was created 2026-12-14 and updated 2026-12-15. Do not auto-deliver, cancel, or alter it; determine whether it is an intentional test record or a genuine order before any state change.
+- Workflow push events: 10 customer order-status events sent; 4 delivery-partner events sent; 24 workflow events sent; 1 workflow event remains pending. All events for the latest delivered order, including new-order, packed, partner-assigned, picked-up, out-for-delivery and delivered notifications, are marked sent.
+- The one pending workflow event is a `shop_payout_paid_...` notification to an active Shop Manager with one registered push device. The event remains pending with zero attempts; no dispatch-function request was logged after the event was created. The frontend already contains a dispatcher call after the Admin payout-paid RPC, but this particular event was not dispatched. Do not mark it sent manually or fabricate a notification. Revisit dispatch retry behavior in the Admin UI so pending payout-paid notifications can be retried safely.
+- Complaint status snapshot: 2 resolved, 1 open, 1 awaiting_response. Complaint RPCs exist for Admin, Customer and Manager, including image-path reply support. No complaint records were changed in this audit.
+- A prior ad-hoc query against `complaint_responses.resolution_note` failed because that column does not exist; this was not an app query. Use the actual current table schema before writing future audit SQL.
+- No order status, payment, payout, notification event, customer, shop, or delivery-partner record was modified during this audit.
