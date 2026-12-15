@@ -64,8 +64,14 @@ def main():
 
     for icon in manifest["icons"]:
         src = icon.get("src") if isinstance(icon, dict) else None
-        if not src or not (ROOT / src.lstrip("/")).is_file():
-            return fail(f"Manifest icon is missing: {src!r}")
+        if not src:
+            return fail("Manifest icon entry has no src.")
+        icon_path = ROOT / src.lstrip("/")
+        # Raster PNGs are generated from the checked-in SVG master icons
+        # during the deployment workflow, so validate the source artwork here.
+        svg_source = icon_path.with_suffix(".svg") if icon_path.suffix.lower() == ".png" else None
+        if not icon_path.is_file() and not (svg_source and svg_source.is_file()):
+            return fail(f"Manifest icon and source artwork are missing: {src!r}")
 
     sw_path = ROOT / "firebase-messaging-sw.js"
     if not sw_path.is_file():
