@@ -586,7 +586,8 @@ async function adminDecideCodOrder(id,decision){
  const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',order_id:id,decision,delivery_fee:fee}});
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
  if(data?.error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+data.error);return;}
- say('Admin সিদ্ধান্ত সংরক্ষিত। Push: '+(data?.push||'অপেক্ষমাণ')+'.');
+ const pushed=await client.functions.invoke('dispatch-order-status-push',{body:{order_id:id}});
+ say('Admin সিদ্ধান্ত সংরক্ষিত। '+(pushed.error?'Notification Queue-তে অপেক্ষমাণ।':'Status Notification পাঠানোর চেষ্টা সম্পন্ন।'));
  await loadCodOrders();
 }
 
