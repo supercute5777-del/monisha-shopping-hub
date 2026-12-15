@@ -1177,9 +1177,37 @@ async function mshLoadRealManagerProducts(){
  const box=document.getElementById('mshRealProductRows');if(!box||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
  box.textContent='পণ্যের তালিকা লোড হচ্ছে…';
  try{
-  const rows=await mshManagerApi('/rest/v1/products?select=id,name,category,cost_price,selling_price,stock_quantity,approval_status,admin_note,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc&limit=100');
-  box.innerHTML=rows.length?rows.map(p=>'<div style="padding:12px 0;border-bottom:1px solid #e7e3ef"><b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'অন্যান্য')+' · ক্রয় ₹'+Number(p.cost_price||0).toFixed(2)+' · বিক্রয় ₹'+Number(p.selling_price||0).toFixed(2)+' · স্টক '+Number(p.stock_quantity||0)+'</div><span class="tag">'+(p.approval_status==='approved'?'অনুমোদিত':p.approval_status==='rejected'?'প্রত্যাখ্যাত':'Admin যাচাইয়ের অপেক্ষায়')+'</span>'+(p.admin_note?'<div class="muted">Admin নোট: '+mshEscape(p.admin_note)+'</div>':'')+'</div>').join(''):'এখনও কোনো পণ্য জমা দেননি।';
+  const rows=await mshManagerApi('/rest/v1/products?select=id,name,description,category,image_urls,cost_price,selling_price,stock_quantity,approval_status,admin_note,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc&limit=100');
+  box.innerHTML=rows.length?rows.map(p=>'<div style="padding:12px 0;border-bottom:1px solid #e7e3ef"><b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'অন্যান্য')+' · ক্রয় ₹'+Number(p.cost_price||0).toFixed(2)+' · বিক্রয় ₹'+Number(p.selling_price||0).toFixed(2)+' · স্টক '+Number(p.stock_quantity||0)+'</div><span class="tag">'+(p.approval_status==='approved'?'অনুমোদিত':p.approval_status==='rejected'?'প্রত্যাখ্যাত':'Admin যাচাইয়ের অপেক্ষায়')+'</span>'+(p.admin_note?'<div class="muted">Admin নোট: '+mshEscape(p.admin_note)+'</div>':'')+'<button type="button" class="small outline" style="margin-top:8px" onclick="mshOpenRealProductEditor(\''+p.id+'\')">✏️ পণ্য পরিবর্তন</button><div id="mshRealProductEditor_'+p.id+'"></div></div>').join(''):'এখনও কোনো পণ্য জমা দেননি।';
+  window.mshRealProductCache=Object.fromEntries(rows.map(p=>[p.id,p]));
  }catch(error){box.textContent='পণ্যের তালিকা লোড হয়নি: '+error.message;}
+}
+function mshOpenRealProductEditor(id){
+ const p=window.mshRealProductCache?.[id],box=document.getElementById('mshRealProductEditor_'+id);if(!p||!box)return;
+ box.innerHTML='<form class="panel" onsubmit="mshSaveRealProductEdit(event,\''+id+'\')"><b>পণ্যের তথ্য পরিবর্তন</b><label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" required value="'+mshEscape(p.name)+'"><label>বিভাগ</label><input class="field" name="category" maxlength="120" required value="'+mshEscape(p.category||'')+'"><label>ক্রয়মূল্য (₹)</label><input class="field" name="cost" type="number" min="0.01" step="0.01" required value="'+Number(p.cost_price||0)+'"><label>বিক্রয়মূল্য (₹)</label><input class="field" name="price" type="number" min="0.01" step="0.01" required value="'+Number(p.selling_price||0)+'"><label>স্টক</label><input class="field" name="stock" type="number" min="0" step="1" required value="'+Number(p.stock_quantity||0)+'"><label>বিবরণ</label><textarea class="field" name="details" maxlength="2000" rows="3">'+mshEscape(p.description||'')+'</textarea><label>নতুন ছবি (ঐচ্ছিক, JPG/PNG/WEBP, সর্বোচ্চ ৫ MB)</label><input class="field" name="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="muted">তথ্য পরিবর্তনের পর পণ্যটি Admin-এর পুনরায় অনুমোদনের জন্য Pending হবে।</p><button type="submit" class="small">পরিবর্তন সংরক্ষণ করুন</button><button type="button" class="small outline" onclick="document.getElementById(\'mshRealProductEditor_'+id+'\').innerHTML=\'\'">বন্ধ করুন</button><div class="muted" role="status"></div></form>';
+}
+async function mshSaveRealProductEdit(e,id){
+ e.preventDefault();const form=e.currentTarget,f=new FormData(form),button=form.querySelector('button[type="submit"]'),status=form.querySelector('[role="status]'),p=window.mshRealProductCache?.[id];
+ if(!p||!mshManagerSession?.accessToken){status.textContent='Manager session পাওয়া যায়নি।';return;}
+ const name=String(f.get('name')||'').trim(),category=String(f.get('category')||'').trim(),cost=Number(f.get('cost')),price=Number(f.get('price')),stock=Number(f.get('stock')),file=f.get('photo');
+ if(!name||name.length>160||!category||category.length>120||!Number.isFinite(cost)||cost<=0||!Number.isFinite(price)||price<=0||!Number.isInteger(stock)||stock<0){status.textContent='সব তথ্য সঠিকভাবে পূরণ করুন।';return;}
+ if(file instanceof File&&file.size&& (file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))){status.textContent='ছবি JPG/PNG/WEBP হতে হবে এবং ৫ MB-এর মধ্যে হতে হবে।';return;}
+ button.disabled=true;status.textContent='পরিবর্তন সংরক্ষণ হচ্ছে…';let uploadedPath=null;
+ try{
+  let images=null;
+  if(file instanceof File&&file.size){
+   const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg',path=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;uploadedPath=path;
+   const up=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+path,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':file.type,'x-upsert':'false'},body:file});
+   const ub=await up.json().catch(()=>({}));if(!up.ok)throw new Error(ub.message||ub.error||('ছবি আপলোড ব্যর্থ HTTP '+up.status));
+   images=[MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+path];
+  }
+  const result=await mshManagerApi('/rest/v1/rpc/manager_update_product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_product_id:id,p_name:name,p_description:String(f.get('details')||''),p_category:category,p_cost_price:cost,p_selling_price:price,p_stock_quantity:stock,p_image_urls:images})});
+  status.textContent='পণ্যের পরিবর্তন সংরক্ষিত। Admin পুনরায় অনুমোদন করলে Customer Catalogue-এ প্রকাশিত হবে.';
+  await mshLoadRealManagerProducts();
+ }catch(error){
+  if(uploadedPath){try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+uploadedPath,{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){console.warn('Edited product image cleanup failed',cleanupError);}}
+  status.textContent='পরিবর্তন সংরক্ষণ হয়নি: '+(error.message||'অজানা সমস্যা');button.disabled=false;
+ }
 }
 async function mshSubmitRealProduct(e){
  e.preventDefault();const form=e.currentTarget,f=new FormData(form),button=form.querySelector('button[type="submit"]'),status=document.getElementById('mshProductSubmitStatus');
@@ -1191,25 +1219,18 @@ async function mshSubmitRealProduct(e){
  let uploadedObjectPath=null;
  try{
   const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
-  const objectPath=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
-  uploadedObjectPath=objectPath;
+  const objectPath=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;uploadedObjectPath=objectPath;
   const upload=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+objectPath,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':file.type,'x-upsert':'false'},body:file});
-  const uploadBody=await upload.json().catch(()=>({}));
-  if(!upload.ok)throw new Error(uploadBody.message||uploadBody.error||('ছবি আপলোড ব্যর্থ: HTTP '+upload.status));
+  const uploadBody=await upload.json().catch(()=>({}));if(!upload.ok)throw new Error(uploadBody.message||uploadBody.error||('ছবি আপলোড ব্যর্থ: HTTP '+upload.status));
   const imageUrl=MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+objectPath;
   const payload={shop_id:managerUser.shopId,name:String(f.get('name')||'').trim(),description:String(f.get('details')||'').trim()||null,category:String(f.get('category')||'').trim(),image_urls:[imageUrl],cost_price:cost,selling_price:price,stock_quantity:stock,quality_declaration:true,approval_status:'pending'};
   await mshManagerApi('/rest/v1/products',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(payload)});
-  form.reset();status.textContent='পণ্য সফলভাবে জমা হয়েছে। Admin অনুমোদন করলে Customer App-এ দেখা যাবে।';
-  await mshLoadRealManagerProducts();
+  form.reset();status.textContent='পণ্য সফলভাবে জমা হয়েছে। Admin অনুমোদন করলে Customer App-এ দেখা যাবে।';await mshLoadRealManagerProducts();
  }catch(error){
-  if(uploadedObjectPath&&mshManagerSession?.accessToken){
-   try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+uploadedObjectPath,{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){console.warn('Uploaded product image cleanup failed:',cleanupError);}
-  }
+  if(uploadedObjectPath&&mshManagerSession?.accessToken){try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+uploadedObjectPath,{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){console.warn('Uploaded product image cleanup failed:',cleanupError);}}
   status.textContent='পণ্য জমা হয়নি: '+(error.message||'অজানা সমস্যা');
- }
- finally{button.disabled=false;button.textContent='Admin অনুমোদনের জন্য পণ্য জমা দিন';}
+ }finally{button.disabled=false;button.textContent='Admin অনুমোদনের জন্য পণ্য জমা দিন';}
 }
-
 function mshOrderEventLabel(type){
  const labels={order_confirmed:'অর্ডার কনফার্ম',packed:'প্যাকিং সম্পন্ন',partner_offer_accepted:'ডেলিভারি পার্টনার অর্ডার গ্রহণ করেছেন',partner_offer_declined:'একজন পার্টনার অফার প্রত্যাখ্যান করেছেন',picked_up:'পণ্য দোকান থেকে সংগ্রহ',out_for_delivery:'ডেলিভারির জন্য বেরিয়েছেন',delivered:'ডেলিভারি সম্পন্ন'};
  return labels[type]||String(type||'স্ট্যাটাস আপডেট').replaceAll('_',' ');
