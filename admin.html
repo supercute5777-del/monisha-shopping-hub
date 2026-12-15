@@ -824,6 +824,17 @@ async function loadPartnerPayouts(){
  }));
 }
 
+async function mshAdminDispatchShopPayoutPush(orderId){
+ try{
+  const {data}=await client.auth.getSession();const token=data?.session?.access_token;
+  if(!token)return;
+  const response=await fetch(SUPABASE_URL+'/functions/v1/dispatch-order-workflow-push',{
+   method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({order_id:orderId})
+  });
+  if(!response.ok)console.warn('Shop payout notification dispatch deferred:',response.status);
+ }catch(error){console.warn('Shop payout notification dispatch deferred:',error);}
+}
 async function loadShopPayouts(){
  const box=$('shopPayouts');if(!box)return;
  box.innerHTML='<div class="panel">দোকানদারের পাওনা হিসাব লোড হচ্ছে…</div>';
@@ -855,7 +866,8 @@ async function loadShopPayouts(){
    btn.disabled=true;btn.textContent='সংরক্ষণ হচ্ছে…';
    const {error}=await client.rpc('admin_record_legacy_shop_payout',{p_order_id:order.id,p_payment_method:method,p_payment_reference:null});
    if(error){say('পেমেন্ট সংরক্ষিত হয়নি: '+error.message);btn.disabled=false;btn.textContent='আবার চেষ্টা করুন';return;}
-   say('Admin Payment Confirm হয়েছে। এখন দোকানদার নিজের পেজে টাকা পাওয়া নিশ্চিত করতে পারবেন।');
+   say('Admin Payment Confirm হয়েছে। দোকানদারকে নোটিফিকেশন পাঠানো হচ্ছে…');
+   await mshAdminDispatchShopPayoutPush(order.id);
    await loadShopPayouts();
   }));
   return;
@@ -885,9 +897,9 @@ async function loadShopPayouts(){
   const method=box.querySelector('[data-shop-payout-method="'+item.id+'"]')?.value;if(!method)return;
   if(!confirm('বাস্তবে '+escapeHtml(item.shop_name)+'-কে ₹'+bn(Number(item.amount||0))+' '+(method==='cash'?'নগদে':method==='upi'?'UPI-তে':'Bank Transfer-এ')+' পরিশোধ করেছেন?'))return;
   b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
-  const {error}=await client.rpc('admin_mark_shop_payout_paid',{p_payout_id:item.id,p_payment_method:method,p_payment_reference:reference.trim()||null});
+  const {error}=await client.rpc('admin_mark_shop_payout_paid',{p_payout_id:item.id,p_payment_method:method,p_payment_reference:null});
   if(error){say('দোকানদারের পেমেন্ট Paid হয়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
-  say('দোকানদারের পেমেন্ট Paid হিসেবে সংরক্ষিত হয়েছে।');await loadShopPayouts();
+  say('দোকানদারের পেমেন্ট Paid হয়েছে। নোটিফিকেশন পাঠানো হচ্ছে…');await mshAdminDispatchShopPayoutPush(item.order_id);await loadShopPayouts();
  }));
 }
 
