@@ -275,6 +275,11 @@ button{min-height:40px!important;padding:9px 13px!important;border-radius:10px!i
 label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:18px!important}h3{font-size:15px!important}.muted{color:var(--ui-muted)!important}
 @media(max-width:520px){main{padding:12px 11px 36px!important}#dashboard>nav{position:static!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.panel,.application{padding:12px!important}}
 
+.msh-admin-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.msh-admin-stat{min-width:0;padding:12px;border:1px solid #e3e9f2;border-radius:13px;background:#f8faff;display:flex;flex-direction:column;gap:5px}
+.msh-admin-stat span{font-size:12px;color:#607089;line-height:1.4}
+.msh-admin-stat b{font-size:19px;color:#354bb7;overflow-wrap:anywhere}
+@media(min-width:620px){.msh-admin-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body><main>
@@ -341,7 +346,18 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 </section>
 <section id="adminTabOrders" class="hidden">
 <div class="row"><h2>📦 COD অর্ডার পর্যবেক্ষণ</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
-<p class="muted">Admin এখানে শুধু অর্ডার ও প্রতিটি স্ট্যাটাস পর্যবেক্ষণ করবেন। প্রতি অর্ডারে নির্দিষ্ট ₹৫০ ডেলিভারি চার্জ স্বয়ংক্রিয়ভাবে যোগ হয়; অর্ডার কনফার্ম করতে Admin-এর কোনো অনুমোদন লাগে না।</p><div id="codOrders"></div>
+<p class="muted">Admin এখানে শুধু অর্ডার ও প্রতিটি স্ট্যাটাস পর্যবেক্ষণ করবেন। প্রতি অর্ডারে নির্দিষ্ট ₹৫০ ডেলিভারি চার্জ স্বয়ংক্রিয়ভাবে যোগ হয়; অর্ডার কনফার্ম করতে Admin-এর কোনো অনুমোদন লাগে না।</p>
+<div class="panel" id="adminOrderStats" aria-live="polite">
+ <div class="row"><b>📊 গত ২৮ দিনের হিসাব</b><span class="tag" id="adminStatsRange">লোড হচ্ছে</span></div>
+ <div class="msh-admin-stats">
+  <div class="msh-admin-stat"><span>মোট COD অর্ডার</span><b id="adminStatOrders">—</b></div>
+  <div class="msh-admin-stat"><span>বাতিল অর্ডার</span><b id="adminStatCancelled">—</b></div>
+  <div class="msh-admin-stat"><span>Delivered অর্ডার</span><b id="adminStatDelivered">—</b></div>
+  <div class="msh-admin-stat"><span>Delivered মোট বিক্রি</span><b id="adminStatSales">—</b></div>
+ </div>
+ <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ); এটি নিট লাভ বা হাতে থাকা আয় নয়।</p>
+</div>
+<div id="codOrders"></div>
 </section>
 <section id="adminTabPayouts" class="hidden">
 <div class="row"><h2>💸 Delivery Partner Payouts</h2><span id="partnerPayoutCount" class="tag">লোড হচ্ছে</span></div>
@@ -600,8 +616,35 @@ function adminOrderEventLabel(type){
  const labels={order_confirmed:'অর্ডার কনফার্ম',packed:'প্যাকিং সম্পন্ন',partner_offer_accepted:'ডেলিভারি পার্টনার অর্ডার গ্রহণ করেছেন',partner_offer_declined:'একজন পার্টনার অফার প্রত্যাখ্যান করেছেন',picked_up:'পণ্য সংগ্রহ করেছেন',out_for_delivery:'ডেলিভারির জন্য বেরিয়েছেন',delivered:'ডেলিভারি সম্পন্ন'};
  return labels[type]||String(type||'স্ট্যাটাস আপডেট').replaceAll('_',' ');
 }
+async function loadAdminOrderStats(){
+ const range=$('adminStatsRange');if(range)range.textContent='গত ২৮ দিন';
+ const since=new Date(Date.now()-28*24*60*60*1000).toISOString();
+ const rows=[];let offset=0;const pageSize=500;
+ try{
+  while(true){
+   const {data,error}=await client.from('orders').select('id,order_status,total_amount').eq('payment_method','cod').gte('created_at',since).order('created_at',{ascending:false}).range(offset,offset+pageSize-1);
+   if(error)throw error;
+   const page=data||[];rows.push(...page);
+   if(page.length<pageSize)break;
+   offset+=pageSize;
+  }
+  const cancelled=rows.filter(o=>o.order_status==='cancelled').length;
+  const delivered=rows.filter(o=>o.order_status==='delivered');
+  const sales=delivered.reduce((sum,o)=>sum+Number(o.total_amount||0),0);
+  $('adminStatOrders').textContent=bn(rows.length);
+  $('adminStatCancelled').textContent=bn(cancelled);
+  $('adminStatDelivered').textContent=bn(delivered.length);
+  $('adminStatSales').textContent='₹'+bn(Math.round(sales*100)/100);
+ }catch(error){
+  ['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales'].forEach(id=>{const el=$(id);if(el)el.textContent='—';});
+  if(range)range.textContent='লোড হয়নি';
+  const note=$('adminOrderStats')?.querySelector('p.muted');
+  if(note)note.textContent='২৮ দিনের হিসাব লোড হয়নি: '+(error.message||error);
+ }
+}
 async function loadCodOrders(){
  const box=$('codOrders');if(!box)return;
+ loadAdminOrderStats();
  box.innerHTML='<div class="panel">অর্ডার লোড হচ্ছে…</div>';
  const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,customer_confirmation_status,created_at,assigned_partner_id';
  const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).limit(100);
