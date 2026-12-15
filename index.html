@@ -328,6 +328,17 @@ const MSH_FIREBASE_CONFIG={
   "appId": "1:931076129636:web:2364c9042956776602b071"
 };
 const MSH_FIREBASE_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
+async function mshDispatchOrderStatusPush(orderId,accessToken){
+ try{
+  if(!orderId||!accessToken)return;
+  const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-order-status-push",{
+   method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},
+   body:JSON.stringify({order_id:orderId})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||data.error)console.warn("Order status push remains queued:",data.error||response.status);
+ }catch(error){console.warn("Order status push dispatch deferred:",error);}
+}
 function mshFirebaseReady(){
  return Object.values(MSH_FIREBASE_CONFIG).every(v=>typeof v==="string"&&!v.startsWith("REPLACE_"))&&
  typeof MSH_FIREBASE_VAPID_KEY==="string"&&!MSH_FIREBASE_VAPID_KEY.startsWith("REPLACE_");
@@ -1186,6 +1197,7 @@ async function mshLoadManagerCodOrders(){
    button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';
    try{
     await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});
+    await mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken);
     alert('প্যাকিং স্ট্যাটাস সংরক্ষিত হয়েছে।');await mshLoadManagerCodOrders();
    }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
