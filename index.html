@@ -629,6 +629,7 @@ function viewPendingProduct(i){let x=pendingProducts[i];if(!x)return;let v=docum
 }function checkout(){
  if(managerUser?.backend){alert('Shop Manager Customer View-তে অর্ডার করতে পারবেন না।');return;}
  if(deliveryUser&&mshDeliveryMode!=='customer'){alert('অর্ডার করতে আগে Customer Mode নির্বাচন করুন।');return;}
+ if(customerUser?.role==='delivery_partner_customer_mode'){alert('Delivery Partner অ্যাকাউন্ট দিয়ে অর্ডার করা যাবে না। অর্ডার করতে আলাদা Customer Account দিয়ে Sign In করুন।');return;}
  let n=Object.values(cart).reduce((a,b)=>a+b,0);if(!n)return;
  if(!customerUser||!mshCustomerSession?.accessToken){authScreen('signin','cart');return;}
  const v=document.getElementById('view');
@@ -654,7 +655,8 @@ function mshCaptureOwnDeliveryLocation(btn){
 }
 async function placeOrder(e){
  e.preventDefault();const form=e.currentTarget,f=new FormData(form),button=form.querySelector('button[type="submit"]');
- if(!mshCustomerSession?.accessToken||(!customerUser&&!(deliveryUser&&mshDeliveryMode==='customer'))){alert('প্রথমে Customer Mode-এ Sign In করুন।');return;}
+ if(customerUser?.role==='delivery_partner_customer_mode'){alert('এই Delivery Partner অ্যাকাউন্ট দিয়ে COD অর্ডার করা যাবে না। আলাদা Customer Account দিয়ে Sign In করুন।');return;}
+ if(!mshCustomerSession?.accessToken||!customerUser||customerUser.role!=='customer'){alert('প্রথমে একটি সক্রিয় Customer Account দিয়ে Sign In করুন।');return;}
  const name=String(f.get('name')||'').trim(),phone=String(f.get('phone')||'').trim(),village=String(f.get('village')||'').trim(),landmark=String(f.get('landmark')||'').trim(),extra=String(f.get('address')||'').trim();
  const deliveryAddress=[village,landmark,extra].filter(Boolean).join(', ');
  if(!name||!phone||!village||!landmark||deliveryAddress.length<8){alert('নাম, যোগাযোগ নম্বর, গ্রামের নাম ও ল্যান্ডমার্ক পূরণ করুন।');return;}
