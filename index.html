@@ -1452,6 +1452,30 @@ async function mshManagerUpdateShop(event){
  }catch(err){status.textContent='সংরক্ষণ হয়নি: '+err.message;}
  finally{button.disabled=false;}
 }
+
+async function mshManagerEnablePushNotifications(){
+ const status=document.getElementById('mshManagerPushStatus'),say=m=>{if(status)status.textContent=m;};
+ if(!managerUser?.backend||!mshManagerSession?.accessToken||!mshManagerSession?.user?.id){say('Manager সেশন পাওয়া যায়নি। আবার Sign In করুন।');return;}
+ if(!('Notification' in window)||!('serviceWorker' in navigator)){say('এই Browser-এ Web Push সমর্থিত নয়।');return;}
+ if(!window.firebase?.messaging){say('Firebase Messaging লোড হয়নি। পেজ Refresh করে আবার চেষ্টা করুন।');return;}
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')throw new Error('Browser Notification অনুমতি দেওয়া হয়নি। Chrome Site Settings থেকে Allow করুন।');
+  const registration=await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  await navigator.serviceWorker.ready;
+  if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
+  const messaging=firebase.messaging();
+  if(typeof messaging.isSupported==='function'&&!await messaging.isSupported())throw new Error('এই ডিভাইসে Firebase Web Push সমর্থিত নয়।');
+  const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
+  if(!token)throw new Error('Firebase Push Token পাওয়া যায়নি।');
+  const response=await fetch(MSH_SUPABASE_URL+'/rest/v1/customer_push_tokens?on_conflict=fcm_token',{
+   method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
+   body:JSON.stringify({customer_id:mshManagerSession.user.id,fcm_token:token,device_label:('Shop Manager · '+(navigator.userAgent||'Browser')).slice(0,180),updated_at:new Date().toISOString()})
+  });
+  if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(d.message||d.details||'Push Token সংরক্ষণ হয়নি (HTTP '+response.status+')');}
+  say('🟢 Shop Manager Notification এই ডিভাইসে চালু হয়েছে।');
+ }catch(err){say('Notification চালু হয়নি: '+(err.message||err));}
+}
 function mshRenderManagerWorkspace(){
  const v=document.getElementById('view');
  if(!v||tab!=='manager'||managerUser?.backend!==true)return;
@@ -1572,6 +1596,7 @@ function mshRenderManagerWorkspace(){
  </section>
  <section data-msh-manager-section="settings" hidden>
   <div class="section">⚙️ Account Settings</div>
+  <div class="msh-mgr-card"><b>🔔 Notification Settings</b><p class="muted">নতুন অর্ডার, পার্টনার অ্যাসাইনমেন্ট ও অর্ডার ডেলিভারির আপডেট এই ডিভাইসে পেতে চালু করুন।</p><button type="button" class="small" onclick="mshManagerEnablePushNotifications()">এই ডিভাইসে Notification চালু করুন</button><div id="mshManagerPushStatus" class="muted" role="status">Notification চালু করতে বাটনে চাপুন।</div></div>
   <div class="msh-mgr-card"><b>পাসওয়ার্ড</b><p class="muted">পাসওয়ার্ড পরিবর্তনের জন্য Forgot Password ব্যবহার করুন।</p><button type="button" class="small outline" onclick="renderManagerAuth()">Password Reset / Account Login</button></div>
   <div class="msh-mgr-card"><b>সাহায্য ও Support</b><p class="muted">Manager Support যোগাযোগের তথ্য Admin থেকে নির্ধারিত হলে এখানে দেখানো হবে।</p></div>
   <div class="msh-mgr-card"><b>সেশন</b><p class="muted">এই ডিভাইস থেকে নিরাপদে Sign Out করুন।</p><button type="button" class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button></div>
