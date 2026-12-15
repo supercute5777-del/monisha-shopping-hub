@@ -231,6 +231,18 @@ img{max-width:100%}
 .msh-manager-shop-edit button[type=submit]{display:block!important;width:100%!important;margin-top:10px!important;white-space:normal!important}
 .msh-manager-shop-edit [data-shop-save-status]{display:block!important;width:100%!important;min-height:1.4em!important;margin-top:8px!important;overflow-wrap:anywhere!important}
 </style>
+<style id="msh-manager-product-form-mobile-fix">
+/* Manager product form: prevent long labels, file controls and checkbox rows from overflowing on phones. */
+#managerProductForm{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:100%!important;min-width:0!important}
+#managerProductForm>label{display:block!important;width:100%!important;max-width:100%!important;margin:11px 0 5px!important;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.55!important}
+#managerProductForm>input.field,#managerProductForm>textarea.field,#managerProductForm>select.field{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0 0 7px!important;box-sizing:border-box!important}
+#managerProductForm>input[type=file]{font-size:12px!important;padding:8px!important;overflow:hidden!important}
+#managerProductForm>label:has(input[type=checkbox]){display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;margin:13px 0!important}
+#managerProductForm>label input[type=checkbox]{flex:0 0 20px!important;width:20px!important;height:20px!important;min-height:20px!important;margin:2px 0 0!important}
+#managerProductForm>button[type=submit]{display:block!important;width:100%!important;max-width:100%!important;white-space:normal!important;line-height:1.5!important}
+#managerProductForm .notice{width:100%!important;max-width:100%!important;overflow-wrap:anywhere!important}
+@media(max-width:520px){#managerProductForm{padding:13px!important}#managerProductForm>label{font-size:13px!important}}
+</style>
 </head><body><div class="app"><header class="top"><div class="brand">🛍️ Monisha Shopping Hub</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
 <script>
 const products=[
