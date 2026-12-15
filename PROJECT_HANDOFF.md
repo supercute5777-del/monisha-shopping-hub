@@ -216,3 +216,20 @@ Staging project `hagyetelvyadnuqtqxlr`:
   - 92711c45eadfce9c7f363fddff05c1e9b2c1b396: Admin action condition.
 - No order data was updated; this change only aligns frontend visibility with existing backend guards.
 - Validate and deploy the latest branch head before asking for any test.
+
+
+## 14. Push token cleanup and retry-safety improvement (2026-12-15)
+- Audited live Staging and repository source for `dispatch-order-status-push` and `dispatch-order-workflow-push`.
+- Found expired Firebase Web Push tokens were retained when FCM returned a structured `UNREGISTERED` token error. Both dispatchers could keep retrying those dead tokens.
+- Updated both dispatchers to remove only the exact affected `customer_push_tokens` row, guarded by token row id, owning customer id, and exact FCM token. The code deletes only when FCM's structured error details explicitly contain `errorCode: UNREGISTERED`; it does not delete tokens for generic `INVALID_ARGUMENT` or transient errors.
+- Changed event retry behavior when at least one device accepts a notification: mark the event sent (FCM accepted) and retain any partial-device error text, rather than marking the whole event failed and resending to devices that already accepted it. This prevents avoidable duplicate notifications on the next retry. It does not claim handset delivery; FCM acceptance is the recorded success boundary.
+- Updated source files in GitHub:
+  - `f247e023e647aa1e4fe11b89c37c9aa73c5e9d2d`: `dispatch-order-status-push`.
+  - `278e9dd45b0d9557a5bd3ffae89a3d202b9eb89e`: `dispatch-order-workflow-push`.
+- Deployed both to Staging only:
+  - `dispatch-order-status-push` ACTIVE v3, verify_jwt=true.
+  - `dispatch-order-workflow-push` ACTIVE v2, verify_jwt=true.
+- Read-only post-deploy snapshot: 4 customer push token rows remain; 0 pending/failed status events; 0 pending/failed workflow events; 3 orders remain. No token was deleted, no push was sent, and no order/data was changed by this work.
+- GitHub Actions for the two source commits: validation succeeded for both. Test Worker deployment runs were still in progress at the time of this note; recheck latest branch head and deployment before reporting the Test Worker as updated.
+- Production Supabase and Production Worker were not changed.
+- Next: continue review of COD push delivery records and FCM error classification in `decide-cod-order`, then Manager product editing/profile settings and complaint evidence UI. Do not create or mutate a live order for testing.
