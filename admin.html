@@ -712,15 +712,17 @@ async function loadAdminOrderStats(){
   if(note)note.textContent='২৮ দিনের আর্থিক হিসাব সম্পূর্ণ লোড হয়নি: '+(error.message||error);
  }
 }
-async function loadCodOrders(){
+let adminCodOrderOffset=0;
+async function loadCodOrders(loadMore=false){
  const box=$('codOrders');if(!box)return;
- loadAdminOrderStats();
+ if(!loadMore){adminCodOrderOffset=0;loadAdminOrderStats();}
  box.innerHTML='<div class="panel">অর্ডার লোড হচ্ছে…</div>';
  const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,assigned_partner_id';
- const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).limit(100);
+ const pageSize=50;
+ const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).range(adminCodOrderOffset,adminCodOrderOffset+pageSize-1);
  if(error){box.innerHTML='<div class="panel">অর্ডার লোড হয়নি: '+escapeHtml(error.message)+'</div>';return;}
- $('codOrderCount').textContent=bn(data.length)+'টি';
- if(!data.length){box.innerHTML='<div class="panel">এখনও কোনো COD অর্ডার নেই।</div>';return;}
+ if(!loadMore)$('codOrderCount').textContent='সর্বশেষ '+bn(data.length)+'টি দেখানো হচ্ছে';
+ if(!data.length){if(!loadMore)box.innerHTML='<div class="panel">এখনও কোনো COD অর্ডার নেই।</div>';else{const more=box.querySelector('[data-admin-load-more]');if(more)more.remove();}return;}
  const ids=data.map(o=>o.id);
  const {data:events,error:eventError}=await client.from('delivery_events').select('order_id,event_type,created_at,note').in('order_id',ids).order('created_at',{ascending:true});
  const {data:itemRows,error:itemError}=await client.from('order_items').select('order_id,product_name_snapshot,quantity,unit_price,unit_cost_snapshot').in('order_id',ids);
@@ -747,6 +749,10 @@ async function loadCodOrders(){
    '<div class="panel"><b>সম্পূর্ণ অর্ডার টাইমলাইন</b>'+timeline+(eventError?'<div class="muted">টাইমলাইন লোড হয়নি: '+escapeHtml(eventError.message)+'</div>':'')+'</div>'+
    '</article>';
  }).join('');
+ if(loadMore){const previous=box.querySelector('[data-admin-load-more]');if(previous)previous.remove();}
+ adminCodOrderOffset+=data.length;
+ box.insertAdjacentHTML('beforeend',data.length===50?'<div class="panel" style="text-align:center"><button type="button" class="secondary" data-admin-load-more>আরও পুরোনো ৫০টি অর্ডার দেখুন</button></div>':'<div class="muted" style="text-align:center;padding:12px">সব COD অর্ডার দেখানো হয়েছে।</div>');
+ const loadButton=box.querySelector('[data-admin-load-more]');if(loadButton)loadButton.addEventListener('click',()=>loadCodOrders(true));
  box.querySelectorAll('[data-admin-cod-decision]').forEach(button=>button.addEventListener('click',async()=>{
   button.disabled=true;
   try{await adminDecideCodOrder(button.dataset.orderId,button.dataset.adminCodDecision);}
