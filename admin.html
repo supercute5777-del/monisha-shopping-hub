@@ -843,20 +843,17 @@ async function loadShopPayouts(){
     '<p><b>দোকান:</b> '+escapeHtml(o.shop_name||'—')+'</p><p>পণ্যের বিক্রয়: ₹'+bn(o.subtotal)+' · COD মোট: ₹'+bn(o.total_amount)+'</p>'+
     (Array.isArray(o.items)?o.items.map(i=>'<p>'+escapeHtml(i.product_name_snapshot||'পণ্য')+' · '+bn(i.quantity)+'টি · ক্রয়মূল্য ₹'+bn(i.current_cost_price??i.unit_cost_snapshot??0)+' × '+bn(i.quantity)+' = ₹'+bn(Number(i.quantity)*Number(i.current_cost_price??i.unit_cost_snapshot??0))+' · বিক্রয় ₹'+bn(Number(i.quantity)*Number(i.unit_price))+'</p>').join(''):'')+
     (paid?'<div class="statusline">Admin Paid: ₹'+bn(o.manual_amount)+' · '+escapeHtml(o.payment_method||'—')+' · রেফারেন্স: '+escapeHtml(o.payment_reference||'—')+'<br>কারণ: '+escapeHtml(o.manual_reason||'—')+'<br>সময়: '+escapeHtml(o.paid_at?new Date(o.paid_at).toLocaleString('bn-IN'):'—')+'<br>'+(o.shop_confirmed_at?'✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(o.shop_confirmed_at).toLocaleString('bn-IN')):'🕒 দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ')+'</div>':
-    '<p><b>দোকানদারের পাওনা (সংরক্ষিত ক্রয়মূল্য অনুযায়ী): ₹'+bn(o.calculated_shop_due||0)+'</b></p><p><b>Monisha-র গ্রস মার্জিন:</b> ₹'+bn(Number(o.subtotal||0)-Number(o.calculated_shop_due||0))+'</p><p class="muted">পাওনা = পণ্যের ক্রয়মূল্য × বিক্রিত পরিমাণ।</p><button data-legacy-payout="'+id+'">দোকানদারের পাওনা দিন / পেমেন্ট Confirm</button>')+
+    '<p><b>দোকানদারের পাওনা (সংরক্ষিত ক্রয়মূল্য অনুযায়ী): ₹'+bn(o.calculated_shop_due||0)+'</b></p><p><b>Monisha-র গ্রস মার্জিন:</b> ₹'+bn(Number(o.subtotal||0)-Number(o.calculated_shop_due||0))+'</p><p class="muted">পাওনা = পণ্যের ক্রয়মূল্য × বিক্রিত পরিমাণ।</p><div class="field"><label>পরিশোধের পদ্ধ</label><select data-legacy-method="'+id+'"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select></div><button data-legacy-payout="'+id+'">₹'+bn(o.calculated_shop_due||0)+' পেমেন্ট Confirm করুন</button>')+
     '</article>';
   }).join('');
   box.querySelectorAll('[data-legacy-payout]').forEach(btn=>btn.addEventListener('click',async()=>{
    const order=legacy.find(x=>x.id===btn.dataset.legacyPayout);if(!order)return;
    if(!order.calculation_complete){say('পণ্যের সংরক্ষিত ক্রয়মূল্য নেই; পেমেন্ট করা যাবে না।');return;}
    const amount=Number(order.calculated_shop_due||0);
-   const method=prompt('পেমেন্ট পদ্ধতি লিখুন: cash / upi / bank_transfer','upi');if(method===null)return;
-   if(!['cash','upi','bank_transfer'].includes(method)){say('সঠিক পদ্ধতি লিখুন।');return;}
-   const reference=prompt(method==='cash'?'Cash handover note (ঐচ্ছিক)':'UPI Transaction ID / UTR / Payment Proof URL দিন:');if(reference===null)return;
-   if(method!=='cash'&&!reference.trim()){say('UPI/Bank Reference আবশ্যক।');return;}
-   if(!confirm(order.shop_name+'-কে ₹'+bn(amount)+' বাস্তবে পরিশোধ করেছেন এবং এই হিসাব যাচাই করেছেন—নিশ্চিত?'))return;
+   const method=box.querySelector('[data-legacy-method="'+order.id+'"]')?.value;if(!method)return;
+   if(!confirm(order.shop_name+'-কে ₹'+bn(amount)+' '+(method==='cash'?'নগদে':method==='upi'?'UPI-তে':'Bank Transfer-এ')+' বাস্তবে পরিশোধ করেছেন—নিশ্চিত?'))return;
    btn.disabled=true;btn.textContent='সংরক্ষণ হচ্ছে…';
-   const {error}=await client.rpc('admin_record_legacy_shop_payout',{p_order_id:order.id,p_payment_method:method,p_payment_reference:reference.trim()||null});
+   const {error}=await client.rpc('admin_record_legacy_shop_payout',{p_order_id:order.id,p_payment_method:method,p_payment_reference:null});
    if(error){say('পেমেন্ট সংরক্ষিত হয়নি: '+error.message);btn.disabled=false;btn.textContent='আবার চেষ্টা করুন';return;}
    say('Admin Payment Confirm হয়েছে। এখন দোকানদার নিজের পেজে টাকা পাওয়া নিশ্চিত করতে পারবেন।');
    await loadShopPayouts();
@@ -875,7 +872,7 @@ async function loadShopPayouts(){
     (x.paid_at?'<br>পেমেন্টের সময়: '+escapeHtml(new Date(x.paid_at).toLocaleString('bn-IN')):'')+
     (x.payment_method?'<br>পদ্ধতি: '+escapeHtml(x.payment_method):'')+
     (x.payment_reference?'<br>রেফারেন্স: '+escapeHtml(x.payment_reference):'')+
-    (x.payout_status==='pending'?'<br><button data-shop-payout-paid="'+id+'">দোকানদারকে পেমেন্ট করেছি</button>':(x.shop_confirmed_at?'<br>✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(x.shop_confirmed_at).toLocaleString('bn-IN')):'<br>🕒 Admin Paid করেছেন; দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ'))+'</div>';
+    (x.payout_status==='pending'?'<br><label>পরিশোধের পদ্ধতি</label><select data-shop-payout-method="'+id+'"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select><button data-shop-payout-paid="'+id+'">₹'+bn(Number(x.amount||0))+' পেমেন্ট Confirm করুন</button>':(x.shop_confirmed_at?'<br>✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(x.shop_confirmed_at).toLocaleString('bn-IN')):'<br>🕒 Admin Paid করেছেন; দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ'))+'</div>';
   }).join('');
   return '<article class="application"><div class="row"><b>'+escapeHtml(items[0].shop_name||'দোকান')+'</b><span class="tag">'+bn(items.length)+'টি অর্ডার</span></div>'+
    '<p>দোকানদার: '+escapeHtml(items[0].owner_name||'—')+' · '+escapeHtml(items[0].owner_phone||'—')+'</p>'+
@@ -885,11 +882,8 @@ async function loadShopPayouts(){
  }).join('');
  box.querySelectorAll('[data-shop-payout-paid]').forEach(b=>b.addEventListener('click',async()=>{
   const item=rows.find(x=>x.id===b.dataset.shopPayoutPaid);if(!item)return;
-  const method=prompt('পেমেন্ট পদ্ধতি লিখুন: cash / upi / bank_transfer','upi');if(method===null)return;
-  if(!['cash','upi','bank_transfer'].includes(method)){say('সঠিক পদ্ধতি লিখুন: cash, upi অথবা bank_transfer');return;}
-  const reference=prompt(method==='cash'?'Cash handover note (ঐচ্ছিক)':'UPI/Bank Transaction Reference লিখুন:');if(reference===null)return;
-  if(method!=='cash'&&!reference.trim()){say('Transaction Reference আবশ্যক।');return;}
-  if(!confirm('বাস্তবে '+escapeHtml(item.shop_name)+'-কে ₹'+bn(Number(item.amount||0))+' পরিশোধ করেছেন?'))return;
+  const method=box.querySelector('[data-shop-payout-method="'+item.id+'"]')?.value;if(!method)return;
+  if(!confirm('বাস্তবে '+escapeHtml(item.shop_name)+'-কে ₹'+bn(Number(item.amount||0))+' '+(method==='cash'?'নগদে':method==='upi'?'UPI-তে':'Bank Transfer-এ')+' পরিশোধ করেছেন?'))return;
   b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
   const {error}=await client.rpc('admin_mark_shop_payout_paid',{p_payout_id:item.id,p_payment_method:method,p_payment_reference:reference.trim()||null});
   if(error){say('দোকানদারের পেমেন্ট Paid হয়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
