@@ -628,7 +628,8 @@ async function placeOrder(e){
    p_delivery_latitude:lat,p_delivery_longitude:lng,p_delivery_landmark:landmark
   })});
   if(!result?.order_id)throw new Error('সার্ভার অর্ডার ID ফেরত দেয়নি।');
-  await mshDispatchOrderStatusPush(result.order_id,mshCustomerSession?.accessToken);\n  await mshDispatchOrderWorkflowPush(result.order_id,mshCustomerSession?.accessToken);
+  await mshDispatchOrderStatusPush(result.order_id,mshCustomerSession?.accessToken);
+  await mshDispatchOrderWorkflowPush(result.order_id,mshCustomerSession?.accessToken);
   cart={};save();await loadCustomerOrders();go('orders');alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। অর্ডারটি স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে। প্রতি অর্ডারে ₹৫০ ডেলিভারি চার্জসহ COD-তে টাকা দেবেন।');
  }catch(err){alert('অর্ডার জমা হয়নি: '+err.message);}
  finally{button.disabled=false;button.textContent='COD অর্ডার জমা দিন';}
@@ -1203,7 +1204,8 @@ async function mshLoadManagerCodOrders(){
    button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';
    try{
     await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});
-    await mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken);\n    await mshDispatchOrderWorkflowPush(button.dataset.packOrder,mshManagerSession?.accessToken);
+    await mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken);
+    await mshDispatchOrderWorkflowPush(button.dataset.packOrder,mshManagerSession?.accessToken);
     alert('প্যাকিং স্ট্যাটাস সংরক্ষিত হয়েছে।');await mshLoadManagerCodOrders();
    }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
