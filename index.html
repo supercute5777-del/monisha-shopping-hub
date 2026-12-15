@@ -336,14 +336,14 @@ async function mshDispatchOrderStatusPush(orderId,accessToken){
    body:JSON.stringify({order_id:orderId})
   });
   const data=await response.json().catch(()=>({}));
-  if(!response.ok||data.error)console.warn("Order status push remains queued:",data.error||response.status);
+  if(!response.ok||data.error||data.success===false||Number(data.events_failed||0)>0)console.warn("Order status push remains queued:",data.error||data.message||("events failed: "+Number(data.events_failed||0))||response.status);
  }catch(error){console.warn("Order status push dispatch deferred:",error);}
 }
 async function mshDispatchOrderWorkflowPush(orderId,accessToken){
- try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-order-workflow-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error)console.warn("Admin/shop workflow push remains queued:",data.error||response.status);}catch(error){console.warn("Workflow push dispatch deferred:",error);}
+ try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-order-workflow-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error||data.success===false||Number(data.failed||0)>0)console.warn("Admin/shop workflow push remains queued:",data.error||data.message||("events failed: "+Number(data.failed||0))||response.status);}catch(error){console.warn("Workflow push dispatch deferred:",error);}
 }
 async function mshDispatchDeliveryPartnerPush(orderId,accessToken){
- try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-delivery-partner-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error)console.warn("Delivery partner push remains queued:",data.error||response.status);}catch(error){console.warn("Partner push dispatch deferred:",error);}
+ try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-delivery-partner-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error||data.success===false||Number(data.failed||0)>0)console.warn("Delivery partner push remains queued:",data.error||data.message||("events failed: "+Number(data.failed||0))||response.status);}catch(error){console.warn("Partner push dispatch deferred:",error);}
 }
 function mshFirebaseReady(){
  return Object.values(MSH_FIREBASE_CONFIG).every(v=>typeof v==="string"&&!v.startsWith("REPLACE_"))&&
