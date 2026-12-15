@@ -781,7 +781,7 @@ async function submitComplaint(e){
  if(!mshCustomerSession?.accessToken){authScreen('signin','account');alert('Delivery Partner আবেদন করতে প্রথমে Customer Account দিয়ে Sign In করুন।');return;}
  if(customerUser?.role!=='customer'){alert('এই অ্যাকাউন্ট দিয়ে নতুন আবেদন করা যাবে না।');return;}
  let v=document.getElementById('view');
- v.innerHTML='<div class="section">ডেলিভারি পার্টনার আবেদন</div><div class="notice">প্রথমে Customer Account দিয়ে Sign In করুন। Admin যাচাই করে অনুমোদন দিলে একই অ্যাকাউন্ট Delivery Partner হিসেবে ব্যবহার করতে পারবেন।</div><form class="panel" onsubmit="submitDeliveryApplication(event)"><label>যানবাহনের ধরন</label><select class="field" name="vehicle" required><option value="">নির্বাচন করুন</option><option>সাইকেল</option><option>মোটরবাইক</option><option>স্কুটার</option><option>হেঁটে</option><option>অন্যান্য</option></select><label>যানবাহনের রেজিস্ট্রেশন নম্বর (যেখানে প্রযোজ্য)</label><input class="field" name="registration" minlength="3" maxlength="30" required><button type="submit">আবেদন জমা দিন</button><div class="muted" id="deliveryApplyStatus"></div></form>';
+ v.innerHTML='<div class="section">ডেলিভারি পার্টনার আবেদন</div><div class="notice">প্রথমে Customer Account দিয়ে Sign In করুন। Admin যাচাই করে অনুমোদন দিলে একই অ্যাকাউন্ট Delivery Partner হিসেবে ব্যবহার করতে পারবেন।</div><form class="panel" onsubmit="submitDeliveryApplication(event)"><label>আবেদনকারীর ইমেল</label><input class="field" type="email" value="' + mshEscape(mshCustomerSession.user.email||"") + ' + '" readonly><div class="muted">আপনার এই Customer Account-এর ইমেল দিয়েই আবেদন জমা হবে।</div><label>পুরো নাম</label><input class="field" name="full_name" maxlength="100" value="' + mshEscape(customerUser?.name||mshCustomerSession.user.user_metadata?.full_name||"") + ' + '" required><label>যানবাহনের ধরন</label><select class="field" name="vehicle" required><option value="">নির্বাচন করুন</option><option>সাইকেল</option><option>মোটরবাইক</option><option>স্কুটার</option><option>হেঁটে</option><option>অন্যান্য</option></select><label>যানবাহনের রেজিস্ট্রেশন নম্বর (ঐচ্ছিক)</label><input class="field" name="registration" maxlength="30" placeholder="প্রযোজ্য হলে লিখুন; না থাকলে ফাঁকা রাখুন"><label>আপনার ডেলিভারি এলাকা</label><input class="field" name="area" maxlength="200" placeholder="যেমন: Howrah, Uluberia" required><button type="submit">আবেদন জমা দিন</button><div class="muted" id="deliveryApplyStatus"></div></form>';
 }
 async function submitDeliveryApplication(e){
  e.preventDefault();
@@ -789,7 +789,7 @@ async function submitDeliveryApplication(e){
  const f=new FormData(e.currentTarget),btn=e.currentTarget.querySelector('button[type="submit"]'),status=document.getElementById('deliveryApplyStatus');
  btn.disabled=true;btn.textContent='আবেদন জমা হচ্ছে…';
  try{
-  const result=await mshDeliveryRpc('delivery_partner_submit_application',{p_vehicle_type:String(f.get('vehicle')||''),p_vehicle_registration:String(f.get('registration')||'')});
+  const result=await mshDeliveryRpc('delivery_partner_submit_application',{p_full_name:String(f.get('full_name')||'').trim(),p_vehicle_type:String(f.get('vehicle')||''),p_vehicle_registration:String(f.get('registration')||''),p_preferred_delivery_area:String(f.get('area')||'').trim()});
   status.textContent='আবেদন সার্ভারে জমা হয়েছে। Admin যাচাইয়ের অপেক্ষায় থাকুন।';
   alert('Delivery Partner আবেদন সার্ভারে জমা হয়েছে।');
  }catch(err){status.textContent='আবেদন জমা হয়নি: '+err.message;}
