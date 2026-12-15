@@ -1,0 +1,146 @@
+# Monisha Shopping Hub — Persistent Project Handoff
+Last updated: 2026-12-15 (Asia/Kolkata)
+
+> **Purpose:** This file is the continuity record for future ChatGPT conversations. At the start of every new chat about this project, read this file first, then verify the live GitHub branch, latest commits, GitHub Actions and Staging Supabase state before continuing. Do not ask the user to repeat project history already recorded here. Update this file after every substantial work batch.
+
+## 1. Mandatory operating rules
+- User communicates in Bengali and has no coding experience. ChatGPT should do the coding/backend work; user uses Android Chrome only.
+- Do substantial related work in batches. Do not send repetitive progress messages or ask for tiny tests after each change. Give one consolidated update after meaningful work.
+- Do not claim a change is complete until verified.
+- **Never modify Production or the Main branch without explicit permission.**
+- Work only on GitHub branch `feature/supabase-admin-approval` and Supabase Staging project unless explicitly authorized otherwise.
+- Preserve existing app design/features and avoid destructive DB/schema changes.
+- COD first; online payments later. Free services first.
+- When the user says “করো”, continue the next unfinished project work from this handoff without asking them to restate it.
+
+## 2. Project and infrastructure
+- App: Monisha Shopping Hub, local multi-vendor e-commerce Android-first, Bengali + English.
+- GitHub: https://github.com/supercute5777-del/monisha-shopping-hub
+- Owner: `supercute5777-del`
+- Working branch: `feature/supabase-admin-approval` (Main branch must remain untouched).
+- Test Worker: `monisha-shopping-hub-test`
+- Test URL: https://monisha-shopping-hub-test.supercute5777.workers.dev/
+- Production Worker: `monisha-shopping-hub` — do not alter.
+- Cloudflare deployment is linked through GitHub Actions. Wrangler config serves assets from `./public`; inspect workflow asset preparation before assuming which source files are published.
+- Supabase Staging ref: `hagyetelvyadnuqtqxlr` (ACTIVE_HEALTHY).
+- Supabase Production ref: `ssmmwvzmrxmpvteamhgo` (ACTIVE_HEALTHY).
+- Old unused Supabase project: `ygjaagnbjapqrgrfgidf` (inactive).
+- Admin email: `supercute5777@gmail.com`.
+- Never put secrets, service-role keys, Firebase private keys, passwords, or Turnstile secret values in this file.
+
+## 3. Current GitHub state — verify live before continuing
+Branch: `feature/supabase-admin-approval`
+
+Recent commits:
+- `0047369e148c65f12da88c7a98fb0a653271b037`: corrected customer COD order submission message so it does not falsely claim auto-confirmation or a fixed delivery fee.
+- `2a84e2605f47a653d278ebe4bc3586ccb183a876`: attempted AVIF removal but introduced a malformed JS object literal; **this commit's validation failed**. It was subsequently corrected.
+- `080eb61d0c98565761525319241022afce6a2ee1`: fixed malformed image extension mappings; accepted image types aligned to JPEG/PNG/WebP. Both validation and Test Worker deployment completed successfully:
+  - Validation run `49499797853`: success.
+  - Test deployment run `49499797840`: success.
+- `f6f871f8318332d2f6f14c5d776ae962fa461e92`: added cleanup of uploaded product image if the legacy Manager product insert fails. At last check:
+  - Validation run `49500046794`: in progress.
+  - Test deployment run `49500046851`: in progress.
+- `04782304806901e15cd8b4eeec712a4edd68ba76`: corrected customer order timeline fallback. If order status is `placed`, show “দোকান ও Admin-এর সিদ্ধান্তের অপেক্ষায়”; otherwise show “এখনও কোনো ট্র্যাকিং আপডেট নেই।” At last check deployment run `49500080068` was queued. Check whether a validation run was created and inspect both latest workflow outcomes.
+
+**Important:** A successful deploy of the earlier commit does not mean the latest commit is deployed. Always query current branch head and latest Actions runs first.
+
+## 4. Recent frontend changes
+- Customer COD confirmation wording is truthful: order is submitted and awaits shop/Admin decision; final delivery fee/total are shown in order details.
+- Product image uploads accept JPEG, PNG and WebP only (not AVIF), max 5 MB.
+- Legacy Manager product upload now tracks uploaded image object path and attempts to delete the uploaded image if the product database insert fails, preventing orphaned Storage files.
+- Customer order tracking no longer displays a misleading “অর্ডার কনফার্ম হয়েছে” fallback for a newly placed order.
+
+## 5. App architecture and important files
+- `index.html`: Customer app and Manager app code (large single-page HTML/JS).
+- `admin.html`: Admin dashboard.
+- `delivery.html`: Delivery Partner app.
+- `production/public/index.html` and `production/public/admin.html`: older production snapshots; do not casually overwrite or assume they are deployed.
+- `scripts/validate_html_scripts.py`: inline JS validation.
+- Wrangler config: `wrangler.jsonc`, assets directory `./public`, binding `ASSETS`, `run_worker_first: true`.
+- GitHub Actions:
+  - `.github/workflows/validate.yml`
+  - `.github/workflows/deploy-test-worker.yml`
+
+## 6. Features and backend already present (Staging audit)
+Staging project `hagyetelvyadnuqtqxlr`:
+- 28 public tables audited; all had RLS enabled.
+- Views `public_guest_products` and `public_guest_shops` use security barrier and security invoker; anonymous guest catalogue reads worked.
+- Edge Functions active:
+  - `submit-shop-application` v2 (verify_jwt=false)
+  - `dispatch-delivery-partner-push` v2
+  - `test-customer-push` v6
+  - `claim-approved-shop` v3
+  - `dispatch-order-status-push` v2
+  - `dispatch-order-workflow-push` v1
+  - `decide-cod-order` v5
+- Storage buckets:
+  - `complaint-evidence`: private, max 5 MB, JPEG/PNG/WebP.
+  - `product-images`: public, max 5 MB, JPEG/PNG/WebP.
+- Complaint photo storage is restricted to the authenticated user's folder; owner/admin read access. Product image uploads restricted to the active approved shop manager's own shop.
+- Customer complaints support up to 3 photos, signed URL display, customer reply, and admin review.
+- Customer complaint RPCs:
+  - `customer_submit_complaint(p_complaint_type text,p_description text,p_order_id uuid default null,p_image_paths text[] default '{}')`
+  - `customer_reply_to_complaint(p_complaint_id uuid,p_message text,p_image_paths text[] default '{}')` (plus older 2-arg overload)
+  - `customer_list_own_complaints(p_limit integer default 50)`
+- Admin complaint RPCs:
+  - `admin_list_complaints(p_limit integer default 100)`
+  - `admin_review_complaint(p_complaint_id uuid,p_decision text,p_admin_note text default null)`
+  - Admin decisions accepted: `under_review`, `resolved`, `rejected`, `awaiting_response`.
+- Order creation RPC: `create_cod_order_with_location(...)`; validates active customer, name/phone/address/coordinates, and reserves stock at creation.
+- Manager 28-day sales RPC: `manager_get_28_day_sales()`; scopes to active approved manager's own shop.
+- Other important RPCs include `shop_decide_cod_order`, `admin_decide_cod_order`, `finalize_cod_order_decisions`, `delivery_partner_complete_with_otp`, `shop_complete_order_with_otp`, `partner_confirm_cod_cash_collected`, finance/payout RPCs.
+- Orders use column `order_status`, not `status`.
+- `finalize_cod_order_decisions` must not decrement stock a second time; stock is reserved by order creation.
+- The manager/admin COD decision RPCs are SECURITY DEFINER with internal role guards. Earlier direct authenticated EXECUTE grants were not found; do not blindly change grants. Inspect actual Edge Function/frontend call path first.
+- Push workflow Edge Function authenticates caller, checks active profile and access to order, reads pending/failed workflow events, then sends Firebase FCM. Event rows alone do not prove notifications were delivered.
+
+## 7. Existing UI flows and audit notes
+### Customer app
+- Customer auth/session stored in `msh_customer_auth`; customer order history reads live `orders` and `delivery_events`.
+- `placeOrder` calls `create_cod_order_with_location`, supports single-shop cart, validates UUID product IDs, customer session and location.
+- Customer complaints and photo uploads exist.
+- Push token registration and notification status UI exist. Previous user reported notification permission flow hanging; continue investigating only with actual logs/code evidence.
+- OTP for delivery is issued via `customer_issue_delivery_otp`.
+
+### Manager app
+- Backend Manager dashboard has product submission/list, order list/decision flow, payouts and 28-day earnings.
+- Product approval pending until Admin approves.
+- Manager profile/update options and older/local fallback manager flow coexist; inspect carefully before modifying.
+- Manager earnings uses `manager_get_28_day_sales`.
+- There are two product submission flows in `index.html`: a legacy form and newer backend form. The legacy form upload cleanup was just improved.
+
+### Admin app
+- `admin.html` has separate shop application and product approval areas, COD/orders, payouts/finance, complaints and delivery partner sections.
+- Complaint list renders up to 150 items and signed photo URLs; review action updates complaint status.
+- Finance/COD cash received and partner/shop payout functions exist.
+- Admin dashboard uses RPCs such as `admin_get_finance_summary`, `admin_get_partner_payouts`, `admin_get_cod_remittances`, `admin_get_shop_payouts`, `admin_list_complaints`, `admin_review_complaint`.
+
+### Delivery Partner app
+- Dashboard, availability, offer accept/decline, pickup, out-for-delivery, location update, delivery OTP completion, COD ledger and cash collection confirmation flows exist.
+
+## 8. Known outstanding work / risks
+- Continue end-to-end audit of Manager COD decision calls and Admin COD decision calls; confirm the frontend/Edge Function path actually works with current grants and RPCs. Do not patch grants without evidence.
+- Verify customer order history and status messages match the two-party decision workflow.
+- Investigate push notifications end-to-end (token registration, event creation, dispatch, FCM result, delivery status). Existing event rows are not sufficient proof.
+- Confirm manager product edit flow, profile/settings options, and all image upload paths work consistently.
+- Verify complaint thread/photo UI and Admin signed-photo rendering across customer/Admin views.
+- Inspect workflow `prepare public website assets` and ensure latest root files are what Test Worker publishes.
+- Security Advisor previously warned leaked password protection disabled; review Auth setting but do not change production.
+- SECURITY DEFINER authenticated execute warning affected many functions; do not indiscriminately revoke/change because internal role guards and app flows rely on them.
+- Staging data snapshot at audit: 3 orders (two delivered/paid, one processing/pending), 2 complaints, 4 customer push tokens, zero `order_push_outbox` and `order_push_deliveries`; `shop_payouts` zero and `shop_legacy_payouts` two. Re-query before using as current facts.
+- Earlier reports included SMS OTP not received and password reset email/link issues; investigate only when relevant to the active task.
+
+## 9. Next session startup checklist (must do before asking user anything)
+1. Read this file fully.
+2. Query GitHub branch head for `feature/supabase-admin-approval`; verify Main branch unchanged.
+3. Fetch latest commits and GitHub Actions runs for latest commit(s); inspect job logs if any failed.
+4. Confirm Test Worker deployment commit and whether latest commit is live.
+5. Re-check Staging Supabase schema/function signatures and Edge Function versions only as needed for the next task.
+6. Resume from **Section 8 outstanding work**, starting with COD decision execution path and push workflow. Do not repeat completed tasks.
+7. After each meaningful batch, update this file with commit SHA, workflow status, Staging changes, verified results, and next steps.
+
+## 10. User communication
+- Give one concise Bengali update after a meaningful batch.
+- Avoid narrating every tiny action.
+- Do not ask the user to test until the related code work is complete and a consolidated test pass is ready.
+- If a user test is truly needed, give one grouped checklist with exact links and steps.
