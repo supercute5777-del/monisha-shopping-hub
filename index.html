@@ -296,6 +296,8 @@ async function mshSetCustomerSession(auth){
  const profile=rows[0];
  if(profile.app_role!=='customer'&&profile.app_role!=='delivery_partner')throw new Error('এই ইমেলটি '+profile.app_role+' অ্যাকাউন্ট। Customer Checkout-এর জন্য আলাদা সক্রিয় Customer Account দিয়ে Sign In করুন।');
  if(profile.account_status!=='active')throw new Error('এই অ্যাকাউন্টটি সক্রিয় নয়। Admin-এর সঙ্গে যোগাযোগ করুন।');
+ let previousCustomerId=customerUser?.id||null;try{previousCustomerId=previousCustomerId||JSON.parse(localStorage.getItem('msh_customer')||'null')?.id||null;}catch(e){}
+ if(previousCustomerId&&previousCustomerId!==profile.id){cart={};save();}
  mshCustomerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
  localStorage.setItem('msh_customer_auth',JSON.stringify({refresh_token:auth.refresh_token}));
  if(profile.app_role==='customer'){
@@ -314,7 +316,7 @@ async function mshRestoreCustomerSession(){
   const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
   const auth=await response.json().catch(()=>({}));if(!response.ok)throw new Error(auth.message||'Session expired');
   await mshSetCustomerSession(auth);if(tab==='orders')loadCustomerOrders();if(tab==='account')render();if(tab==='delivery')renderDelivery();
- }catch(err){localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');customerUser=null;deliveryUser=null;console.warn('Customer session restore:',err.message);}
+ }catch(err){localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');customerUser=null;deliveryUser=null;cart={};save();console.warn('Customer session restore:',err.message);}
 }
 
 // Firebase Web Push configuration. Replace these placeholders only after creating the Firebase Web App.
@@ -544,7 +546,7 @@ async function loadCustomerOrders(loadMore=false){
 
 async function customerLogout(){
  try{if(mshCustomerSession?.accessToken)await fetch(MSH_SUPABASE_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken}});}catch(e){}
- mshCustomerSession=null;customerUser=null;deliveryUser=null;localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');localStorage.removeItem('msh_delivery_mode');mshDeliveryMode='delivery';go('account');
+ cart={};save();mshCustomerSession=null;customerUser=null;deliveryUser=null;localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');localStorage.removeItem('msh_delivery_mode');mshDeliveryMode='delivery';go('account');
 }
 function managerSetup(i){let a=applications[i];if(!a||a.status!=='অনুমোদিত — দোকান ম্যানেজার অ্যাক্সেস'){alert('Admin অনুমোদনের পরই ম্যানেজার অ্যাকাউন্ট তৈরি করা যাবে।');return;}if(!a.agreementAccepted){if(!confirm('Shopkeeper Agreement v'+SHOP_AGREEMENT_VERSION+' পড়েছি ও সম্মত। আসল/নিরাপদ পণ্য, সঠিক বিবরণ, বৈধ লাইসেন্স, অভিযোগ তদন্ত, আইনসম্মত রিফান্ড এবং গ্রাহকের তথ্যের গোপনীয়তার শর্ত মানতে সম্মত?'))return;a.agreementAccepted=true;a.agreementVersion=SHOP_AGREEMENT_VERSION;a.agreementAcceptedAt=new Date().toISOString();audit('shopkeeper_agreement_accepted',a.shop);save();}let phone=prompt('দোকান ম্যানেজারের মোবাইল নম্বর দিন (১০ সংখ্যা)');if(!phone)return;if(!/^\\d{10}$/.test(phone)){alert('সঠিক ১০ সংখ্যার নম্বর দিন।');return;}let pass=prompt('ম্যানেজার অ্যাকাউন্টের পাসওয়ার্ড তৈরি করুন (কমপক্ষে ৪ অক্ষর)');if(!pass||pass.length<4){alert('কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন।');return;}a.manager={phone,password:pass};save();alert('ম্যানেজার অ্যাকাউন্ট তৈরি হয়েছে। এখন সাইন ইন করতে পারবেন।');render()}
 function managerLogin(i){let a=applications[i];if(!a||a.status!=='অনুমোদিত — দোকান ম্যানেজার অ্যাক্সেস'){alert('দোকানটি এখনও অনুমোদিত নয়।');return;}if(!a.agreementAccepted){managerSetup(i);return;}if(!a.manager){managerSetup(i);return;}let phone=prompt('ম্যানেজার মোবাইল নম্বর'),pass=prompt('পাসওয়ার্ড');if(phone===a.manager.phone&&pass===a.manager.password){managerUser={appIndex:i,phone};localStorage.setItem('msh_manager',JSON.stringify(managerUser));openManager(i)}else alert('লগইন তথ্য সঠিক নয়।')}
@@ -1345,13 +1347,17 @@ async function mshLoadManagerCodOrders(loadMore=false){
    button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';
    try{
     await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});
-    await mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken);
-    await mshDispatchOrderWorkflowPush(button.dataset.packOrder,mshManagerSession?.accessToken);
-    const partnerPush=await mshDispatchDeliveryPartnerPush(button.dataset.packOrder,mshManagerSession?.accessToken);
-    alert(partnerPush?.ok
-     ?'প্যাকিং সম্পন্ন। যোগ্য Online Delivery Partner-দের Push Notification পাঠানো হয়েছে।'
-     :'প্যাকিং সম্পন্ন এবং Offer সার্ভারে তৈরি হয়েছে। তবে Push Notification পাঠানো নিশ্চিত হয়নি; Delivery Partner Dashboard-এ Offer দেখা যাবে।');
+    const pushResults=await Promise.allSettled([
+     mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken),
+     mshDispatchOrderWorkflowPush(button.dataset.packOrder,mshManagerSession?.accessToken),
+     mshDispatchDeliveryPartnerPush(button.dataset.packOrder,mshManagerSession?.accessToken)
+    ]);
+    const partnerPush=pushResults[2].status==='fulfilled'?pushResults[2].value:null;
+    const anyPushFailed=pushResults.some(item=>item.status==='rejected');
     await mshLoadManagerCodOrders();
+    alert(partnerPush?.ok&&!anyPushFailed
+     ?'প্যাকিং সম্পন্ন। যোগ্য Online Delivery Partner-দের Push Notification পাঠানো হয়েছে।'
+     :'প্যাকিং সম্পন্ন হয়েছে। তবে একটি বা একাধিক Push Notification পাঠানো নিশ্চিত হয়নি; Delivery Partner Dashboard-এ Offer/অর্ডারের অবস্থা দেখা যাবে।');
    }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
   // Delivery Partner owns pickup, delivery OTP and COD collection; Shop Manager cannot self-deliver.
