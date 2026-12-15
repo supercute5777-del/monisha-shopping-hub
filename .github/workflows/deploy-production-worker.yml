@@ -27,6 +27,19 @@ jobs:
         with:
           node-version: 22
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate app before production deployment
+        run: python scripts/validate_html_scripts.py
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Deploy isolated Production Worker
         run: npx wrangler@4 deploy --config production/wrangler.jsonc
         env:
