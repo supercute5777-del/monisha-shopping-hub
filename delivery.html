@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5b3cc4"><title>Delivery Partner — Monisha Shopping Hub</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js" defer></script>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5b3cc4"><title>Delivery Partner — Monisha Shopping Hub</title><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js" defer></script>
 <style>
 :root{--p:#5b3cc4;--ink:#201b2e;--muted:#716b7d;--bg:#f6f4fb;--line:#e9e4f2}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,'Noto Sans Bengali',sans-serif}main{max-width:720px;margin:auto;padding:16px 14px 40px}.head{background:linear-gradient(135deg,#5134b5,#8568e8);color:#fff;padding:20px;border-radius:18px}h1{font-size:21px;margin:0}.muted{color:var(--muted);font-size:13px}.panel,.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;margin:12px 0}input,select,button{font:inherit}input,select{display:block;width:100%;min-height:50px;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:7px 0 16px;background:#fff;color:var(--ink)}label{display:block;font-weight:600;margin-top:12px}input:focus,select:focus{outline:2px solid #b9a9f0;border-color:var(--p)}button{border:0;border-radius:10px;padding:10px 13px;background:var(--p);color:white;font-weight:650}button.alt{background:white;color:var(--p);border:1px solid #d8cef6}button:disabled{opacity:.5}.hidden{display:none}.status{background:#f0ebfb;padding:10px;border-radius:9px;margin:10px 0;white-space:pre-wrap;font-size:13px}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:#f7f4ff;border-radius:12px;padding:13px}.stat b{display:block;font-size:22px}.tag{font-size:12px;background:#f0ebfb;padding:4px 8px;border-radius:30px}
 
@@ -257,7 +257,26 @@ label{display:block;font-weight:650;margin:10px 0 5px}h2{font-size:18px!importan
 <h2>📨 Delivery Offers</h2><div id="offers"></div><h2>📦 আমার Assigned Orders</h2><div id="assigned"></div><h2>💵 COD নগদ হিসাব — Main Admin-কে জমা</h2><p class="muted">গ্রাহকের কাছ থেকে COD টাকা বাস্তবে হাতে পাওয়ার পরই “Cash পেয়েছি” চাপুন। Main Admin টাকা বুঝে পেলে আলাদাভাবে যাচাই করবেন।</p><div id="codCashLedger"></div>
 <h2>💰 আয়ের হিসাব</h2><div id="payouts"></div></div></section>
 </main><script>
-const client=window.supabase.createClient('https://hagyetelvyadnuqtqxlr.supabase.co','sb_publishable_skz5Lfz44okOgoKzI3GCtQ_9MPyL6su');
+(async function mshStartDeliveryApp(){
+ const status=document.getElementById("msg"),showStatus=m=>{if(status)status.textContent=m;};
+ showStatus("Supabase লাইব্রেরি লোড হচ্ছে…");
+ async function loadSdk(url){
+  await new Promise((resolve,reject)=>{
+   const script=document.createElement("script");let settled=false;
+   const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=null;script.onerror=null;fn(value);};
+   const timer=setTimeout(()=>{script.remove();finish(reject,new Error("সময় শেষ"));},9000);
+   script.src=url;script.async=true;script.onload=()=>finish(resolve);script.onerror=()=>finish(reject,new Error("লাইব্রেরি পাওয়া যায়নি"));document.head.appendChild(script);
+  });
+  if(!window.supabase?.createClient)throw new Error("Supabase SDK সঠিকভাবে লোড হয়নি");
+ }
+ try{
+  if(!window.supabase?.createClient){
+   try{await loadSdk("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");}
+   catch(firstError){showStatus("প্রথম সংযোগ ব্যর্থ; বিকল্প সার্ভার চেষ্টা হচ্ছে…");await loadSdk("https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js");}
+  }
+  const client=window.supabase.createClient("https://hagyetelvyadnuqtqxlr.supabase.co","sb_publishable_skz5Lfz44okOgoKzI3GCtQ_9MPyL6su",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  showStatus("Supabase সংযোগ যাচাই হচ্ছে…");
+
 const MSH_PARTNER_FIREBASE_CONFIG={apiKey:"AIzaSyBuAWtuIvrn6pmPVbmR6vjMnbnsdhnSHnw",authDomain:"monisha-shopping-hub.firebaseapp.com",projectId:"monisha-shopping-hub",storageBucket:"monisha-shopping-hub.firebasestorage.app",messagingSenderId:"931076129636",appId:"1:931076129636:web:2364c9042956776602b071"};
 const MSH_PARTNER_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
 let mshPartnerForegroundPushAttached=false;
@@ -402,4 +421,6 @@ async function load(){
 }
 client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN')render(session);if(event==='SIGNED_OUT')render(null)});
 boot();
+ }catch(error){showStatus("Supabase সংযোগ করা যায়নি। ইন্টারনেট পরীক্ষা করে Refresh করুন। বিস্তারিত: "+(error?.message||error));console.error("Delivery dashboard startup failed:",error);}
+})();
 </script></body></html>
