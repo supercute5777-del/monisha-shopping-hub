@@ -181,3 +181,26 @@ Staging project `hagyetelvyadnuqtqxlr`:
   - This is not an end-to-end success test: no fresh order with both decisions was available, and no real order was changed. Do not treat the older processing order as a safe test record or mutate it.
 - No change was made to Staging data in this follow-up audit. Production and Main remain untouched.
 - Next work: inspect customer order status rendering and Manager/Admin response handling against the actual RPC return shapes; review push token freshness and service worker display path. Then prepare one controlled end-to-end test using a newly created disposable Staging order and authorized test accounts, only when safe test identities/data are available. Do not use a real customer order.
+
+
+## 12. Customer tracking + COD push dispatch audit (2026-12-15)
+- Reviewed current customer order UI, Manager COD UI, Admin COD UI, firebase-messaging-sw.js, and push registration flow.
+- Found customer order cards fetched customer_confirmation_status but not the shop/Admin decision columns. Therefore the customer could not see the two separate decisions even though Manager/Admin panels had them.
+- Updated index.html to fetch shop_availability_decision and admin_order_decision, and show a Bengali decision summary on each customer order card:
+  - Shop availability decision.
+  - Admin confirmation/cancellation decision.
+  - Final customer confirmation state.
+  - Existing event timeline remains visible.
+- Found Admin COD decision handler invoked decide-cod-order (which itself dispatches the queued final-decision push) and then separately invoked both dispatch-order-status-push and dispatch-order-workflow-push. This could send redundant or contradictory notifications for the same decision.
+- Updated admin.html to rely on the authoritative decide-cod-order response and display its push state accurately (sent, waiting_for_second_decision, pending_no_registered_device, or queue pending) instead of launching two additional push dispatches.
+- Reviewed the service worker: it correctly handles notification clicks, displays data-only background FCM messages, and avoids duplicate display when a notification payload exists. Frontend foreground listener uses showNotification for data-only messages. Push registration requests permission, registers the root service worker, obtains a token with the VAPID key, and upserts it per customer/device.
+- No notification was sent and no live order/data was changed during this code audit.
+- Commits:
+  - 6369e1746f3373166d2eab7e0862f22d769bef2d: customer order tracking decision visibility.
+  - db4f898276286c813fc6b1f62ff949ce2ff00ca6: avoid duplicate Admin COD push dispatch.
+- Workflow status at handoff update:
+  - Validation run 49501900029 for customer UI commit: success.
+  - Test Worker deploy run 49501900031 for customer UI commit: in progress at last check.
+  - Validation run 49501918547 for latest Admin commit: in progress.
+  - Test Worker deploy run 49501918520 for latest Admin commit: in progress.
+- Next: wait for latest validation/deploy, inspect final deployment; continue push token freshness/FCM error handling review and Manager/Admin status messages. Then run a safe controlled staging-only order test if authorized test identities and a disposable test product are available. Do not mutate existing customer orders.
