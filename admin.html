@@ -360,7 +360,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
   <div class="msh-admin-stat"><span>দোকানদারকে Paid</span><b id="adminStatShopPaid">—</b></div>
   <div class="msh-admin-stat"><span>দোকানদারের পাওনা বাকি</span><b id="adminStatShopPending">—</b></div>
   <div class="msh-admin-stat"><span>Admin-এর কাছে COD জমা</span><b id="adminStatCodRemitted">—</b></div>
-  <div class="msh-admin-stat"><span>Admin-এর হাতে আনুমানিক নগদ</span><b id="adminStatCashOnHand">—</b></div>
+  <div class="msh-admin-stat"><span>Admin-এর হাতে আনুমানিক নগদ (সর্বমোট)</span><b id="adminStatCashOnHand">—</b></div>
   <div class="msh-admin-stat"><span>COD Cash জমা বাকি</span><b id="adminStatCodOutstanding">—</b></div>
   <div class="msh-admin-stat"><span>Delivered পণ্যের ক্রয়মূল্য</span><b id="adminStatProductCost">—</b></div>
   <div class="msh-admin-stat"><span>পণ্যের গ্রস মার্জিন</span><b id="adminStatProductMargin">—</b></div>
@@ -886,7 +886,7 @@ async function loadCodRemittances(){
  }).join('');
  box.querySelectorAll('[data-cod-received]').forEach(b=>b.onclick=async()=>{
   const item=rows.find(x=>x.id===b.dataset.codReceived);
-  if(!confirm('আপনি কি বাস্তবে Partner-এর কাছ থেকে সম্পূর্ণ ₹'+bn(item.amount_due)+' নগদ হাতে পেয়েছেন?'))return;
+  if(!confirm('আপনি কি বাস্তবে '+(item.collector_type==='shop'?'দোকানদারের':'Delivery Partner-এর')+' কাছ থেকে সম্পূর্ণ ₹'+bn(item.amount_due)+' নগদ হাতে পেয়েছেন?'))return;
   b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
   const {error}=await client.rpc('admin_confirm_cod_cash_received',{p_ledger_id:b.dataset.codReceived,p_amount:item.amount_due,p_reference:'Cash received by Main Admin'});
   if(error){say('Cash Received নিশ্চিত হয়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
