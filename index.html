@@ -1142,7 +1142,7 @@ function renderBackendManagerDashboard(){
  '<label>পণ্যের বিবরণ</label><textarea class="field" name="details" maxlength="2000" rows="3"></textarea>'+
  '<label><input type="checkbox" name="quality" required> পণ্যের ছবি, গুণমান, বিবরণ ও মূল্য সঠিক; নিষিদ্ধ বা নকল পণ্য নয়—আমি নিশ্চিত করছি।</label>'+
  '<button type="submit" style="width:100%;margin-top:12px">Admin অনুমোদনের জন্য পণ্য জমা দিন</button><div id="mshProductSubmitStatus" class="muted" role="status" style="margin-top:10px"></div></form>'+
- '<div class="section" id="mshRealProductList">আমার পণ্য</div><div id="mshRealProductRows" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+'<div class="section">💰 দোকানদারের পেমেন্ট ও হিসাব</div><div id="mshManagerShopPayouts" class="panel">পেমেন্টের হিসাব লোড হচ্ছে…</div>';
+ '<div class="section" id="mshRealProductList">আমার পণ্য</div><div id="mshRealProductRows" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+'<div class="section">💰 দোকানদারের পেমেন্ট ও হিসাব</div><div class="panel"><p class="muted">Admin পেমেন্ট করলে এই ডিভাইসে তাৎক্ষণিক Notification পেতে চালু করুন।</p><button type="button" class="small" onclick="mshEnableManagerPayoutPush()">🔔 পেমেন্ট Notification চালু করুন</button><div id="mshManagerPayoutPushStatus" class="muted" role="status" style="margin-top:8px"></div></div><div id="mshManagerShopPayouts" class="panel">পেমেন্টের হিসাব লোড হচ্ছে…</div>';
  mshLoadRealManagerProducts();
  mshLoadManagerShopPayouts();
 }
@@ -1181,6 +1181,28 @@ function mshOrderEventLabel(type){
  return labels[type]||String(type||'স্ট্যাটাস আপডেট').replaceAll('_',' ');
 }
 
+async function mshEnableManagerPayoutPush(){
+ const status=document.getElementById('mshManagerPayoutPushStatus');
+ const say=m=>{if(status)status.textContent=m;};
+ if(!managerUser?.id||!mshManagerSession?.accessToken){say('Manager Sign In প্রয়োজন।');return;}
+ if(!('Notification' in window)||!('serviceWorker' in navigator)){say('এই Browser-এ Push Notification সমর্থিত নয়।');return;}
+ if(!mshFirebaseReady()||!window.firebase?.messaging){say('Firebase Messaging প্রস্তুত নয়।');return;}
+ say('Notification অনুমতি ও ডিভাইস Token যাচাই হচ্ছে…');
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted'){say('Notification অনুমতি দেওয়া হয়নি।');return;}
+  const registration=await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  await navigator.serviceWorker.ready;
+  if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
+  const messaging=firebase.messaging();
+  if(typeof messaging.isSupported==='function'&&!await messaging.isSupported())throw new Error('এই ডিভাইসে Firebase Web Push সমর্থিত নয়।');
+  mshAttachForegroundPushListener();
+  const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
+  if(!token)throw new Error('Firebase Push Token পাওয়া যায়নি।');
+  await mshManagerApi('/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({customer_id:managerUser.id,fcm_token:token,device_label:('Manager · '+(navigator.userAgent||'Android browser')).slice(0,180),updated_at:new Date().toISOString()})});
+  say('🟢 Manager পেমেন্ট Notification এই ডিভাইসে চালু হয়েছে।');
+ }catch(error){say('🔴 Notification চালু হয়নি: '+(error.message||error));}
+}
 async function mshLoadManagerShopPayouts(){
  const box=document.getElementById('mshManagerShopPayouts');if(!box||!mshManagerSession?.accessToken)return;
  box.textContent='দোকানদারের পেমেন্টের হিসাব লোড হচ্ছে…';
