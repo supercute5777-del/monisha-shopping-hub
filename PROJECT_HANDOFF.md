@@ -1,5 +1,5 @@
 # Monisha Shopping Hub — Persistent Project Handoff
-Last updated: 2026-12-15 (Asia/Kolkata)
+Last updated: 2026-12-15 (Asia/Kolkata) — COD decision workflow audit
 
 > **Purpose:** This file is the continuity record for future ChatGPT conversations. At the start of every new chat about this project, read this file first, then verify the live GitHub branch, latest commits, GitHub Actions and Staging Supabase state before continuing. Do not ask the user to repeat project history already recorded here. Update this file after every substantial work batch.
 
@@ -43,6 +43,22 @@ Recent commits:
 - `04782304806901e15cd8b4eeec712a4edd68ba76`: corrected customer order timeline fallback. If order status is `placed`, show “দোকান ও Admin-এর সিদ্ধান্তের অপেক্ষায়”; otherwise show “এখনও কোনো ট্র্যাকিং আপডেট নেই।” At last check deployment run `49500080068` was queued. Check whether a validation run was created and inspect both latest workflow outcomes.
 
 **Important:** A successful deploy of the earlier commit does not mean the latest commit is deployed. Always query current branch head and latest Actions runs first.
+
+## 3A. Latest COD decision workflow work (2026-12-15)
+- Found that the Staging COD decision RPCs `shop_decide_cod_order(uuid,text)` and `admin_decide_cod_order(uuid,text,numeric)` were not executable by the `authenticated` role, although the authenticated `decide-cod-order` Edge Function calls them using the caller JWT. This would block legitimate decisions.
+- Applied Staging migration `grant_guarded_cod_decision_rpcs` granting EXECUTE only on those two guarded SECURITY DEFINER functions to `authenticated`. Both functions validate caller identity and role internally. Confirmed:
+  - authenticated EXECUTE: true for both decision RPCs.
+  - anon EXECUTE: false for both.
+  - `finalize_cod_order_decisions` remains not executable by authenticated or anon directly.
+- Added matching repository migration: `supabase/migrations/202612150001_grant_guarded_cod_decision_rpcs.sql`.
+- Connected Manager COD order cards to the authenticated `decide-cod-order` Edge Function. Manager can now choose “পণ্য আছে — গ্রহণ করুন” or “পণ্য নেই — বাতিল করুন” on a newly placed order; backend enforces shop ownership and manager role. Manager order query now fetches the decision fields.
+- Connected Admin COD order cards to the existing Admin decision function. Admin can now Confirm (enter delivery fee) or Cancel a newly placed order; backend verifies Admin role.
+- Latest frontend commits:
+  - `e9fd2496874d875b56ab701c994a624aa976b461`: Manager COD decision UI and Edge Function call.
+  - `a7a07580bdd4aa78ee36c5b500e581a74038912c`: Admin COD decision buttons and handlers.
+  - `a912687929eca96b0b25847545eea57c5cd4fee7`: checked-in Staging grant migration SQL.
+- Workflow run status at handoff update: validation and Test Worker deployment for Admin commit `a7a07580...` were still in progress; newer commits will have new runs. Recheck latest head and runs before reporting success.
+- No live customer/shop decision was submitted; no real order was modified. Staging schema permission migration only; Production untouched.
 
 ## 4. Recent frontend changes
 - Customer COD confirmation wording is truthful: order is submitted and awaits shop/Admin decision; final delivery fee/total are shown in order details.
