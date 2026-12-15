@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#5b3cc4">
 <title>Monisha Shopping Hub — Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js" defer></script>
 <style>
 :root{--p:#5b3cc4;--ink:#201b2e;--muted:#716b7d;--bg:#f6f4fb;--line:#e9e4f2}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,'Noto Sans Bengali',sans-serif}
@@ -304,6 +306,12 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 <button class="secondary" data-admin-tab="codRemit">💵 COD Cash জমা</button>
 <button class="secondary" data-admin-tab="complaints">🆘 অভিযোগ</button>
 </nav>
+<section class="panel" id="adminPushPanel">
+ <h2>🔔 Admin Notification</h2>
+ <p class="muted">এই ডিভাইসে নতুন অর্ডার ও অর্ডারের গুরুত্বপূর্ণ আপডেট পেতে Notification চালু করুন।</p>
+ <button type="button" id="adminEnablePush" class="secondary">এই ডিভাইসে Notification চালু করুন</button>
+ <div class="muted" id="adminPushStatus" role="status">Notification-এর অবস্থা যাচাই করা হচ্ছে…</div>
+</section>
 <section id="adminTabShops">
 <div class="row"><h2>⏳ নতুন দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div><div id="applications"></div>
 <div class="row"><h3>📁 পূর্বের সিদ্ধান্ত হওয়া আবেদন</h3><span id="reviewedCount" class="tag">০টি</span></div><div id="reviewedApplications"></div>
@@ -357,6 +365,38 @@ const SUPABASE_URL='https://hagyetelvyadnuqtqxlr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_skz5Lfz44okOgoKzI3GCtQ_9MPyL6su';
 const ADMIN_RECOVERY_REDIRECT='https://monisha-shopping-hub-test.supercute5777.workers.dev/admin.html';
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const MSH_ADMIN_FIREBASE_CONFIG={apiKey:"AIzaSyBuAWtuIvrn6pmPVbmR6vjMnbnsdhnSHnw",authDomain:"monisha-shopping-hub.firebaseapp.com",projectId:"monisha-shopping-hub",storageBucket:"monisha-shopping-hub.firebasestorage.app",messagingSenderId:"931076129636",appId:"1:931076129636:web:2364c9042956776602b071"};
+const MSH_ADMIN_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
+async function adminEnablePush(){
+ const status=$('adminPushStatus'),button=$('adminEnablePush');
+ const say=m=>{if(status)status.textContent=m;};
+ const {data,error}=await client.auth.getSession();
+ const session=data?.session;
+ if(error||!session?.access_token){say('Admin সেশন পাওয়া যায়নি। আবার Sign In করুন।');return;}
+ if(!('Notification' in window)||!('serviceWorker' in navigator)){say('এই Browser-এ Web Push সমর্থিত নয়।');return;}
+ if(!window.firebase?.messaging){say('Firebase Messaging লোড হয়নি। পেজ Refresh করে আবার চেষ্টা করুন।');return;}
+ if(button)button.disabled=true;
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')throw new Error('Browser Notification অনুমতি দেওয়া হয়নি। Chrome Site Settings থেকে Allow করুন।');
+  const registration=await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  await navigator.serviceWorker.ready;
+  if(!firebase.apps.length)firebase.initializeApp(MSH_ADMIN_FIREBASE_CONFIG);
+  const messaging=firebase.messaging();
+  if(typeof messaging.isSupported==='function'&&!await messaging.isSupported())throw new Error('এই ডিভাইসে Firebase Web Push সমর্থিত নয়।');
+  const token=await messaging.getToken({vapidKey:MSH_ADMIN_VAPID_KEY,serviceWorkerRegistration:registration});
+  if(!token)throw new Error('Firebase Push Token পাওয়া যায়নি।');
+  const response=await fetch(SUPABASE_URL+'/rest/v1/customer_push_tokens?on_conflict=fcm_token',{
+   method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
+   body:JSON.stringify({customer_id:session.user.id,fcm_token:token,device_label:('Admin · '+(navigator.userAgent||'Browser')).slice(0,180),updated_at:new Date().toISOString()})
+  });
+  if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(d.message||d.details||'Push Token সংরক্ষণ হয়নি (HTTP '+response.status+')');}
+  say('🟢 Admin Notification এই ডিভাইসে চালু হয়েছে।');
+ }catch(err){say('Notification চালু হয়নি: '+(err.message||err));}
+ finally{if(button)button.disabled=false;}
+}
+$('adminEnablePush')?.addEventListener('click',adminEnablePush);
+
 const $=id=>document.getElementById(id);
 function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
