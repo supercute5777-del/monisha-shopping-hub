@@ -576,7 +576,7 @@ else if(tab==='account'){
  } else if(deliveryUser?.id){
   body=`<div class="panel"><div class="row"><div><b>স্বাগতম, ${mshEscape(deliveryUser.name||'Delivery Partner')}</b><div class="muted">${mshEscape(deliveryUser.email||'')}</div></div><span class="tag">ডেলিভারি পার্টনার</span></div><p class="muted">আপনার জন্য দুটি আলাদা Mode আছে। Customer Mode-এ নিজের কেনাকাটা ও অর্ডার করতে পারবেন। Delivery Mode-এ ডেলিভারির কাজ করবেন।</p><div class="tiles"><button class="tile" onclick="mshSwitchDeliveryMode('customer')"><span>🛍️</span><b>Customer Mode</b><small>পণ্য দেখুন ও নিজের অর্ডার দিন</small></button><button class="tile" onclick="mshSwitchDeliveryMode('delivery')"><span>🚴</span><b>Delivery Partner Mode</b><small>ডেলিভারি অফার ও Assigned Order</small></button><button class="tile" onclick="setCustomerAccountSection('notifications')"><span>🔔</span><b>নোটিফিকেশন</b><small>এই ডিভাইসে Push চালু / বন্ধ করুন</small></button></div><button class="small outline" onclick="customerLogout()">সাইন আউট</button></div>`;
  } else if(!customerUser){
-  body=`<div class="panel"><div class="section">গ্রাহক অ্যাকাউন্ট</div><p class="muted">অর্ডার করার সময় সাইন ইন করতে হবে। আগে থেকে অ্যাকাউন্ট থাকলে Sign In করুন; নতুন অ্যাকাউন্ট না থাকলেই শুধু Sign Up করুন।</p><button onclick="authScreen('signin','account')">সাইন ইন</button> <button class="outline" onclick="authScreen('signup','account')">সাইন আপ</button></div>`;
+  body=`<div class="panel"><div class="section">গ্রাহক অ্যাকাউন্ট</div><p class="muted">অর্ডার করার সময় সাইন ইন করতে হবে। আগে থেকে অ্যাকাউন্ট থাকলে Sign In করুন; নতুন অ্যাকাউন্ট না থাকলেই শুধু Sign Up করুন।</p><button onclick="authScreen('signin','account')">সাইন ইন</button> <button class="outline" onclick="authScreen('signup','account')">সাইন আপ</button><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><button class="small outline" onclick="deliveryApplyForm()">🚴 ডেলিভারি পার্টনার আবেদন</button><p class="muted">নতুন আবেদন করতে নিজের Customer Account দিয়ে Sign In করুন।</p></div>`;
  } else if(customerAccountSection==='overview'){
   body=`<div class="panel"><div class="row"><div><b>স্বাগতম, ${mshEscape(customerUser.name||'গ্রাহক')}</b><div class="muted">${mshEscape(customerUser.phone||'')}</div></div><span class="tag">গ্রাহক</span></div><div class="notice">আপনার প্রয়োজনীয় পরিষেবা আলাদা বিভাগে সাজানো হয়েছে। যে বিভাগটি দেখতে চান সেটি খুলুন।</div></div>
   <div class="section">আমার পরিষেবা</div><div class="tiles">
@@ -784,7 +784,7 @@ async function submitComplaint(e){
  finally{button.disabled=false;button.textContent='অভিযোগ ও ছবি Admin-কে পাঠান';}
 }function resolveComplaint(i){if(!complaints[i])return;complaints[i].status='সমাধান করা হয়েছে';save();render()}function approve(i){if(!applications[i])return;applications[i].status='অনুমোদিত — দোকান ম্যানেজার অ্যাক্সেস';save();render()}function reject(i){if(!applications[i])return;applications[i].status='ডেমো বাতিল';save();render()}function deliveryApplyForm(){
  if(!mshCustomerSession?.accessToken){authScreen('signin','account');alert('Delivery Partner আবেদন করতে প্রথমে Customer Account দিয়ে Sign In করুন।');return;}
- if(customerUser?.role!=='customer'){alert('এই অ্যাকাউন্ট দিয়ে নতুন আবেদন করা যাবে না।');return;}
+ if(!['customer','delivery_partner'].includes(customerUser?.role)){alert('এই অ্যাকাউন্ট দিয়ে নতুন আবেদন করা যাবে না।');return;}
  const v=document.getElementById('view');
  const email=mshEscape(mshCustomerSession.user.email||'');
  const fullName=mshEscape(customerUser?.name||mshCustomerSession.user.user_metadata?.full_name||'');
@@ -794,9 +794,9 @@ async function submitComplaint(e){
  <label>আবেদনকারীর ইমেল</label><input class="field" type="email" value="${email}" readonly>
  <div class="muted">আপনার এই Customer Account-এর ইমেল দিয়েই আবেদন জমা হবে।</div>
  <label>পুরো নাম</label><input class="field" name="full_name" maxlength="100" value="${fullName}" required>
- <label>যানবাহনের ধরন</label><select class="field" name="vehicle" required><option value="">নির্বাচন করুন</option><option>সাইকেল</option><option>মোটরবাইক</option><option>স্কুটার</option><option>হেঁটে</option><option>অন্যান্য</option></select>
+ <label>যানবাহনের ধরন</label><select class="field" name="vehicle" required><option value="">যানবাহন বেছে নিন</option><option>মোটরবাইক</option><option>সাইকেল</option><option>টোটো</option><option>মেশিনভ্যান</option><option>ভ্যান</option><option>অন্যান্য</option></select>
  <label>যানবাহনের রেজিস্ট্রেশন নম্বর (ঐচ্ছিক)</label><input class="field" name="registration" maxlength="30" placeholder="প্রযোজ্য হলে লিখুন; না থাকলে ফাঁকা রাখুন">
- <label>আপনার ডেলিভারি এলাকা</label><input class="field" name="area" maxlength="200" placeholder="যেমন: Howrah, Uluberia" required>
+ <label>আপনার ডেলিভারি এলাকা</label><input class="field" name="area" maxlength="200" placeholder="যেমন: রাক্ষসখালী, Uluberia" required>
  <button type="submit">আবেদন জমা দিন</button><div class="muted" id="deliveryApplyStatus"></div></form>`;
 }
 async function submitDeliveryApplication(e){
