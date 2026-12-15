@@ -233,3 +233,26 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - GitHub Actions for the two source commits: validation succeeded for both. Test Worker deployment runs were still in progress at the time of this note; recheck latest branch head and deployment before reporting the Test Worker as updated.
 - Production Supabase and Production Worker were not changed.
 - Next: continue review of COD push delivery records and FCM error classification in `decide-cod-order`, then Manager product editing/profile settings and complaint evidence UI. Do not create or mutate a live order for testing.
+
+
+## 15. Manager product editing + COD invalid-token cleanup (2026-12-15)
+- Added Staging migration `manager_update_product_guarded_rpc` and checked-in file `supabase/migrations/202612150002_manager_update_product_guarded_rpc.sql`.
+- RPC `public.manager_update_product(uuid,text,text,text,numeric,numeric,integer,text[])`:
+  - Requires authenticated active Shop Manager profile.
+  - Requires the product to belong to a shop owned by the caller and still approved.
+  - Validates name, description/category lengths, positive cost/selling prices, and non-negative stock.
+  - Updates only product fields; if any product content changes, resets `approval_status='pending'` and clears the old Admin note so the changed product must be reviewed again.
+  - Optional new image array; omitted/null preserves existing image URLs.
+  - EXECUTE granted only to authenticated (and postgres owner); verified anon EXECUTE=false and authenticated EXECUTE=true.
+- Added Manager product edit controls to `index.html`: edit name, category, cost, selling price, stock, description, optional new JPG/PNG/WebP image (5 MB max). New images are uploaded to the existing shop-scoped product-images path; if the RPC fails, the just-uploaded image is cleaned up. The editor explains that edited products return to Admin review.
+- No existing product was edited or test-updated. Staging currently has 1 product row; it remains unchanged.
+- Updated `decide-cod-order` to recognize only FCM structured `error.details[].errorCode === 'UNREGISTERED'`, delete only the exact token row guarded by delivery token id, customer id, and exact token, and record that the device notification was not delivered. Generic errors are not treated as invalid tokens.
+- Deployed Staging `decide-cod-order` ACTIVE v6, verify_jwt=true.
+- Relevant commits:
+  - `54e6ee1619e72f05b5a5e13e6190ac4fa056f626e`: initial Manager product editor.
+  - `1713882039b0960a51080c065da8155dd7859db3`: fixed editor status selector.
+  - `32a490d0204e58ec67d76a223289776b1986d974`: COD FCM invalid-token handling.
+  - `98dcefef2f34dd3ec423b12712da6b0a93e60aa5`: migration file.
+- Latest commits trigger GitHub Validation and Test Worker deploy. Recheck latest branch head and both Actions before stating deployment is complete.
+- Production Supabase and Production Worker remain unchanged. No live orders, product records, or push tokens were modified; no FCM push was sent.
+- Next: review complaint photo evidence rendering and Admin/Manager complaint reply flow; inspect Admin complaint page and storage access policies. Then run grouped validation and one safe Manager product edit test only when a disposable Staging product is authorized/available. Do not use the sole existing product row for a test.
