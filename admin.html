@@ -759,9 +759,9 @@ async function adminDecideCodOrder(id,decision){
  const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',order_id:id,decision,delivery_fee:fee}});
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
  if(data?.error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+data.error);return;}
- const pushed=await client.functions.invoke('dispatch-order-status-push',{body:{order_id:id}});
- const workflowPush=await client.functions.invoke('dispatch-order-workflow-push',{body:{order_id:id}});
- say('Admin সিদ্ধান্ত সংরক্ষিত। '+(pushed.error||workflowPush.error||pushed.data?.success===false||workflowPush.data?.success===false?'Notification Queue-তে অপেক্ষমাণ; পরে আবার পাঠানো যাবে।':'Status Notification পাঠানোর চেষ্টা সম্পন্ন।'));
+ const pushState=data?.push||'অবস্থা পাওয়া যায়নি';
+ const pushMessage=pushState==='sent'?'গ্রাহকের Push Notification Firebase-এ পাঠানো হয়েছে।':pushState==='waiting_for_second_decision'?'সিদ্ধান্ত সংরক্ষিত। অন্য পক্ষের সিদ্ধান্তের অপেক্ষায়; এখনো গ্রাহক Notification পাঠানো হয়নি।':pushState==='pending_no_registered_device'?'সিদ্ধান্ত সংরক্ষিত, কিন্তু গ্রাহকের কোনো নিবন্ধিত Push ডিভাইস পাওয়া যায়নি।':pushState==='queued_but_not_dispatched'?'সিদ্ধান্ত সংরক্ষিত; Notification Queue তৈরি হয়েছে, পাঠানো সম্পূর্ণ হয়নি।':'Notification অবস্থা: '+pushState+'.';
+ say('Admin সিদ্ধান্ত সংরক্ষিত। '+pushMessage);
  await loadCodOrders();
 }
 
