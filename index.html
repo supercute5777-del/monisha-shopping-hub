@@ -633,13 +633,14 @@ function viewPendingProduct(i){let x=pendingProducts[i];if(!x)return;let v=docum
  let n=Object.values(cart).reduce((a,b)=>a+b,0);if(!n)return;
  if(!customerUser||!mshCustomerSession?.accessToken){authScreen('signin','cart');return;}
  const v=document.getElementById('view');
- v.innerHTML='<div class="section">ডেলিভারি ঠিকানা</div><div class="notice">গ্রাম ও ল্যান্ডমার্ক লিখুন। নিজের ডেলিভারি ঠিকানা বা মানচিত্রের লোকেশন নিজে দিতে পারবেন। বেঙ্গালুরুতে থাকলেও পাথরপ্রতিমার ঠিকানা দিতে পারবেন।</div>'+
+ let savedAddress={};try{savedAddress=JSON.parse(localStorage.getItem('msh_customer_address_'+customerUser.id)||'{}')||{};}catch(e){savedAddress={};}
+ v.innerHTML='<div class="section">ডেলিভারি ঠিকানা</div><div class="notice">গ্রাম ও ল্যান্ডমার্ক লিখুন। নিজের ডেলিভারি ঠিকানা বা মানচিত্রের লোকেশন নিজে দিতে পারবেন। বেঙ্গালুরুতে থাকলেও পাথরপ্রতিমার ঠিকানা দিতে পারবেন। আপনার এই Customer Account-এর শেষ ব্যবহৃত ঠিকানা এই ডিভাইসে স্বয়ংক্রিয়ভাবে বসানো হবে; প্রয়োজন হলে বদলে নিন।</div>'+
  '<form class="panel" onsubmit="placeOrder(event)"><label>গ্রাহকের নাম</label><input class="field" name="name" value="'+mshEscape(customerUser.name||'')+'" required>'+
  '<label>যোগাযোগ নম্বর</label><input class="field" name="phone" type="tel" inputmode="tel" value="'+mshEscape(customerUser.phone||'')+'" required placeholder="যে নম্বরে ডেলিভারির সময় যোগাযোগ করা যাবে">'+
- '<label>গ্রামের নাম</label><input class="field" name="village" required placeholder="আপনার গ্রামের নাম">'+
- '<label>ল্যান্ডমার্ক / ডেলিভারি পয়েন্ট</label><input class="field" name="landmark" required placeholder="স্কুল, বাজার, ক্লাব, ঘাট বা রাস্তার মোড়">'+
- '<label>নিজের ঠিকানা / অতিরিক্ত নির্দেশ (ঐচ্ছিক)</label><textarea class="field" name="address" rows="3" placeholder="বাড়ি/পাড়া/রাস্তা বা ডেলিভারি পার্টনারের জন্য নির্দেশ লিখুন"></textarea>'+
- '<input type="hidden" name="lat"><input type="hidden" name="lng">'+
+ '<label>গ্রামের নাম</label><input class="field" name="village" value="'+mshEscape(savedAddress.village||'')+'" required placeholder="আপনার গ্রামের নাম">'+
+ '<label>ল্যান্ডমার্ক / ডেলিভারি পয়েন্ট</label><input class="field" name="landmark" value="'+mshEscape(savedAddress.landmark||'')+'" required placeholder="স্কুল, বাজার, ক্লাব, ঘাট বা রাস্তার মোড়">'+
+ '<label>নিজের ঠিকানা / অতিরিক্ত নির্দেশ (ঐচ্ছিক)</label><textarea class="field" name="address" rows="3" placeholder="বাড়ি/পাড়া/রাস্তা বা ডেলিভারি পার্টনারের জন্য নির্দেশ লিখুন">'+mshEscape(savedAddress.extra||'')+'</textarea>'+
+ '<input type="hidden" name="lat" value="'+mshEscape(savedAddress.lat??'')+'"><input type="hidden" name="lng" value="'+mshEscape(savedAddress.lng??'')+'">'+
  '<button type="button" class="outline" onclick="mshCaptureOwnDeliveryLocation(this)">📍 নিজের লোকেশন দিন (ঐচ্ছিক)</button>'+
  '<div class="muted" id="customerGpsStatus">লোকেশন দিলে মানচিত্রের স্থান অর্ডারে যুক্ত হবে। না দিলেও লিখিত গ্রাম ও ল্যান্ডমার্ক দিয়ে অর্ডার করা যাবে।</div>'+
  '<button type="submit" style="width:100%;margin-top:12px">COD অর্ডার জমা দিন</button></form>';
@@ -675,6 +676,7 @@ async function placeOrder(e){
    p_delivery_latitude:lat,p_delivery_longitude:lng,p_delivery_landmark:landmark
   })});
   if(!result?.order_id)throw new Error('সার্ভার অর্ডার ID ফেরত দেয়নি।');
+  try{localStorage.setItem('msh_customer_address_'+customerUser.id,JSON.stringify({village,landmark,extra,lat:lat??'',lng:lng??'',saved_at:new Date().toISOString()}));}catch(storageError){console.warn('শেষ ব্যবহৃত ডেলিভারি ঠিকানা এই ডিভাইসে সংরক্ষণ করা যায়নি।',storageError);}
   await mshDispatchOrderStatusPush(result.order_id,mshCustomerSession?.accessToken);
   await mshDispatchOrderWorkflowPush(result.order_id,mshCustomerSession?.accessToken);
   cart={};save();await loadCustomerOrders();go('orders');alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। দোকান ও Admin-এর যাচাই/সিদ্ধান্তের পর অর্ডার কনফার্ম হলে অর্ডার ট্র্যাকিংয়ে আপডেট দেখতে পাবেন। চূড়ান্ত ডেলিভারি চার্জ ও মোট COD অর্ডারের বিবরণে দেখানো হবে।');
