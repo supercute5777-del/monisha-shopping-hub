@@ -256,3 +256,17 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Latest commits trigger GitHub Validation and Test Worker deploy. Recheck latest branch head and both Actions before stating deployment is complete.
 - Production Supabase and Production Worker remain unchanged. No live orders, product records, or push tokens were modified; no FCM push was sent.
 - Next: review complaint photo evidence rendering and Admin/Manager complaint reply flow; inspect Admin complaint page and storage access policies. Then run grouped validation and one safe Manager product edit test only when a disposable Staging product is authorized/available. Do not use the sole existing product row for a test.
+
+
+## 15. Manager product editing implementation (2026-12-15)
+- Added Staging-only SECURITY DEFINER RPC `public.manager_update_product(uuid,text,text,text,numeric,numeric,integer,text[])`.
+- RPC requires a signed-in active `shop_manager`, checks that the target product belongs to the caller's own approved shop, validates name/category/description/prices/stock, and updates only that product.
+- Any edit sets `approval_status='pending'`, clears the previous Admin note, and updates timestamp so edited product content is not silently published without Admin reapproval.
+- Execute permission revoked from PUBLIC and anon; granted only to authenticated. Staging migration `manager_update_product_guarded_rpc` applied successfully.
+- Updated `index.html` Manager product list to show an Edit button and editor for name, category, cost/selling price, stock, description, and optional new image. New image upload is limited to JPEG/PNG/WebP <=5MB; on RPC failure the newly uploaded object is cleaned up.
+- UI submits changes only through the guarded RPC, not direct table UPDATE.
+- GitHub commit `54e6ee1619e72f05b5a5e13b2991ab25704c5477` contains the initial Manager product editor; subsequent fix and handoff commit are in the latest branch history.
+- Latest verified branch head at time of this note: `9d50e168ce50d57836a143f00b10e121a87d50c8`.
+- For that exact head: Validation run `49503119285` completed success; Test Worker deployment run `49503119035` completed success.
+- Staging and Test Worker only. Production database, Production Worker, and Main branch remain unchanged. No existing product/order rows were modified as part of implementation.
+- Next: inspect Admin complaint evidence display and Manager product edit authorization with a non-destructive role/policy audit; then review Manager profile settings and delivery partner/admin complaint workflows. Do not ask for a live product edit test until the rest of this related review is ready.
