@@ -654,7 +654,7 @@ async function placeOrder(e){
   if(!result?.order_id)throw new Error('সার্ভার অর্ডার ID ফেরত দেয়নি।');
   await mshDispatchOrderStatusPush(result.order_id,mshCustomerSession?.accessToken);
   await mshDispatchOrderWorkflowPush(result.order_id,mshCustomerSession?.accessToken);
-  cart={};save();await loadCustomerOrders();go('orders');alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। অর্ডারটি স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে। প্রতি অর্ডারে ₹৫০ ডেলিভারি চার্জসহ COD-তে টাকা দেবেন।');
+  cart={};save();await loadCustomerOrders();go('orders');alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। দোকান ও Admin-এর যাচাই/সিদ্ধান্তের পর অর্ডার কনফার্ম হলে অর্ডার ট্র্যাকিংয়ে আপডেট দেখতে পাবেন। চূড়ান্ত ডেলিভারি চার্জ ও মোট COD অর্ডারের বিবরণে দেখানো হবে।');
  }catch(err){alert('অর্ডার জমা হয়নি: '+err.message);}
  finally{button.disabled=false;button.textContent='COD অর্ডার জমা দিন';}
 }
