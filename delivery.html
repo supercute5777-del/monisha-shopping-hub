@@ -294,6 +294,7 @@ async function dispatchOrderStatusPush(orderId){
   if(error)console.warn('Order status push remains queued:',error.message);
   else if(data?.error)console.warn('Order status push remains queued:',data.error);
  }catch(error){console.warn('Order status push dispatch deferred:',error);}
+ try{const {data,error}=await client.functions.invoke('dispatch-order-workflow-push',{body:{order_id:orderId}});if(error||data?.error)console.warn('Admin/shop workflow push remains queued:',error?.message||data?.error);}catch(error){console.warn('Workflow push dispatch deferred:',error);}
 }
 async function load(){
  say('আপনার Partner তথ্য লোড হচ্ছে…');
