@@ -466,7 +466,7 @@ async function mshEnablePushNotifications(){
   });
   await mshRefreshPushStatus();
   sayPush("🟢 এই ডিভাইসে Notification চালু হয়েছে। অর্ডারের চূড়ান্ত সিদ্ধান্তের পর নোটিফিকেশন আসবে।");
- }catch(err){sayPush("🔴 Push চালু হয়নি: "+err.message+"। My Orders-এ অর্ডারের অবস্থা থাকবে।");await mshRefreshPushStatus();}
+ }catch(err){const detail=String(err?.message||err||"অজানা সমস্যা");const message="🔴 Push চালু হয়নি: "+detail+"। এই বার্তাটি থাকবে—স্ক্রিনশট না পেলেও পড়তে পারবেন।";sayPush(message);console.error("Push notification enable failed:",err);alert("Notification চালু করা যায়নি।\n\nকারণ: "+detail+"\n\nAccount → Notification পেজে ফিরে গেলে এই Error-টিও দেখা যাবে।");}
  finally{if(button)button.disabled=false;}
 }
 
