@@ -707,7 +707,7 @@ async function loadCodOrders(){
   return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(o.order_status||'accepted')+'</span></div>'+
    '<p>গ্রাহক: '+escapeHtml(o.customer_name_snapshot||'')+' · '+escapeHtml(o.customer_phone_snapshot||'')+'</p>'+
    '<p>ঠিকানা: '+escapeHtml(o.delivery_address||'')+'</p><p>'+gps+'</p>'+
-   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · ডেলিভারি চার্জ: '+(o.delivery_fee===null||o.delivery_fee===undefined?'Admin নির্ধারণ করবেন':'₹'+bn(Number(o.delivery_fee)))+' · <b>মোট: ₹'+bn(Number(o.total_amount||0))+'</b></p>'+
+   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · ডেলিভারি চার্জ: '+(o.customer_confirmation_status==='pending'&&!o.admin_order_decision?'Admin নির্ধারণ করবেন':'₹'+bn(Number(o.delivery_fee)))+' · <b>'+(o.customer_confirmation_status==='pending'?'পণ্যের মোট: ₹':'মোট COD: ₹')+bn(Number(o.total_amount||0))+'</b></p>'+
    '<p>Delivery Partner: <b>'+(o.assigned_partner_id?'নির্ধারিত':'এখনও গ্রহণ করেননি')+'</b></p>'+
    '<div class="statusline">বর্তমান স্ট্যাটাস: '+escapeHtml(o.order_status||'accepted')+' · COD · '+escapeHtml(o.payment_status||'pending')+'</div>'+
    itemHtml+codActions+
