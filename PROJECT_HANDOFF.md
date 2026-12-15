@@ -304,3 +304,16 @@ Staging project `hagyetelvyadnuqtqxlr`:
   - Audit gap: Admin UI currently has no dedicated message-reply composer; it records an Admin note/status but does not insert a message into `complaint_messages`. Manager-specific complaint submission/list/reply UI was not found in the inspected Manager workspace. Do not claim those workflows are complete.
 - No Staging data, Production DB, Production Worker, or Main branch was changed during this audit.
 - Next: implement Admin-to-customer complaint message replies and decide whether Manager complaints should be enabled as a distinct Manager workspace feature; add secure RPCs and test only in Staging. Then run the grouped end-to-end complaint flow.
+
+## Complaint messaging and Manager Support implementation (2026-12-15)
+- Staging migration `admin_manager_complaint_messaging` applied; follow-up `fix_manager_complaint_role` corrected Manager role validation to the actual `shop_manager` role used by the verified shop-claim flow; `tighten_admin_complaint_reply_photos` restricted Admin reply uploads to the Admin's own UID / complaint UUID path.
+- Added secure SECURITY DEFINER RPCs with explicit auth/role/shop ownership checks and authenticated-only EXECUTE:
+  - `admin_reply_to_complaint`: Admin sends a message and optional up to 3 verified evidence images; message is added to complaint thread.
+  - `manager_submit_complaint`: active `shop_manager`, own approved shop only; creates a complaint associated with that shop.
+  - `manager_list_own_complaints`: returns only complaints raised by the signed-in Manager.
+  - `manager_reply_to_complaint`: Manager can reply to own open complaint; closed complaints cannot be replied to.
+- Updated `admin.html`: each complaint has an Admin reply composer with optional up to 3 JPG/PNG/WebP images (5 MB each); Admin messages appear in the existing thread. Admin UI identifies Shop Manager and Delivery Partner messages separately.
+- Updated `index.html`: added Manager > অভিযোগ menu, complaint form, own complaint history, secure reply flow and private signed-image display. Images use private `complaint-evidence` bucket and UID-scoped paths; no public bucket access.
+- Staging only. No complaint records or storage objects were created/changed during implementation. Production DB, Production Worker, and Main branch unchanged.
+- App commit `97d2ca13e313192cee711c37e50b5e4df8f1426c` passed both workflows: Validate `49512145432` success; Test Worker deploy `49512145473` success. Follow-up Admin label-only UI commit is recorded separately.
+- Pending: verify latest Admin label commit workflows; run authenticated end-to-end test using existing Admin and Manager accounts only when a safe test complaint can be created. User may need to submit one test complaint from Manager Panel to validate the real account's shop ownership mapping and Admin reply round-trip.
