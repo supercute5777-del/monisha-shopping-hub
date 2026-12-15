@@ -160,3 +160,24 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Avoid narrating every tiny action.
 - Do not ask the user to test until the related code work is complete and a consolidated test pass is ready.
 - If a user test is truly needed, give one grouped checklist with exact links and steps.
+
+
+## 11. COD + push audit follow-up (2026-12-15, latest verified)
+- Verified live branch head is `21e70d4a437bb000a1d52a7a04f9579cdeff13cb`.
+- For that exact commit, GitHub Actions:
+  - Validation run `49500818672`: completed `success`.
+  - Test Worker deployment run `49500818838`: completed `success`.
+- Staging Edge Function `decide-cod-order` is ACTIVE, version 5, `verify_jwt=true`.
+- Source review confirms:
+  - Caller JWT is retained for the guarded shop/admin RPC call.
+  - Shop actor accepts only `available` / `unavailable`; Admin actor accepts only `confirm` / `cancel`, and Admin confirmation requires a numeric delivery fee between 0 and 100000.
+  - When the decision RPC creates an outbox record, the Edge Function reads customer devices, creates per-device delivery rows idempotently, and dispatches FCM. If the second party has not decided, it returns `waiting_for_second_decision`. If no device is registered, it returns `pending_no_registered_device`.
+  - Admin-only `retry_push` path checks `is_admin()` and does not change order decisions.
+- Re-read `finalize_cod_order_decisions(uuid)`: it waits until both shop and Admin decisions exist; cancels if shop marks unavailable or Admin cancels; waits for delivery fee if not set; revalidates order items/product/shop approval; otherwise sets customer confirmation to confirmed and order status to accepted. It queues a customer push notification for confirmed/cancelled outcomes. Stock is not decremented again.
+- Current Staging read-only snapshot during this audit:
+  - 3 orders total: 2 delivered with customer confirmation confirmed; 1 older order processing with Admin decision confirm but shop decision NULL and customer confirmation pending.
+  - 4 customer push tokens registered.
+  - 0 rows in `order_push_outbox`, 0 in `order_push_deliveries`, 19 `delivery_events`.
+  - This is not an end-to-end success test: no fresh order with both decisions was available, and no real order was changed. Do not treat the older processing order as a safe test record or mutate it.
+- No change was made to Staging data in this follow-up audit. Production and Main remain untouched.
+- Next work: inspect customer order status rendering and Manager/Admin response handling against the actual RPC return shapes; review push token freshness and service worker display path. Then prepare one controlled end-to-end test using a newly created disposable Staging order and authorized test accounts, only when safe test identities/data are available. Do not use a real customer order.
