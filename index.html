@@ -221,6 +221,16 @@ img{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 </style>
+<style id="msh-manager-shop-profile-mobile-fix">
+/* Manager shop profile: stack every label and control on its own row on phones. */
+.msh-manager-shop-edit{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:100%!important;min-width:0!important}
+.msh-manager-shop-edit-title{display:block!important;width:100%!important;margin:0 0 14px!important;font-size:16px!important;line-height:1.5!important}
+.msh-manager-shop-edit label{display:block!important;width:100%!important;margin:10px 0 5px!important;line-height:1.5!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.msh-manager-shop-edit input,.msh-manager-shop-edit textarea{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0 0 7px!important;box-sizing:border-box!important}
+.msh-manager-shop-edit textarea{resize:vertical!important;min-height:76px!important}
+.msh-manager-shop-edit button[type=submit]{display:block!important;width:100%!important;margin-top:10px!important;white-space:normal!important}
+.msh-manager-shop-edit [data-shop-save-status]{display:block!important;width:100%!important;min-height:1.4em!important;margin-top:8px!important;overflow-wrap:anywhere!important}
+</style>
 </head><body><div class="app"><header class="top"><div class="brand">🛍️ Monisha Shopping Hub</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
 <script>
 const products=[
@@ -1609,13 +1619,13 @@ async function mshLoadManagerShopProfile(){
   const safe=v=>mshEscape(v||'');
   box.innerHTML='<div class="msh-profile-list">'+
    '<div><small>Admin Approval</small><b>'+safe(shop.approval_status||'তথ্য নেই')+'</b></div></div>'+
-   '<form class="msh-mgr-card" onsubmit="mshManagerUpdateShop(event)">'+
-   '<b>দোকানের তথ্য সম্পাদনা</b>'+
-   '<label>দোকানের নাম</label><input name="shop_name" maxlength="150" value="'+safe(shop.shop_name)+'" required>'+
-   '<label>যোগাযোগ নম্বর</label><input name="phone" type="tel" maxlength="20" value="'+safe(shop.phone)+'" required>'+
-   '<label>দোকানের ঠিকানা</label><textarea name="address" maxlength="500" rows="2" required>'+safe(shop.address)+'</textarea>'+
-   '<label>দোকানের বিবরণ</label><textarea name="description" maxlength="2000" rows="3">'+safe(shop.description)+'</textarea>'+
-   '<label>খোলার সময়</label><input name="opening_hours" maxlength="160" value="'+safe(shop.opening_hours)+'" placeholder="যেমন: সকাল ৯টা – রাত ৯টা">'+
+   '<form class="msh-mgr-card msh-manager-shop-edit" onsubmit="mshManagerUpdateShop(event)">'+
+   '<b class="msh-manager-shop-edit-title">দোকানের তথ্য সম্পাদনা</b>'+
+   '<label for="mshManagerShopName">দোকানের নাম</label><input class="field" id="mshManagerShopName" name="shop_name" type="text" maxlength="150" value="'+safe(shop.shop_name)+'" required>'+
+   '<label for="mshManagerShopPhone">যোগাযোগ নম্বর</label><input class="field" id="mshManagerShopPhone" name="phone" type="tel" inputmode="tel" maxlength="20" value="'+safe(shop.phone)+'" required>'+
+   '<label for="mshManagerShopAddress">দোকানের ঠিকানা</label><textarea class="field" id="mshManagerShopAddress" name="address" maxlength="500" rows="2" required>'+safe(shop.address)+'</textarea>'+
+   '<label for="mshManagerShopDescription">দোকানের বিবরণ</label><textarea class="field" id="mshManagerShopDescription" name="description" maxlength="2000" rows="3">'+safe(shop.description)+'</textarea>'+
+   '<label for="mshManagerShopHours">খোলার সময়</label><input class="field" id="mshManagerShopHours" name="opening_hours" maxlength="160" value="'+safe(shop.opening_hours)+'" placeholder="যেমন: সকাল ৯টা – রাত ৯টা">'+
    '<button type="submit" class="small">দোকানের তথ্য সংরক্ষণ করুন</button><div class="muted" data-shop-save-status role="status"></div></form>';
   const countBox=document.getElementById('mshManagerShopProductCount');
   if(countBox){
