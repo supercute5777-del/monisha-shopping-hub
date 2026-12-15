@@ -831,7 +831,7 @@ async function loadShopPayouts(){
  if(error){box.innerHTML='<div class="panel">দোকানদারের হিসাব লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('shopPayoutCount').textContent='ত্রুটি';return;}
  const rows=Array.isArray(data)?data:[];
  $('shopPayoutCount').textContent=bn(rows.length)+'টি অর্ডার';
- if(!rows.length){box.innerHTML='<div class="panel">এখনও কোনো Delivered ও COD যাচাইকৃত অর্ডারের দোকানদার পেমেন্ট তৈরি হয়নি।</div>';return;}
+ if(!rows.length){box.innerHTML='<div class="panel"><b>এখনও কোনো দোকানদার পেমেন্ট তৈরি হয়নি।</b><p>পেমেন্ট তৈরি হতে অর্ডারটি Delivered হতে হবে, COD সম্পূর্ণ সংগ্রহ ও Admin-এর কাছে Verified হতে হবে এবং অর্ডারের সময়কার পণ্যের Cost Snapshot থাকতে হবে।</p><p class="muted">বর্তমান Staging হিসাব অনুযায়ী ২টি পুরোনো Delivered ও Verified COD অর্ডারের Cost Snapshot সংরক্ষিত নেই। তাই সেগুলোর দোকানদারের পাওনা অনুমান করে দেখানো বা Paid করা নিরাপদ নয়। নতুন অর্ডারে Cost Snapshot থাকলে শর্ত পূরণের পর এখানে স্বয়ংক্রিয়ভাবে পেমেন্ট তৈরি হবে।</p></div>';return;}
  const groups=new Map();
  rows.forEach(x=>{const key=x.shop_id;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);});
  box.innerHTML=[...groups.entries()].map(([shopId,items])=>{
