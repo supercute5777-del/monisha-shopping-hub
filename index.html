@@ -1285,15 +1285,15 @@ async function mshLoadManagerCodOrders(){
    const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'';
    const items=Array.isArray(o.order_items)?o.order_items.map(x=>mshEscape(x.product_name_snapshot||'পণ্য')+' × '+Number(x.quantity||0)+' · ₹'+(Number(x.unit_price)||0)).join('<br>'):'';
    const status=label[o.order_status]||mshEscape(o.order_status||'অবস্থা পাওয়া যায়নি');
-   const isShopDelivery=o.delivery_method==='shop_self_delivery';
+   const isShopDelivery=false;
    const decisionStatus=o.shop_availability_decision==='available'?'দোকান পণ্য দিতে পারবে':o.shop_availability_decision==='unavailable'?'দোকানে পণ্য নেই':'দোকানের সিদ্ধান্ত বাকি';
    const decisionControls=o.customer_confirmation_status==='pending'&&!o.shop_availability_decision?'<div class="row" style="margin-top:10px"><button type="button" class="small" data-shop-cod-decision="available" data-order-id="'+id+'">পণ্য আছে — গ্রহণ করুন</button><button type="button" class="small danger" data-shop-cod-decision="unavailable" data-order-id="'+id+'">পণ্য নেই — বাতিল করুন</button></div>':'<div class="muted" style="margin-top:8px">দোকানের সিদ্ধান্ত: '+mshEscape(decisionStatus)+' · Admin: '+mshEscape(o.admin_order_decision||'অপেক্ষমাণ')+'</div>';
-   const pack=o.order_status==='accepted'&&isShopDelivery?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন</button>':(o.order_status==='packed'&&isShopDelivery?'<button type="button" class="small" data-complete-order="'+id+'">গ্রাহকের OTP দিয়ে ডেলিভারি সম্পন্ন</button>':(o.order_status==='delivered'&&isShopDelivery?'<button type="button" class="small outline" data-collect-cod="'+id+'">গ্রাহকের COD টাকা সংগ্রহ নিশ্চিত</button>':''));
+   const pack=o.order_status==='accepted'?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন — Delivery Offer পাঠান</button>':(o.order_status==='packed'&&!o.assigned_partner_id?'<div class="notice">প্যাকিং সম্পন্ন। Online Delivery Partner-এর Offer গ্রহণের অপেক্ষায়।</div>':(o.order_status==='packed'&&o.assigned_partner_id?'<div class="notice">Delivery Partner অর্ডার গ্রহণ করেছেন। পণ্য সংগ্রহের অপেক্ষায়।</div>':''));
    return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+status+'</span></div>'+
     '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'ঠিকানা দেওয়া নেই')+'<br>'+gps+'</div>'+
     '<div class="muted" style="margin-top:8px">'+items+'</div>'+
     '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি ₹'+mshEscape(o.delivery_fee)+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
-    '<div class="statusline">COD · '+status+' · '+(isShopDelivery?'দোকানের নিজস্ব ডেলিভারি':'Partner ডেলিভারি')+'</div>'+decisionControls+pack+'</article>';
+    '<div class="statusline">COD · '+status+' · '+'Delivery Partner'+'</div>'+decisionControls+pack+'</article>';
   }).join('');
   box.querySelectorAll('[data-shop-cod-decision]').forEach(button=>button.addEventListener('click',async()=>{
    const decision=button.dataset.shopCodDecision;
