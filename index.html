@@ -1290,7 +1290,7 @@ async function mshLoadManagerCodOrders(){
   const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
   if(!rows.length){box.innerHTML='<div class="notice">এখনও কোনো COD অর্ডার নেই।</div>';return;}
-  const label={accepted:'অর্ডার কনফার্ম',processing:'প্রক্রিয়াধীন',packed:'প্যাকিং সম্পন্ন',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'বাতিল'};
+  const label={placed:'নতুন অর্ডার',accepted:'অর্ডার কনফার্ম',processing:'প্রক্রিয়াধীন',packed:'প্যাকিং সম্পন্ন',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'বাতিল'};
   box.innerHTML=rows.map(o=>{
    const id=mshEscape(o.id);
    const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'';
@@ -1304,7 +1304,7 @@ async function mshLoadManagerCodOrders(){
     '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'ঠিকানা দেওয়া নেই')+'<br>'+gps+'</div>'+
     '<div class="muted" style="margin-top:8px">'+items+'</div>'+
     '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি ₹'+mshEscape(o.delivery_fee)+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
-    '<div class="statusline">COD · '+status+' · '+'Delivery Partner'+'</div>'+decisionControls+pack+'</article>';
+    '<div class="statusline">COD · '+status+' · '+(o.delivery_method==='shop_self_delivery'?'দোকানের নিজস্ব ডেলিভারি':'Delivery Partner')+'</div>'+decisionControls+pack+'</article>';
   }).join('');
   box.querySelectorAll('[data-shop-cod-decision]').forEach(button=>button.addEventListener('click',async()=>{
    const decision=button.dataset.shopCodDecision;
