@@ -531,6 +531,9 @@ $('sendDeliveryOffer').addEventListener('click',async()=>{
   const {data,error}=await client.rpc('admin_create_delivery_offer',{p_order_id:orderId,p_partner_id:partnerId,p_offered_fee:fee});
   if(error)throw error;
   $('deliveryOfferStatus').textContent='Offer তৈরি হয়েছে। Offer ID: '+data;
+  const pushResult=await client.functions.invoke('dispatch-delivery-partner-push',{body:{order_id:orderId}});
+  if(pushResult.error||pushResult.data?.error)$('deliveryOfferStatus').textContent+=' Push পাঠানো যায়নি; Offer অ্যাপে থাকবে।';
+  else $('deliveryOfferStatus').textContent+=' Partner Notification পাঠানোর চেষ্টা করা হয়েছে।';
   await loadDeliveryPartners();
  }catch(error){$('deliveryOfferStatus').textContent='Offer তৈরি হয়নি: '+error.message+'। Delivery Phase 3 Staging SQL Apply হয়েছে কি না যাচাই করুন।'}
  finally{$('sendDeliveryOffer').disabled=false;}
