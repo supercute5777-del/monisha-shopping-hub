@@ -367,6 +367,25 @@ const ADMIN_RECOVERY_REDIRECT='https://monisha-shopping-hub-test.supercute5777.w
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const MSH_ADMIN_FIREBASE_CONFIG={apiKey:"AIzaSyBuAWtuIvrn6pmPVbmR6vjMnbnsdhnSHnw",authDomain:"monisha-shopping-hub.firebaseapp.com",projectId:"monisha-shopping-hub",storageBucket:"monisha-shopping-hub.firebasestorage.app",messagingSenderId:"931076129636",appId:"1:931076129636:web:2364c9042956776602b071"};
 const MSH_ADMIN_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
+async function adminCheckPushStatus(session){
+ const status=$('adminPushStatus');
+ if(!status)return;
+ if(!('Notification' in window)||!('serviceWorker' in navigator)){status.textContent='এই Browser-এ Web Push সমর্থিত নয়।';return;}
+ if(Notification.permission==='denied'){status.textContent='🔴 Chrome Site Settings-এ Notification Block করা আছে। Allow করে পেজ Refresh করুন।';return;}
+ if(Notification.permission!=='granted'){status.textContent='⚪ এই Browser-এ Notification এখনো চালু হয়নি। চালু করতে নিচের বোতাম চাপুন।';return;}
+ status.textContent='🟡 Browser অনুমতি আছে; Push Token যাচাই হচ্ছে…';
+ try{
+  if(!window.firebase?.messaging){status.textContent='🟡 Browser অনুমতি আছে, কিন্তু Firebase Messaging লোড হয়নি। পেজ Refresh করুন।';return;}
+  if(!firebase.apps.length)firebase.initializeApp(MSH_ADMIN_FIREBASE_CONFIG);
+  const registration=await navigator.serviceWorker.getRegistration('/firebase-messaging-sw.js');
+  if(!registration){status.textContent='🟡 Browser অনুমতি আছে, কিন্তু Push Worker নিবন্ধিত নয়। নিচের বোতাম চাপুন।';return;}
+  const token=await firebase.messaging().getToken({vapidKey:MSH_ADMIN_VAPID_KEY,serviceWorkerRegistration:registration});
+  if(!token){status.textContent='🟡 Push Token পাওয়া যায়নি। নিচের বোতাম চাপুন।';return;}
+  const {data,error}=await client.from('customer_push_tokens').select('fcm_token').eq('customer_id',session.user.id).eq('fcm_token',token).limit(1);
+  if(error)throw error;
+  status.textContent=data?.length?'🟢 Admin Notification এই ডিভাইসে চালু আছে।':'🟡 Browser অনুমতি আছে, কিন্তু Push Token সংরক্ষিত নেই। নিচের বোতাম চাপুন।';
+ }catch(error){status.textContent='Notification-এর অবস্থা যাচাই করা যায়নি: '+(error.message||error)+'। চালু করতে নিচের বোতাম চাপুন.';}
+}
 async function adminEnablePush(){
  const status=$('adminPushStatus'),button=$('adminEnablePush');
  const say=m=>{if(status)status.textContent=m;};
@@ -401,7 +420,7 @@ function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
-async function showSession(session){$('passwordReset').classList.add('hidden');if(!session){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');return;}$('login').classList.add('hidden');$('dashboard').classList.add('hidden');say('Admin অনুমতি যাচাই হচ্ছে…');try{const {data,isError}=await client.rpc('is_admin');if(isError||data!==true){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('এই অ্যাকাউন্টটি Admin নয়। Admin অনুমতি ছাড়া Admin Panel খোলা যাবে না।');return;}$('who').textContent=session.user.email||'Admin';$('dashboard').classList.remove('hidden');loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();loadPartnerPayouts();loadCodRemittances();}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Admin অনুমতি যাচাই করা যায়নি: '+(error.message||error));}}
+async function showSession(session){$('passwordReset').classList.add('hidden');if(!session){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');return;}$('login').classList.add('hidden');$('dashboard').classList.add('hidden');say('Admin অনুমতি যাচাই হচ্ছে…');try{const {data,isError}=await client.rpc('is_admin');if(isError||data!==true){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('এই অ্যাকাউন্টটি Admin নয়। Admin অনুমতি ছাড়া Admin Panel খোলা যাবে না।');return;}$('who').textContent=session.user.email||'Admin';$('dashboard').classList.remove('hidden');adminCheckPushStatus(session);loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();loadPartnerPayouts();loadCodRemittances();}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Admin অনুমতি যাচাই করা যায়নি: '+(error.message||error));}}
 function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' ('+Math.round(ms/1000)+' সেকেন্ডে উত্তর আসেনি)')),ms)})]).finally(()=>clearTimeout(timer))}
 async function checkSession(){try{const {data,error}=await withTimeout(client.auth.getSession(),12000,'Supabase Session যাচাই');if(error)throw error;showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Supabase সংযোগে উত্তর পাওয়া যাচ্ছে না: '+(error.message||error)+'। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')}}
 $('passwordForm').addEventListener('submit',async e=>{
