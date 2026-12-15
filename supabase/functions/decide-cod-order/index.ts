@@ -72,6 +72,12 @@ async function googleAccessToken(projectId: string, clientEmail: string, private
   return String(data.access_token);
 }
 
+
+function isUnregisteredFcmToken(result: any): boolean {
+  const details = result?.error?.details;
+  return Array.isArray(details) && details.some((item: any) => item?.errorCode === "UNREGISTERED");
+}
+
 async function sendFcm(projectId: string, accessToken: string, token: string, title: string, body: string, orderId: string) {
   const response = await fetch(
     "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/messages:send",
@@ -261,6 +267,14 @@ Deno.serve(async (req: Request) => {
       }
       if (!googleToken) googleToken = await googleAccessToken(projectId, clientEmail, privateKey);
       const sent = await sendFcm(projectId, googleToken, deviceToken, queued.title, queued.body, orderId);
+      if (!sent.ok && isUnregisteredFcmToken(sent.result)) {
+        const { error: tokenDeleteError } = await service.from("customer_push_tokens")
+          .delete().eq("id", delivery.token_id).eq("customer_id", queued.customer_id).eq("fcm_token", deviceToken);
+        const reason = tokenDeleteError ? "FCM token is unregistered; token cleanup failed: " + tokenDeleteError.message : "FCM token is unregistered; stale device token removed. Notification was not delivered to this device.";
+        await service.from("order_push_deliveries").update({ delivery_status: "failed", last_error: reason.slice(0, 1000) }).eq("id", delivery.id);
+        newlyFailed++;
+        continue;
+      }
       if (!sent.ok) {
         throw new Error("FCM HTTP " + sent.status + ": " + JSON.stringify(sent.result).slice(0, 400));
       }
