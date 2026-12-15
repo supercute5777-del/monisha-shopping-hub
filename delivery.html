@@ -279,6 +279,7 @@ label{display:block;font-weight:650;margin:10px 0 5px}h2{font-size:18px!importan
 
 const MSH_PARTNER_FIREBASE_CONFIG={apiKey:"AIzaSyBuAWtuIvrn6pmPVbmR6vjMnbnsdhnSHnw",authDomain:"monisha-shopping-hub.firebaseapp.com",projectId:"monisha-shopping-hub",storageBucket:"monisha-shopping-hub.firebasestorage.app",messagingSenderId:"931076129636",appId:"1:931076129636:web:2364c9042956776602b071"};
 const MSH_PARTNER_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
+
 let mshPartnerForegroundPushAttached=false;
 function mshPartnerAttachForegroundPush(){
  if(mshPartnerForegroundPushAttached||!("Notification" in window)||Notification.permission!=="granted"||!window.firebase?.messaging)return false;
