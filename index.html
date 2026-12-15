@@ -1524,14 +1524,52 @@ if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestC
 
 /* Manager workspace UI — mobile-first, sectioned profile and dashboard. */
 let mshManagerSection='overview';
+
+async function mshManagerUploadComplaintPhotos(files,complaintId){
+ const uid=mshManagerSession?.user?.id;if(!uid)throw new Error('Manager session নেই');
+ const paths=[];
+ for(const file of files){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg',path=uid+'/'+(complaintId==='initial'?'initial':complaintId)+'/'+crypto.randomUUID()+'.'+ext;
+  const r=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/complaint-evidence/'+path,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':file.type,'x-upsert':'false'},body:file});
+  if(!r.ok)throw new Error('ছবি আপলোড হয়নি (HTTP '+r.status+')');paths.push(path);
+ }return paths;
+}
+async function mshManagerRenderComplaintPhotos(root){
+ for(const el of root.querySelectorAll('[data-msh-manager-photos]')){let paths=[];try{paths=JSON.parse(el.dataset.mshManagerPhotos||'[]')}catch(e){}
+  const urls=[];for(const path of paths){const r=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/sign/complaint-evidence/'+path,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});if(r.ok){const d=await r.json();urls.push(MSH_SUPABASE_URL+'/storage/v1'+d.signedURL);}}
+  el.innerHTML=urls.map(url=>'<a href="'+mshEscape(url)+'" target="_blank" rel="noopener"><img src="'+mshEscape(url)+'" alt="অভিযোগের ছবি" style="width:88px;height:88px;object-fit:cover;border-radius:8px;margin:4px"></a>').join('');
+ }
+}
+async function mshManagerLoadComplaints(){
+ const box=document.getElementById('mshManagerComplaints');if(!box||!mshManagerSession?.accessToken)return;
+ box.textContent='অভিযোগ লোড হচ্ছে…';
+ try{const rows=await mshManagerApi('/rest/v1/rpc/manager_list_own_complaints',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_limit:50})});
+  if(!Array.isArray(rows))throw new Error('অভিযোগের তালিকা পাওয়া যায়নি');
+  if(!rows.length){box.textContent='আপনি এখনও কোনো অভিযোগ জমা দেননি।';return;}
+  const labels={open:'নতুন',under_review:'তদন্তাধীন',awaiting_response:'Admin-এর উত্তরের অপেক্ষায়',resolved:'সমাধান',rejected:'প্রত্যাখ্যাত'};
+  box.innerHTML=rows.map(c=>{const id=mshEscape(c.id),messages=Array.isArray(c.messages)?c.messages:[];
+   const thread=messages.map(m=>'<div style="padding:8px;margin:6px 0;background:#f5f3fb;border-radius:8px"><b>'+(m.sender_role==='admin'?'Admin':'আপনি')+':</b> '+mshEscape(m.message||'')+'<div class="muted">'+mshEscape(new Date(m.created_at).toLocaleString('bn-IN'))+'</div><div data-msh-manager-photos="'+mshEscape(JSON.stringify(m.image_paths||[]))+'"></div></div>').join('');
+   const reply=['resolved','rejected'].includes(c.status)?'':'<form data-msh-manager-reply="'+id+'"><textarea class="field" name="message" rows="2" maxlength="3000" required placeholder="Admin-কে অতিরিক্ত তথ্য বা উত্তর লিখুন"></textarea><label>ছবি (ঐচ্ছিক · সর্বোচ্চ ৩টি)</label><input class="field" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple><button class="small" type="submit">উত্তর পাঠান</button><div class="muted" role="status"></div></form>';
+   return '<article style="padding:10px 0;border-bottom:1px solid #eee"><div class="row"><b>অভিযোগ #'+id.slice(0,8)+'</b><span class="tag">'+mshEscape(labels[c.status]||c.status)+'</span></div><p>'+mshEscape(c.complaint_type)+' · '+mshEscape(c.description)+'</p><div data-msh-manager-photos="'+mshEscape(JSON.stringify(c.evidence_urls||[]))+'"></div>'+thread+reply+'</article>';
+  }).join('');
+  await mshManagerRenderComplaintPhotos(box);
+  box.querySelectorAll('form[data-msh-manager-reply]').forEach(form=>form.addEventListener('submit',async ev=>{ev.preventDefault();const b=form.querySelector('button'),st=form.querySelector('[role="status"]'),msg=String(new FormData(form).get('message')||'').trim(),files=Array.from(form.querySelector('[name="photos"]').files||[]);if(!msg||files.length>3||files.some(x=>!['image/jpeg','image/png','image/webp'].includes(x.type)||x.size>5*1024*1024)){st.textContent='উত্তর লিখুন; সর্বোচ্চ ৩টি সঠিক ছবি, প্রতিটি ৫ MB।';return;}b.disabled=true;try{const paths=await mshManagerUploadComplaintPhotos(files,form.dataset.mshManagerReply);await mshManagerApi('/rest/v1/rpc/manager_reply_to_complaint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_complaint_id:form.dataset.mshManagerReply,p_message:msg,p_image_paths:paths})});await mshManagerLoadComplaints();}catch(e){st.textContent='উত্তর পাঠানো যায়নি: '+e.message;b.disabled=false;}}));
+ }catch(e){box.textContent='অভিযোগ লোড হয়নি: '+e.message;}
+}
+async function mshManagerSubmitComplaint(event){
+ event.preventDefault();const form=event.currentTarget,b=form.querySelector('button'),status=document.getElementById('mshManagerComplaintStatus'),f=new FormData(form),type=String(f.get('type')||''),description=String(f.get('description')||'').trim(),files=Array.from(form.querySelector('[name="photos"]').files||[]);
+ if(files.length>3||files.some(x=>!['image/jpeg','image/png','image/webp'].includes(x.type)||x.size>5*1024*1024)){status.textContent='সর্বোচ্চ ৩টি JPG/PNG/WebP ছবি, প্রতিটি ৫ MB।';return;}
+ b.disabled=true;status.textContent='অভিযোগ পাঠানো হচ্ছে…';
+ try{const paths=await mshManagerUploadComplaintPhotos(files,'initial');const result=await mshManagerApi('/rest/v1/rpc/manager_submit_complaint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_shop_id:managerUser.shopId,p_complaint_type:type,p_description:description,p_image_paths:paths})});if(!result?.success)throw new Error('সার্ভার অভিযোগ নিশ্চিত করেনি');form.reset();status.textContent='অভিযোগ Admin-এর কাছে জমা হয়েছে। ID: '+result.complaint_id;await mshManagerLoadComplaints();}catch(e){status.textContent='অভিযোগ জমা হয়নি: '+e.message;}finally{b.disabled=false;}
+}
 function mshManagerShowSection(name){
  mshManagerSection=name;
  document.querySelectorAll('[data-msh-manager-section]').forEach(el=>{el.hidden=el.dataset.mshManagerSection!==name;});
  document.querySelectorAll('[data-msh-manager-nav]').forEach(el=>{const active=el.dataset.mshManagerNav===name;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
  const title=document.getElementById('mshManagerPageTitle');
- const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'আমার দোকানের পণ্য',products:'নতুন পণ্য যোগ করুন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',payments:'দোকানের পেমেন্ট',settings:'সেটিংস'};
+ const titles={overview:'ড্যাশবোর্ড',complaints:'অভিযোগ ও সাহায্য',profile:'আমার প্রোফাইল',shop:'আমার দোকানের পণ্য',products:'নতুন পণ্য যোগ করুন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',payments:'দোকানের পেমেন্ট',settings:'সেটিংস'};
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
  if(name==='orders')mshLoadManagerCodOrders();
+ if(name==='complaints')mshManagerLoadComplaints();
  if(name==='shop')mshLoadManagerProducts();
  if(name==='earnings')mshLoadManagerEarnings();
  if(name==='payments')mshLoadManagerShopPayouts();
@@ -1629,6 +1667,7 @@ function mshRenderManagerWorkspace(){
   <button type="button" data-msh-manager-nav="orders" onclick="mshManagerShowSection('orders')"><span>🧾</span>অর্ডার</button>
   <button type="button" data-msh-manager-nav="earnings" onclick="mshManagerShowSection('earnings')"><span>📈</span>আয়</button>
   <button type="button" data-msh-manager-nav="payments" onclick="mshManagerShowSection('payments')"><span>💰</span>পেমেন্ট</button>
+  <button type="button" data-msh-manager-nav="complaints" onclick="mshManagerShowSection('complaints')"><span>🆘</span>অভিযোগ</button>
   <button type="button" data-msh-manager-nav="settings" onclick="mshManagerShowSection('settings')"><span>⚙️</span>সেটিংস</button>
  </nav>
  <section data-msh-manager-section="overview">
@@ -1718,6 +1757,18 @@ function mshRenderManagerWorkspace(){
    <div><small>সময়কাল</small><b>আজসহ শেষ ২৮ দিন</b></div>
   </div></div>
   <div class="msh-mgr-card"><b>দৈনিক হিসাব</b><div id="mshManagerEarningDaily" class="msh-profile-list">লোড হচ্ছে…</div></div>
+ </section>
+ <section data-msh-manager-section="complaints" hidden>
+  <div class="section">🆘 Admin-এর কাছে অভিযোগ / সাহায্য</div>
+  <div class="notice">দোকান, পণ্য, অর্ডার, পেমেন্ট বা অ্যাকাউন্টের সমস্যা জানান। সর্বোচ্চ ৩টি JPG/PNG/WebP ছবি, প্রতিটি ৫ MB পর্যন্ত যুক্ত করতে পারবেন।</div>
+  <form class="msh-mgr-card" id="mshManagerComplaintForm" onsubmit="mshManagerSubmitComplaint(event)">
+   <label>অভিযোগের ধরন</label><select class="field" name="type" required><option value="">বেছে নিন</option><option>দোকান সংক্রান্ত</option><option>পণ্য সংক্রান্ত</option><option>অর্ডার সংক্রান্ত</option><option>পেমেন্ট সংক্রান্ত</option><option>অ্যাকাউন্ট সংক্রান্ত</option><option>অন্যান্য</option></select>
+   <label>বিস্তারিত লিখুন</label><textarea class="field" name="description" rows="4" maxlength="5000" required placeholder="সমস্যাটি বিস্তারিত লিখুন"></textarea>
+   <label>ছবি (ঐচ্ছিক · সর্বোচ্চ ৩টি, প্রতিটি ৫ MB)</label><input class="field" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+   <button type="submit">Admin-এর কাছে অভিযোগ পাঠান</button><div id="mshManagerComplaintStatus" class="muted" role="status"></div>
+  </form>
+  <div class="row"><b>আমার অভিযোগের ইতিহাস</b><button type="button" class="small outline" onclick="mshManagerLoadComplaints()">↻ রিফ্রেশ</button></div>
+  <div id="mshManagerComplaints" class="msh-mgr-card">অভিযোগ লোড হচ্ছে…</div>
  </section>
  <section data-msh-manager-section="payments" hidden>
   <div class="section">💰 Admin-এর দেওয়া টাকা ও প্রাপ্তি নিশ্চিতকরণ</div>
