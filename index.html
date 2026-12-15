@@ -1211,10 +1211,8 @@ async function mshSaveRealProductEdit(e,id){
    const ub=await up.json().catch(()=>({}));if(!up.ok)throw new Error(ub.message||ub.error||('ছবি আপলোড ব্যর্থ HTTP '+up.status));
    images=[MSH_SUPABASE_URL+'/storage/v1/object/public/product-images/'+path];
   }
-  const payload={name,description:String(f.get('details')||''),category,cost_price:cost,selling_price:price,stock_quantity:stock,approval_status:'pending'};
-  if(images)payload.image_urls=images;
-  const result=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(id)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
-  if(!Array.isArray(result)||result.length!==1)throw new Error('পণ্য আপডেট হয়নি। নিজের দোকানের অনুমতি ও পণ্যটি যাচাই করুন।');
+  const result=await mshManagerApi('/rest/v1/rpc/manager_update_product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_product_id:id,p_name:name,p_description:String(f.get('details')||''),p_category:category,p_cost_price:cost,p_selling_price:price,p_stock_quantity:stock,p_image_urls:images})});
+  if(!result?.success)throw new Error('পণ্য আপডেট নিশ্চিত করা যায়নি।');
   status.textContent='পণ্যের পরিবর্তন সংরক্ষিত। Admin পুনরায় অনুমোদন করলে Customer Catalogue-এ প্রকাশিত হবে.';
   await mshLoadRealManagerProducts();
  }catch(error){
