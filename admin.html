@@ -861,11 +861,11 @@ async function loadCodRemittances(){
  box.innerHTML=rows.map(x=>{
   const id=escapeHtml(x.id),ready=x.collected_at&&Number(x.amount_collected)===Number(x.amount_due)&&x.verification_status!=='verified';
   return '<article class="application"><div class="row"><b>Order #'+escapeHtml(String(x.order_id).slice(0,8))+'</b><span class="tag">'+escapeHtml(x.verification_status)+'</span></div>'+
-   '<p><b>Delivery Partner:</b> '+escapeHtml(x.partner_name||'—')+' · '+escapeHtml(x.partner_phone||'—')+'</p>'+
-   '<p>COD পাওয়ার কথা: ₹'+bn(x.amount_due)+' · Partner Cash পেয়েছেন: ₹'+bn(x.amount_collected)+' · Admin-কে জমা: ₹'+bn(x.amount_remitted)+'</p>'+
+   '<p><b>'+(x.collector_type==='shop'?'Shop Collector:':'Delivery Partner:')+'</b> '+escapeHtml(x.collector_name||x.partner_name||'—')+' · '+escapeHtml(x.collector_phone||x.partner_phone||'—')+'</p>'+
+   '<p>COD পাওয়ার কথা: ₹'+bn(x.amount_due)+' · '+(x.collector_type==='shop'?'দোকান থেকে সংগৃহীত: ':'Partner Cash পেয়েছেন: ')+'₹'+bn(x.amount_collected)+' · Admin-কে জমা: ₹'+bn(x.amount_remitted)+'</p>'+
    (x.remitted_at?'<p>জমার সময়: '+escapeHtml(new Date(x.remitted_at).toLocaleString('bn-IN'))+'</p>':'')+
    (ready?'<button data-cod-received="'+id+'">Cash হাতে পেয়েছি — Received নিশ্চিত করুন</button>':'')+
-   (x.verification_status==='verified'?'<p>✅ Main Admin Cash Received নিশ্চিত করেছেন।</p>':'<p class="muted">Partner-এর Cash Collection ও Admin-এর বাস্তব গ্রহণ—দুটি আলাদা ধাপ।</p>')+
+   (x.verification_status==='verified'?'<p>✅ Main Admin Cash Received নিশ্চিত করেছেন।</p>':'<p class="muted">'+(x.collector_type==='shop'?'দোকানের Cash Collection':'Partner-এর Cash Collection')+' ও Admin-এর বাস্তব গ্রহণ—দুটি আলাদা ধাপ।</p>')+
    '</article>';
  }).join('');
  box.querySelectorAll('[data-cod-received]').forEach(b=>b.onclick=async()=>{
