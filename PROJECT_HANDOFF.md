@@ -602,3 +602,14 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Staging HTTP error counts over the last 24h included 403/401/400 responses and two 500s; the two 500s above were the P0002 claim errors surfaced through a direct RPC call. A separate logged `resolution_note` missing-column error came from an ad-hoc management query, not the app runtime.
 - Workflows have not yet been confirmed for commits `e8c36ab`/`f3f6825`; do not claim these changes are deployed to the Test Worker until a successful validation and deployment run is observed. Trigger or verify both workflows, then inspect the Test Worker. No Production deployment.
 - User preference: finish source/backend work in a coherent batch before asking for a single consolidated app test. Avoid repetitive tiny progress updates or asking the user to paste SQL/code.
+
+
+## 24. Post-transfer validation and Test deployment (2026-12-15)
+- The workflow uncertainty noted in section 23 is now resolved for the source state recorded by handoff commit `3305f11d1ef93d01754862caeb22eec6eae4894f`.
+- GitHub Actions validation run `49542987356` (Validate app files, run 634) completed successfully. The inline JavaScript validation and Wrangler configuration validation steps both succeeded.
+- GitHub Actions Test Worker deployment run `49542987381` (Deploy Monisha Shopping Hub test Worker, run 560) completed successfully. The asset preparation and `wrangler deploy` steps both succeeded.
+- Current Main source checks: Customer Home has exactly one Admin Login link, in the role-policy footer; the top/header Admin Login entry is absent. Customer/Manager complaint cleanup helper is present with seven call sites. Admin uses local-only logout; there is no global logout scope or reauthentication OTP UI.
+- Staging Storage policy `complaint_evidence_owner_delete` was re-queried after deployment and remains present, scoped to authenticated users deleting only their own `complaint-evidence` UID folder.
+- Staging migration history confirms `complaint_evidence_owner_delete` is recorded as applied (migration version `20261215124243`).
+- The Test Worker deployment action succeeded, but an independent direct HTTP fetch of the Test Worker could not be completed from the current runtime due to DNS/network resolution failure. Do not claim browser-level smoke verification has been completed. The user should perform one consolidated real-device check when the remaining source/backend review is finished.
+- Production Supabase and Production Worker remain untouched.
