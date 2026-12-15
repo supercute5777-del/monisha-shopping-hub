@@ -97,3 +97,7 @@ begin
   return new;
 end;
 $function$;
+
+-- Trigger execution is internal; do not expose this SECURITY DEFINER function via PostgREST.
+revoke all on function public.queue_order_status_push_event() from public, anon, authenticated;
+grant execute on function public.queue_order_status_push_event() to service_role;
