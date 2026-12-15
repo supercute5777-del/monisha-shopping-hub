@@ -1313,7 +1313,7 @@ async function mshLoadManagerProducts(){
    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" value="'+mshEscape(p.selling_price)+'" required>')+
    '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" value="'+mshEscape(p.stock_quantity)+'" required>'+
    '<button type="submit" class="small">পরিবর্তন সংরক্ষণ</button><div class="muted" data-update-status style="margin-top:6px"></div></form>'+
-   (approved?'<form class="panel" style="margin-top:8px" data-product-id="'+id+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ ছবি পরিবর্তন</b><div class="muted">Approved পণ্যের ছবি সরাসরি পরিবর্তন করুন। Admin অনুমোদন লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form>':'')+'</article>';
+   (approved?'<form class="panel" style="margin-top:8px" data-product-id="'+id+'" onsubmit="mshReplaceManagerProductImages(event)"><b>🖼️ ছবি পরিবর্তন</b><div class="muted">Approved পণ্যের ছবি সরাসরি পরিবর্তন করুন। Admin অনুমোদন লাগবে না।</div><input class="field" type="file" accept="image/jpeg,image/png,image/webp" multiple required><button type="submit" class="small outline">নতুন ছবি আপলোড করুন</button><div class="muted" data-image-status style="margin-top:6px"></div></form>':'')+'</article>';
   };
   const pending=rows.filter(p=>p.approval_status!=='approved'),approved=rows.filter(p=>p.approval_status==='approved');
   pendingBox.innerHTML=pending.length?pending.map(renderProduct).join():'এখন কোনো Pending পণ্য নেই।';
@@ -1329,13 +1329,13 @@ async function mshReplaceManagerProductImages(e){
  if(!files.length){status.textContent='আগে নতুন ছবি নির্বাচন করুন।';return;}
  if(files.length>5){status.textContent='সর্বোচ্চ ৫টি ছবি নির্বাচন করুন।';return;}
  if(files.some(file=>file.size>5*1024*1024)){status.textContent='প্রতিটি ছবির সাইজ সর্বোচ্চ 5 MB হতে পারবে।';return;}
- if(files.some(file=>!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type))){status.textContent='শুধু JPEG, PNG, WebP অথবা AVIF ছবি নির্বাচন করুন।';return;}
+ if(files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type))){status.textContent='শুধু JPEG, PNG অথবা WebP ছবি নির্বাচন করুন।';return;}
  button.disabled=true;status.textContent='নতুন ছবি আপলোড হচ্ছে…';
  const uploaded=[];
  try{
   const urls=[];
   for(const file of files){
-   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif'}[file.type];
+   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp':'avif'}[file.type];
    const path=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
    const response=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+path,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':file.type,'x-upsert':'false'},body:file});
    const data=await response.json().catch(()=>({}));
@@ -1394,12 +1394,12 @@ async function mshSubmitManagerProduct(e){
  if(!name||!category||!Number.isFinite(cost)||cost<=0||!Number.isFinite(price)||price<=0||!Number.isInteger(stock)||stock<0){status.textContent='পণ্যের তথ্য সঠিকভাবে পূরণ করুন।';return;}
  if(imageFiles.length>5){status.textContent='একটি পণ্যের জন্য সর্বোচ্চ ৫টি ছবি নির্বাচন করুন।';return;}
  if(imageFiles.some(file=>file.size>5*1024*1024)){status.textContent='প্রতিটি ছবির সাইজ সর্বোচ্চ 5 MB হতে পারবে।';return;}
- if(imageFiles.some(file=>!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type))){status.textContent='শুধু JPEG, PNG, WebP অথবা AVIF ছবি নির্বাচন করুন।';return;}
+ if(imageFiles.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type))){status.textContent='শুধু JPEG, PNG অথবা WebP ছবি নির্বাচন করুন।';return;}
  button.disabled=true;button.textContent='জমা হচ্ছে…';status.textContent='পণ্য ও ছবি নিরাপদে জমা হচ্ছে…';
  try{
   const uploadedPaths=[],imageUrls=[];
   for(const imageFile of imageFiles){
-   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif'}[imageFile.type];
+   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp':'avif'}[imageFile.type];
    const uploadedPath=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
    const uploadResponse=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+uploadedPath,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':imageFile.type,'x-upsert':'false'},body:imageFile});
    const uploadData=await uploadResponse.json().catch(()=>({}));
@@ -1460,7 +1460,7 @@ render=function(){
    '<label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" required>'+
    '<label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" required>'+
    '<label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" required>'+
-   '<label>পণ্যের ছবি (ঐচ্ছিক · সর্বোচ্চ ৫টি, প্রতিটি 5 MB)</label><input class="field" name="image_files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple>'+
+   '<label>পণ্যের ছবি (ঐচ্ছিক · সর্বোচ্চ ৫টি, প্রতিটি 5 MB)</label><input class="field" name="image_files" type="file" accept="image/jpeg,image/png,image/webp" multiple>'+
    '<label><input type="checkbox" name="quality_declaration" required> পণ্যের তথ্য ও গুণমান সঠিক বলে ঘোষণা করছি</label>'+
    '<button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>'+
    '<div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div></form>'+
@@ -1638,7 +1638,7 @@ function mshRenderManagerWorkspace(){
    <label>ক্রয়মূল্য (₹)</label><input class="field" name="cost_price" type="number" min="0" step="0.01" required>
    <label>বিক্রয়মূল্য (₹)</label><input class="field" name="selling_price" type="number" min="0.01" step="0.01" required>
    <label>স্টক পরিমাণ</label><input class="field" name="stock_quantity" type="number" min="0" step="1" required>
-   <label>পণ্যের ছবি (ঐচ্ছিক · সর্বোচ্চ ৫টি, প্রতিটি 5 MB)</label><input class="field" name="image_files" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple>
+   <label>পণ্যের ছবি (ঐচ্ছিক · সর্বোচ্চ ৫টি, প্রতিটি 5 MB)</label><input class="field" name="image_files" type="file" accept="image/jpeg,image/png,image/webp" multiple>
    <label><input type="checkbox" name="quality_declaration" required> পণ্যের তথ্য ও গুণমান সঠিক বলে ঘোষণা করছি</label>
    <button type="submit" style="width:100%">পণ্য Admin Approval-এর জন্য জমা দিন</button>
    <div class="notice" id="managerProductStatus" role="status">শুধু নিজের Shop-এর পণ্য জমা দিতে পারবেন।</div>
