@@ -346,3 +346,5 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Deeper Edge Function review found `dispatch-delivery-partner-push` authorized an owning Manager but its event loop filtered out all partners for non-Admin callers. Updated Staging Edge Function to v4: approved owning Shop Manager can dispatch the pending partner offers for their own order; assigned Partner can dispatch only their own event; Admin can dispatch all. Manager authorization now also checks the shop is approved. Expired FCM tokens are cleaned up.
 - Deeper frontend review found Manager packing did not call the partner-push dispatcher. Added `mshDispatchDeliveryPartnerPush` after packing so the generated offers are actually sent to eligible online Partners.
 - These were genuine workflow gaps discovered during the final pass. No actual order was packed, no new offer was created, and no real push was sent during this change.
+
+- Final hardening follow-up: revoked `EXECUTE` on obsolete `admin_create_delivery_offer(uuid,uuid,numeric)` from PUBLIC/anon/authenticated, because Admin manual Partner assignment is no longer part of the product workflow. Automatic offers are the only supported assignment path.
