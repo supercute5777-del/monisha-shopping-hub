@@ -32,3 +32,14 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke-test deployed Production pages
+        run: |
+          set -e
+          BASE_URL="https://monisha-shopping-hub-production.supercute5777.workers.dev"
+          for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js; do
+            echo "Checking $path"
+            curl --fail --silent --show-error --retry 5 --retry-delay 2 "$BASE_URL$path" -o /tmp/msh-response
+            test -s /tmp/msh-response
+          done
+          grep -q "ssmmwvzmrxmpvteamhgo.supabase.co" <(curl --fail --silent --show-error "$BASE_URL/")
+          echo "Production static routes and Production Supabase configuration verified."
