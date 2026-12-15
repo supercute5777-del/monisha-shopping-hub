@@ -511,7 +511,7 @@ async function loadCustomerOrders(){
    const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">আপনার দেওয়া GPS লোকেশন</a>':'';
    const statusLabels={placed:'অর্ডার জমা হয়েছে',processing:'অর্ডার প্রক্রিয়াধীন',accepted:'অর্ডার কনফার্ম',packed:'প্যাকিং সম্পন্ন',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'অর্ডার বাতিল',refunded:'টাকা ফেরত হয়েছে'};const status=o.customer_confirmation_status==='pending'&&(!o.shop_availability_decision||!o.admin_order_decision)?'দোকান ও Admin-এর সিদ্ধান্তের অপেক্ষায়':(statusLabels[o.order_status]||'স্ট্যাটাস যাচাই হচ্ছে');
    return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+mshEscape(status)+'</span></div>'+
-    '<div class="statusline">'+mshEscape(status)+' · COD · '+(o.delivery_method==='shop_self_delivery'?'দোকানের নিজস্ব ডেলিভারি':'Delivery Partner')+'</div>'+
+    '<div class="statusline">'+mshEscape(status)+' · COD · '+'Delivery Partner'+'</div>'+
     '<div class="muted">তারিখ: '+mshEscape(new Date(o.created_at).toLocaleString('bn-IN'))+'</div>'+
     '<div style="margin:8px 0;padding:8px;background:#f8f7fb;border-radius:9px"><b>অর্ডার করা পণ্য</b>'+items+'</div>'+
     '<div class="row"><span>পণ্যের মোট</span><b>₹'+mshEscape(o.subtotal)+'</b></div>'+
