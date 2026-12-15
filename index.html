@@ -811,9 +811,15 @@ async function submitDeliveryApplication(e){
  }catch(err){status.textContent='আবেদন জমা হয়নি: '+err.message;}
  finally{btn.disabled=false;btn.textContent='আবেদন জমা দিন';}
 }
-function deliveryLogin(){
+async function deliveryLogin(){
  if(!mshCustomerSession?.accessToken){authScreen('signin','delivery');return;}
- if(!deliveryUser?.id){alert('এই অ্যাকাউন্টটি Delivery Partner নয়। Admin দ্বারা অনুমোদিত Delivery Partner Account দিয়ে Sign In করুন।');return;}
+ if(!deliveryUser?.id){
+  const currentEmail=mshCustomerSession.user?.email||'অন্য অ্যাকাউন্ট';
+  if(!confirm('বর্তমানে '+currentEmail+' অ্যাকাউন্টে Sign In করা আছে। Delivery Partner অ্যাকাউন্টে যেতে বর্তমান অ্যাকাউন্ট থেকে Sign Out করে Delivery Partner ইমেল দিয়ে Sign In করতে হবে। এগোবেন?'))return;
+  await customerLogout();
+  authScreen('signin','delivery');
+  return;
+ }
  mshSwitchDeliveryMode('delivery');
 }
 function mshSwitchDeliveryMode(mode){if(!deliveryUser?.id)return;mshDeliveryMode=mode==='customer'?'customer':'delivery';localStorage.setItem('msh_delivery_mode',mshDeliveryMode);if(mshDeliveryMode==='customer'){customerUser={...deliveryUser,role:'delivery_partner_customer_mode'};localStorage.setItem('msh_customer',JSON.stringify(customerUser));go('home');}else{customerUser=null;localStorage.removeItem('msh_customer');go('delivery');}}
