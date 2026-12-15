@@ -517,5 +517,5 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Added Main migration `supabase/migrations/202612150004_correct_cod_checkout_two_party_flow.sql`; applied successfully to Staging as `correct_cod_checkout_two_party_flow` (recorded migration version `20261215112251`).
 - Staging verification: new-order RPC contains `placed`, pending confirmation, zero initial delivery fee, subtotal initial total; anon EXECUTE=false and authenticated EXECUTE=true. Finalizer contains stock restoration in both cancellation branches; anon/authenticated direct EXECUTE=false. Existing Staging orders and COD ledger were only read; no order, product stock, or financial record was modified by the audit.
 - Main source commits for this batch: migration `90cc1aa333571d5c7ab9ed936e8ae6d3bbcf9da6`; customer/manager UI `065c478d3feae91fb57e06e1f5c4ec887c673e6d`; Admin UI `4924fe38c43309af311152f21f6dbf5326c60d24`.
-- Validation run `49528717375` passed for the prior UI batch; the final minor fee-label correction was committed after that run and requires the next Main validation/test deployment confirmation.
+- Final Main Validation run `49528888270`: success. Final Test Worker deployment run `49528888199`: success; the latest Main build is deployed to the Test Worker.
 - No live checkout/approval/cancellation was fabricated. Production Supabase and Production Worker remain untouched.
