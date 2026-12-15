@@ -897,7 +897,7 @@ async function loadShopPayouts(){
    const {error}=await client.rpc('admin_record_legacy_shop_payout',{p_order_id:order.id,p_payment_method:method,p_payment_reference:reference});
    if(error){say('পেমেন্ট সংরক্ষিত হয়নি: '+error.message);btn.disabled=false;btn.textContent='আবার চেষ্টা করুন';return;}
    say('Admin Payment Confirm হয়েছে। দোকানদারকে নোটিফিকেশন পাঠানো হচ্ছে…');
-   await mshAdminDispatchShopPayoutPush(order.id);
+   try{await mshAdminDispatchShopPayoutPush(order.id);}catch(pushError){say('পেমেন্ট সংরক্ষিত হয়েছে, তবে নোটিফিকেশন পাঠানো যায়নি: '+(pushError.message||pushError));}
    await loadShopPayouts();
   }));
   return;
@@ -941,7 +941,7 @@ async function loadShopPayouts(){
   b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
   const {error}=await client.rpc('admin_mark_shop_payout_paid',{p_payout_id:item.id,p_payment_method:method,p_payment_reference:reference});
   if(error){say('দোকানদারের পেমেন্ট Paid হয়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
-  say('দোকানদারের পেমেন্ট Paid হয়েছে। নোটিফিকেশন পাঠানো হচ্ছে…');await mshAdminDispatchShopPayoutPush(item.order_id);await loadShopPayouts();
+  say('দোকানদারের পেমেন্ট Paid হয়েছে। নোটিফিকেশন পাঠানো হচ্ছে…');try{await mshAdminDispatchShopPayoutPush(item.order_id);}catch(pushError){say('পেমেন্ট Paid হয়েছে, তবে নোটিফিকেশন পাঠানো যায়নি: '+(pushError.message||pushError));}await loadShopPayouts();
  }));
 }
 
