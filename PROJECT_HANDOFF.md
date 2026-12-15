@@ -317,3 +317,13 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Staging only. No complaint records or storage objects were created/changed during implementation. Production DB, Production Worker, and Main branch unchanged.
 - App commit `97d2ca13e313192cee711c37e50b5e4df8f1426c` passed both workflows: Validate `49512145432` success; Test Worker deploy `49512145473` success. Follow-up Admin label-only UI commit is recorded separately.
 - Pending: verify latest Admin label commit workflows; run authenticated end-to-end test using existing Admin and Manager accounts only when a safe test complaint can be created. User may need to submit one test complaint from Manager Panel to validate the real account's shop ownership mapping and Admin reply round-trip.
+
+
+## Final delivery workflow cleanup (2026-12-15)
+- Rechecked live Staging schema and current branch source against the user's confirmed rule: Shop Manager prepares and packs; all customer deliveries must be handled by Delivery Partners (no shop self-delivery).
+- Confirmed Staging order default is `delivery_partner`; automatic offer triggers exist for (a) confirmed COD orders packed by the Manager and (b) eligible partners coming online. Partner acceptance is row-locked and assigns only one partner; remaining offers are withdrawn.
+- Found obsolete Admin manual-offer controls still present in the UI even though `admin_create_delivery_offer` intentionally rejects manual offers. Removed the manual offer panel, loader, and event handler. Admin Delivery Partner tab now explains the automatic offer workflow instead.
+- Found dormant Shop Manager self-delivery OTP and COD-collection handlers in the Manager page. They were not rendered (the current UI explicitly sets `isShopDelivery=false`), but removed the obsolete event handlers to prevent future accidental reactivation. Delivery Partner remains responsible for pickup, delivery OTP and COD cash collection.
+- Commits: Admin cleanup `c212a7bd68603f1f047e10ce0c1b2b4f9d97b6d8`; Manager cleanup `6724c52801c84feaaedb1d301a71992c04597b12`.
+- Staging only. No orders, payouts, complaints, customer data, partner assignments, or push tokens were changed. Production DB/Worker and Main branch were not changed.
+- Re-run validation and Test Worker deployment for latest branch head before reporting deployment status.
