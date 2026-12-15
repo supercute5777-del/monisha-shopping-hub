@@ -1057,7 +1057,7 @@ async function managerAuthSubmit(e,mode){
  const button=e.target.querySelector('button[type="submit"]');
  if(button){button.disabled=true;button.textContent='অপেক্ষা করুন…';}
  try{
-  const endpoint=mode==='signup'?MSH_SUPABASE_URL+'/auth/v1/signup':MSH_SUPABASE_URL+'/auth/v1/token?grant_type=password';
+  const endpoint=mode==='signup'?MSH_SUPABASE_URL+'/auth/v1/signup?redirect_to='+encodeURIComponent(location.origin+location.pathname+'?tab=manager'):MSH_SUPABASE_URL+'/auth/v1/token?grant_type=password';
   const payload=mode==='signup'?{email,password,data:{full_name:fullName}}:{email,password};
   const authResponse=await fetch(endpoint,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const authData=await authResponse.json().catch(()=>({}));
