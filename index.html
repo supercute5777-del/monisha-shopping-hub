@@ -1461,11 +1461,12 @@ function mshManagerShowSection(name){
  document.querySelectorAll('[data-msh-manager-section]').forEach(el=>{el.hidden=el.dataset.mshManagerSection!==name;});
  document.querySelectorAll('[data-msh-manager-nav]').forEach(el=>{const active=el.dataset.mshManagerNav===name;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
  const title=document.getElementById('mshManagerPageTitle');
- const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'আমার দোকানের পণ্য',products:'নতুন পণ্য যোগ করুন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',settings:'সেটিংস'};
+ const titles={overview:'ড্যাশবোর্ড',profile:'আমার প্রোফাইল',shop:'আমার দোকানের পণ্য',products:'নতুন পণ্য যোগ করুন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',payments:'দোকানের পেমেন্ট',settings:'সেটিংস'};
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
  if(name==='orders')mshLoadManagerCodOrders();
  if(name==='shop')mshLoadManagerProducts();
  if(name==='earnings')mshLoadManagerEarnings();
+ if(name==='payments')mshLoadManagerShopPayouts();
 }
 async function mshLoadManagerShopProfile(){
  const box=document.getElementById('mshManagerShopProfile');
@@ -1559,6 +1560,7 @@ function mshRenderManagerWorkspace(){
   <button type="button" data-msh-manager-nav="products" onclick="mshManagerShowSection('products')"><span>📦</span>পণ্য</button>
   <button type="button" data-msh-manager-nav="orders" onclick="mshManagerShowSection('orders')"><span>🧾</span>অর্ডার</button>
   <button type="button" data-msh-manager-nav="earnings" onclick="mshManagerShowSection('earnings')"><span>📈</span>আয়</button>
+  <button type="button" data-msh-manager-nav="payments" onclick="mshManagerShowSection('payments')"><span>💰</span>পেমেন্ট</button>
   <button type="button" data-msh-manager-nav="settings" onclick="mshManagerShowSection('settings')"><span>⚙️</span>সেটিংস</button>
  </nav>
  <section data-msh-manager-section="overview">
@@ -1648,6 +1650,13 @@ function mshRenderManagerWorkspace(){
    <div><small>সময়কাল</small><b>আজসহ শেষ ২৮ দিন</b></div>
   </div></div>
   <div class="msh-mgr-card"><b>দৈনিক হিসাব</b><div id="mshManagerEarningDaily" class="msh-profile-list">লোড হচ্ছে…</div></div>
+ </section>
+ <section data-msh-manager-section="payments" hidden>
+  <div class="section">💰 Admin-এর দেওয়া টাকা ও প্রাপ্তি নিশ্চিতকরণ</div>
+  <div class="notice">Admin পেমেন্ট করলে এখানে টাকার পরিমাণ, পেমেন্টের মাধ্যম ও সময় দেখা যাবে। টাকা বাস্তবে হাতে/ব্যাংক/UPI-তে পাওয়ার পরই নিশ্চিত করুন। আপনার নিশ্চিতকরণ Admin-ও দেখতে পাবেন।</div>
+  <div class="msh-mgr-card"><b>🔔 পেমেন্ট Notification</b><p class="muted">Admin পেমেন্ট করলে এই ডিভাইসে নোটিফিকেশন পেতে চালু করুন।</p><button type="button" class="small" onclick="mshEnableManagerPayoutPush()">পেমেন্ট Notification চালু করুন</button><div id="mshManagerPayoutPushStatus" class="muted" role="status" style="margin-top:8px">চালু না থাকলে বাটনে চাপুন।</div></div>
+  <div id="mshManagerShopPayouts" class="msh-mgr-card">পেমেন্টের হিসাব লোড হচ্ছে…</div>
+  <button type="button" class="small outline" onclick="mshLoadManagerShopPayouts()">↻ পেমেন্টের হিসাব Refresh</button>
  </section>
  <section data-msh-manager-section="settings" hidden>
   <div class="section">⚙️ Account Settings</div>
