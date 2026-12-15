@@ -1,6 +1,9 @@
 name: Deploy Monisha Shopping Hub Production Worker
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       confirm_production:
