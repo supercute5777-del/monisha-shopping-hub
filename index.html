@@ -1513,7 +1513,7 @@ render=function(){
 if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();mshRestoreManagerSession();mshRestoreCustomerSession();const initialTab=new URLSearchParams(location.search).get('tab');if(initialTab==='manager'){tab='manager';renderManagerAuth();}else if(initialTab==='orders'){go('orders');}else if(deliveryUser&&mshDeliveryMode==='delivery'){go('delivery');}
 
 /* Manager workspace UI — mobile-first, sectioned profile and dashboard. */
-let mshManagerSection='overview';
+var mshManagerSection='overview';
 
 async function mshCleanupComplaintUploads(paths,accessToken){
  if(!Array.isArray(paths)||!paths.length||!accessToken)return;
