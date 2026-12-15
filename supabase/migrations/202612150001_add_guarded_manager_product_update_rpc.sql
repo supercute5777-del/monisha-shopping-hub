@@ -20,7 +20,7 @@ begin
   if auth.uid() is null then
     raise exception 'Authentication required';
   end if;
-  if public.current_app_role() <> 'manager' then
+  if public.current_app_role() <> 'shop_manager' then
     raise exception 'Active shop manager access required';
   end if;
   if p_stock_quantity is null or p_stock_quantity < 0 then
@@ -50,7 +50,7 @@ begin
     end if;
     if nullif(btrim(p_name), '') is null
        or nullif(btrim(p_category), '') is null
-       or p_cost_price is null or p_cost_price < 0
+       or p_cost_price is null or p_cost_price <= 0
        or p_selling_price is null or p_selling_price <= 0 then
       raise exception 'Invalid product details';
     end if;
