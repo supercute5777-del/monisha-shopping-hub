@@ -300,17 +300,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 </form>
 </section>
 <section id="dashboard" class="hidden">
-<div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">এই ডিভাইস থেকে লগআউট</button> <button class="danger" id="logoutAll">সব ডিভাইস থেকে লগআউট</button></div></div>
-<div class="panel hidden" id="globalLogoutOtpPanel">
- <h3>🔐 সব ডিভাইস থেকে লগআউট — ইমেইল OTP যাচাই</h3>
- <p class="muted">তোমার Admin ইমেইলে Supabase Reauthentication OTP পাঠানো হবে। সঠিক কোড যাচাই না হওয়া পর্যন্ত অন্য কোনো ডিভাইসের সেশন বাতিল হবে না।</p>
- <div class="row" style="flex-wrap:wrap;gap:8px">
-  <input id="globalLogoutOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="ইমেইলে আসা OTP লিখুন" style="max-width:260px">
-  <button type="button" id="verifyGlobalLogoutOtp">OTP যাচাই করে সব লগআউট</button>
-  <button type="button" class="secondary" id="cancelGlobalLogoutOtp">বাতিল</button>
- </div>
- <p class="muted" id="globalLogoutOtpStatus" aria-live="polite"></p>
-</div>
+<div class="panel row"><div><b id="who"></b><div class="muted">Admin session · এই ডিভাইসের লগইন</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">এই ডিভাইস থেকে লগআউট</button></div></div>
 <nav class="row" style="margin:14px 0">
 <button class="secondary" data-admin-tab="shops">🏪 দোকানের আবেদন</button>
 <button class="secondary" data-admin-tab="approvedShops">🏬 অনুমোদিত দোকান</button>
@@ -616,42 +606,7 @@ async function review(id,status){
 }
 $('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadProductImageChangeRequests();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();loadPartnerPayouts();loadShopPayouts();loadCodRemittances();});
 $('logout').addEventListener('click',async()=>{await client.auth.signOut({scope:'local'});showSession(null);say('এই ডিভাইস থেকে লগআউট সম্পন্ন। অন্য ডিভাইসের লগইন চালু থাকবে।')});
-$('logoutAll').addEventListener('click',async()=>{
- if(!confirm('সব ডিভাইস থেকে লগআউটের জন্য তোমার Admin ইমেইলে OTP পাঠানো হবে। OTP ছাড়া কোনো সেশন বাতিল হবে না। এগোবেন?'))return;
- const button=$('logoutAll'),status=$('globalLogoutOtpStatus');button.disabled=true;button.textContent='OTP পাঠানো হচ্ছে…';status.textContent='';$('globalLogoutOtpPanel').classList.remove('hidden');
- try{
-  const {data,error}=await withTimeout(client.auth.reauthenticate(),15000,'ইমেইল OTP পাঠানো');
-  if(error)throw error;
-  status.textContent='Admin ইমেইলে OTP পাঠানো হয়েছে। ইনবক্স ও Spam ফোল্ডার দেখুন।';
-  $('globalLogoutOtp').focus();
- }catch(error){
-  status.textContent='OTP পাঠানো যায়নি: '+(error.message||error);
-  button.disabled=false;button.textContent='সব ডিভাইস থেকে লগআউট';
- }
-});
-$('cancelGlobalLogoutOtp').addEventListener('click',()=>{
- $('globalLogoutOtpPanel').classList.add('hidden');$('globalLogoutOtp').value='';$('globalLogoutOtpStatus').textContent='';
- $('logoutAll').disabled=false;$('logoutAll').textContent='সব ডিভাইস থেকে লগআউট';
-});
-$('verifyGlobalLogoutOtp').addEventListener('click',async()=>{
- const token=$('globalLogoutOtp').value.trim(),status=$('globalLogoutOtpStatus'),button=$('verifyGlobalLogoutOtp');
- if(!/^\d{6,8}$/.test(token)){status.textContent='সঠিক OTP লিখুন (৬–৮ সংখ্যা)।';return;}
- const {data:sessionData,error:sessionError}=await client.auth.getSession();
- if(sessionError||!sessionData.session?.user?.email){status.textContent='Admin session পাওয়া যাচ্ছে না। আবার লগইন করুন।';return;}
- button.disabled=true;button.textContent='OTP যাচাই হচ্ছে…';
- try{
-  const {error}=await withTimeout(client.auth.verifyOtp({email:sessionData.session.user.email,token,type:'reauthentication'}),15000,'OTP যাচাই');
-  if(error)throw error;
-  status.textContent='OTP সঠিক। সব ডিভাইসের সেশন বাতিল হচ্ছে…';
-  const {error:logoutError}=await withTimeout(client.auth.signOut({scope:'global'}),15000,'সব ডিভাইসের সেশন বাতিল');
-  if(logoutError)throw logoutError;
-  $('globalLogoutOtpPanel').classList.add('hidden');showSession(null);
-  say('OTP যাচাই সফল। সব ডিভাইসের Admin refresh session বাতিল করা হয়েছে। আগে ইস্যু করা Access Token তার মেয়াদ শেষ হওয়া পর্যন্ত কার্যকর থাকতে পারে।');
- }catch(error){
-  status.textContent='OTP যাচাই বা লগআউট সফল হয়নি: '+(error.message||error)+'. কোনো সফল লগআউট নিশ্চিত করা যাচ্ছে না।';
-  button.disabled=false;button.textContent='OTP যাচাই করে সব লগআউট';
- }
-});
+
 
 async function loadDeliveryPartners(){
  const box=$('deliveryPartners');if(!box)return;
