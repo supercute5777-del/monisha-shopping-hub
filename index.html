@@ -1059,7 +1059,7 @@ async function mshRestoreManagerSession(){
   mshManagerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
   mshManagerShop=claim.shop;
   managerUser={backend:true,shopId:claim.shop.id,shopName:claim.shop.name,email:auth.user.email};
-  if(tab==='account'||tab==='home')go('manager');
+  if(tab==='account'||tab==='home')go('manager');else if(tab==='manager'){render();}
  }catch(err){localStorage.removeItem('msh_manager_auth');console.warn('Manager session restore:',err.message);}
 }
 async function mshManagerApi(path,options={}){
