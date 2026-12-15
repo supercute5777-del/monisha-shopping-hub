@@ -647,7 +647,10 @@ function adminOrderEventLabel(type){
 }
 async function loadAdminOrderStats(){
  const range=$('adminStatsRange');if(range)range.textContent='গত ২৮ দিন';
- const since=new Date(Date.now()-28*24*60*60*1000).toISOString();
+ const kolkataParts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const kolkataToday=Object.fromEntries(kolkataParts.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
+ const startDate=new Date(Date.UTC(Number(kolkataToday.year),Number(kolkataToday.month)-1,Number(kolkataToday.day)-27));
+ const since=startDate.toISOString().slice(0,10)+'T00:00:00+05:30';
  const money=value=>'₹'+bn(Math.round(Number(value||0)*100)/100);
  const ids=['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales','adminStatPartnerPaid','adminStatPartnerPending','adminStatShopPaid','adminStatShopPending','adminStatCodRemitted','adminStatCashOnHand','adminStatCodOutstanding','adminStatProductCost','adminStatProductMargin','adminStatCostMissing'];
  try{
