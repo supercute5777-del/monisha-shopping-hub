@@ -1208,12 +1208,13 @@ async function mshLoadManagerCodOrders(){
    const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'';
    const items=Array.isArray(o.order_items)?o.order_items.map(x=>mshEscape(x.product_name_snapshot||'পণ্য')+' × '+Number(x.quantity||0)+' · ₹'+(Number(x.unit_price)||0)).join('<br>'):'';
    const status=label[o.order_status]||mshEscape(o.order_status||'অবস্থা পাওয়া যায়নি');
-   const pack=o.order_status==='accepted'?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন</button>':(o.order_status==='packed'?'<button type="button" class="small" data-complete-order="'+id+'">গ্রাহকের OTP দিয়ে ডেলিভারি সম্পন্ন</button>':(o.order_status==='delivered'?'<button type="button" class="small outline" data-collect-cod="'+id+'">গ্রাহকের COD টাকা সংগ্রহ নিশ্চিত</button>':''));
+   const isShopDelivery=o.delivery_method==='shop_self_delivery';
+   const pack=o.order_status==='accepted'&&isShopDelivery?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন</button>':(o.order_status==='packed'&&isShopDelivery?'<button type="button" class="small" data-complete-order="'+id+'">গ্রাহকের OTP দিয়ে ডেলিভারি সম্পন্ন</button>':(o.order_status==='delivered'&&isShopDelivery?'<button type="button" class="small outline" data-collect-cod="'+id+'">গ্রাহকের COD টাকা সংগ্রহ নিশ্চিত</button>':''));
    return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+status+'</span></div>'+
     '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'ঠিকানা দেওয়া নেই')+'<br>'+gps+'</div>'+
     '<div class="muted" style="margin-top:8px">'+items+'</div>'+
     '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি ₹'+mshEscape(o.delivery_fee)+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
-    '<div class="statusline">COD · '+status+' · দোকানের নিজস্ব ডেলিভারি</div>'+pack+'</article>';
+    '<div class="statusline">COD · '+status+' · '+(isShopDelivery?'দোকানের নিজস্ব ডেলিভারি':'Partner ডেলিভারি')+'</div>'+pack+'</article>';
   }).join('');
   box.querySelectorAll('[data-pack-order]').forEach(button=>button.addEventListener('click',async()=>{
    if(!confirm('পণ্য প্যাক করা সম্পন্ন হয়েছে?'))return;
