@@ -828,7 +828,7 @@ async function loadShopPayouts(){
     (x.paid_at?'<br>পেমেন্টের সময়: '+escapeHtml(new Date(x.paid_at).toLocaleString('bn-IN')):'')+
     (x.payment_method?'<br>পদ্ধতি: '+escapeHtml(x.payment_method):'')+
     (x.payment_reference?'<br>রেফারেন্স: '+escapeHtml(x.payment_reference):'')+
-    (x.payout_status==='pending'?'<br><button data-shop-payout-paid="'+id+'">দোকানদারকে পেমেন্ট করেছি</button>':'<br>✅ Paid')+'</div>';
+    (x.payout_status==='pending'?'<br><button data-shop-payout-paid="'+id+'">দোকানদারকে পেমেন্ট করেছি</button>':(x.shop_confirmed_at?'<br>✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(x.shop_confirmed_at).toLocaleString('bn-IN')):'<br>🕒 Admin Paid করেছেন; দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ'))+'</div>';
   }).join('');
   return '<article class="application"><div class="row"><b>'+escapeHtml(items[0].shop_name||'দোকান')+'</b><span class="tag">'+bn(items.length)+'টি অর্ডার</span></div>'+
    '<p>দোকানদার: '+escapeHtml(items[0].owner_name||'—')+' · '+escapeHtml(items[0].owner_phone||'—')+'</p>'+
