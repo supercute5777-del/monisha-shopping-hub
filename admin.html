@@ -771,12 +771,9 @@ async function adminRetryCodPush(id){
 async function adminDecideCodOrder(id,decision){
  let fee=null;
  if(decision==='confirm'){
-  const raw=prompt('গ্রাহকের লোকেশন ও দূরত্ব দেখে ডেলিভারি চার্জ (₹) লিখুন:');
-  if(raw===null)return;
-  fee=Number(raw);
-  if(!Number.isFinite(fee)||fee<0||fee>100000){say('সঠিক ডেলিভারি চার্জ লিখুন।');return;}
+  fee=50;
  }
- if(!confirm(decision==='confirm'?'Admin Confirm ও ডেলিভারি চার্জ সংরক্ষণ করবেন?':'এই অর্ডার Cancel করবেন?'))return;
+ if(!confirm(decision==='confirm'?'Admin Confirm করবেন? ডেলিভারি চার্জ নির্দিষ্ট ₹৫০ থাকবে।':'এই অর্ডার Cancel করবেন?'))return;
  say('Admin সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
  const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',order_id:id,decision,delivery_fee:fee}});
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
