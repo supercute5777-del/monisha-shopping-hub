@@ -7,8 +7,8 @@ Last updated: 2026-12-15 (Asia/Kolkata) — COD decision workflow audit
 - User communicates in Bengali and has no coding experience. ChatGPT should do the coding/backend work; user uses Android Chrome only.
 - Do substantial related work in batches. Do not send repetitive progress messages or ask for tiny tests after each change. Give one consolidated update after meaningful work.
 - Do not claim a change is complete until verified.
-- **Never modify Production or the Main branch without explicit permission.**
-- Work only on GitHub branch `feature/supabase-admin-approval` and Supabase Staging project unless explicitly authorized otherwise.
+- **Main branch development is explicitly authorized. Do not modify Production or deploy the Production Worker without separate explicit permission.**
+- Work directly on GitHub branch `main` and Supabase Staging project. Production changes require separate explicit permission.
 - Preserve existing app design/features and avoid destructive DB/schema changes.
 - COD first; online payments later. Free services first.
 - When the user says “করো”, continue the next unfinished project work from this handoff without asking them to restate it.
@@ -17,7 +17,7 @@ Last updated: 2026-12-15 (Asia/Kolkata) — COD decision workflow audit
 - App: Monisha Shopping Hub, local multi-vendor e-commerce Android-first, Bengali + English.
 - GitHub: https://github.com/supercute5777-del/monisha-shopping-hub
 - Owner: `supercute5777-del`
-- Working branch: `feature/supabase-admin-approval` (Main branch must remain untouched).
+- Current working branch: `main`. Feature branch is historical; do not continue it unless the user asks.
 - Test Worker: `monisha-shopping-hub-test`
 - Test URL: https://monisha-shopping-hub-test.supercute5777.workers.dev/
 - Production Worker: `monisha-shopping-hub` — do not alter.
@@ -29,7 +29,7 @@ Last updated: 2026-12-15 (Asia/Kolkata) — COD decision workflow audit
 - Never put secrets, service-role keys, Firebase private keys, passwords, or Turnstile secret values in this file.
 
 ## 3. Current GitHub state — verify live before continuing
-Branch: `feature/supabase-admin-approval`
+Historical branch: `feature/supabase-admin-approval`; current branch: `main`.
 
 Recent commits:
 - `0047369e148c65f12da88c7a98fb0a653271b037`: corrected customer COD order submission message so it does not falsely claim auto-confirmation or a fixed delivery fee.
@@ -148,11 +148,11 @@ Staging project `hagyetelvyadnuqtqxlr`:
 
 ## 9. Next session startup checklist (must do before asking user anything)
 1. Read this file fully.
-2. Query GitHub branch head for `feature/supabase-admin-approval`; verify Main branch unchanged.
+2. Query GitHub branch head for `main`; use Main for all ongoing code changes.
 3. Fetch latest commits and GitHub Actions runs for latest commit(s); inspect job logs if any failed.
 4. Confirm Test Worker deployment commit and whether latest commit is live.
 5. Re-check Staging Supabase schema/function signatures and Edge Function versions only as needed for the next task.
-6. Resume from **Section 8 outstanding work**, starting with COD decision execution path and push workflow. Do not repeat completed tasks.
+6. Resume from the latest outstanding work on `main`; do not repeat completed audits. Do not repeat completed tasks.
 7. After each meaningful batch, update this file with commit SHA, workflow status, Staging changes, verified results, and next steps.
 
 ## 10. User communication
@@ -451,3 +451,19 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Latest verified work is on Main. Production Supabase and Production Worker were not changed.
 - Updated operating rule: when user says “করো”, continue the next unfinished app work directly on `main`, preserving current design and avoiding repeated manual tests. Do not ask the user to repeat project history.
 - Next work: continue review of Admin payout/finance and complaint flows, Manager profile/product edit ownership and failure handling, then delivery workflow and push flow. Make only evidence-based code fixes; run Main validation and Test Worker deployment after each meaningful batch. User has already completed prior app-level tests; request another consolidated test only if a newly changed feature genuinely needs live account interaction.
+
+
+## 13. Main branch Manager/Admin fixes (2026-12-15, latest)
+- Admin improvements on Main:
+  - 5f0716c5ee0b1fd448a3b357198f4f6b40dc9432 removed the false confirmed-order timeline fallback and stopped inventing a ₹50 delivery fee when the saved fee is null.
+  - Admin complaint reply uploads now clean up uploaded evidence files if the reply RPC fails.
+  - b7ec339022e656ebee5bacdf0ff6e8e7da3abf4c added Transaction Reference fields to current and legacy Shop payout flows; UPI/Bank Transfer cannot be submitted through the UI without a reference. Cash note remains optional.
+- Manager update audit correction: the Staging manager_update_product RPC already existed and had guarded owner/active-manager checks. An initial direct-PATCH approach was deliberately reverted to the guarded RPC; do not recreate a direct product UPDATE path.
+- Staging migration manager_profile_and_product_updates applied (version 20261215111043): permits only a user's own profiles.full_name update and only approved active Shop Manager owners to update allowed shop detail columns. It does not grant changes to shop owner or approval status.
+- Staging migration restore_guarded_manager_product_rpc applied (version 20261215111132): removed temporary direct product UPDATE policy/column grants, hardened manager_update_product with empty search_path, revoked PUBLIC/anon execution, and retained authenticated execution.
+- Verified Staging privileges: authenticated can update profiles.full_name and shops.shop_name; authenticated cannot directly update products.name; guarded manager_update_product is executable by authenticated and not anon; function search_path is empty.
+- Main frontend commit f7a53eb20cc7c6ecc1ea30ab6f03c64faa72eb61 updates Manager profile name in profiles as well as Auth user metadata and keeps product edits routed through the guarded RPC.
+- Migration SQL files on Main: supabase/migrations/202612150002_manager_profile_product_updates.sql and supabase/migrations/202612150003_restore_guarded_manager_product_rpc.sql.
+- Main commit f24d1f9b0c56f15a2c5f4abc907909f7bfafdda2 includes final frontend and migration files. Validation run 49526638286: success. Test Worker deployment run 49526638356: success. Worker deploy log confirms Test Worker updated at https://monisha-shopping-hub-test.supercute5777.workers.dev.
+- No real orders, payouts, complaints, products, or customer/shop records were created or modified by these changes. Production Supabase and Production Worker untouched.
+- Next: audit remaining Manager product image-change approval flow and Admin product review path, then complete delivery partner lifecycle and push end-to-end audit. Keep changes on Main; do not ask for user tests until a grouped acceptance pass is ready.
