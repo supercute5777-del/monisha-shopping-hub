@@ -204,3 +204,15 @@ Staging project `hagyetelvyadnuqtqxlr`:
   - Validation run 49501918547 for latest Admin commit: in progress.
   - Test Worker deploy run 49501918520 for latest Admin commit: in progress.
 - Next: wait for latest validation/deploy, inspect final deployment; continue push token freshness/FCM error handling review and Manager/Admin status messages. Then run a safe controlled staging-only order test if authorized test identities and a disposable test product are available. Do not mutate existing customer orders.
+
+
+## 13. COD pending-state recovery improvement (2026-12-15)
+- Read live Staging definitions of shop_decide_cod_order and admin_decide_cod_order. Both only require customer_confirmation_status='pending' and their own decision column to be NULL; neither requires order_status='placed'.
+- Found Manager and Admin buttons were displayed only when order_status='placed'. This hid the decision buttons for a pending order whose status was already processing, even though the backend still allowed the missing party to decide. The Staging snapshot contains exactly such a legacy/pending row (Admin confirm, shop decision NULL, customer confirmation pending); it was not changed.
+- Updated Manager and Admin UI controls to show the missing party's decision button whenever customer_confirmation_status is pending and that party's decision is still NULL, matching the actual backend guard.
+- Updated Customer order status label so a pending two-party confirmation is displayed as “দোকান ও Admin-এর সিদ্ধান্তের অপেক্ষায়” even if a legacy order_status value says processing; detailed separate decision states are also shown.
+- Commit SHAs:
+  - 89ed1061966c05362dd48c52ad7412c9bd65147a: customer pending status label + Manager action condition.
+  - 92711c45eadfce9c7f363fddff05c1e9b2c1b396: Admin action condition.
+- No order data was updated; this change only aligns frontend visibility with existing backend guards.
+- Validate and deploy the latest branch head before asking for any test.
