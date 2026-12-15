@@ -288,3 +288,19 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Existing test order #9dadb383 (old `shop_self_delivery`) was deliberately left unchanged. It was already packed before this migration and will not be retroactively offered by the order-status trigger. Test the new flow with a fresh order or a fresh order packed after this change.
 - Production DB, Production Worker, and Main branch unchanged.
 - Remaining verification: check workflows for `38cfd2dc...`; confirm the latest Test Worker serves both app changes; perform one fresh end-to-end order test (customer -> shop/Admin decision -> Manager marks packed -> online partner sees offer -> first accept assigns -> others withdrawn -> pickup/delivery OTP -> COD ledger). Also consider admin UI manual-offer controls now obsolete; remove/replace them after end-to-end verification.
+
+## Manager Panel assigned-partner display fix and complaint audit (2026-12-15)
+- Commit `3fbb4e456fdbac2b9e2e2c8fc9083e055cf499f4` updates Manager COD order query to select `assigned_partner_id`, so the existing packed-order UI can show when a Delivery Partner has accepted. It also corrects the stale packing success message to say eligible online Delivery Partners receive offers.
+- Both GitHub Actions for this exact commit completed successfully:
+  - Validate app files: run `49509416447`, success.
+  - Deploy Monisha Shopping Hub test Worker: run `49509416440`, success.
+- Staging complaint audit (read-only):
+  - Private Storage bucket `complaint-evidence` exists.
+  - Storage policies allow authenticated owners to upload under their own UID folder and allow owner/Admin reads.
+  - `complaints`, `complaint_messages`, and `complaint_responses` have RLS enabled. No direct table policies were found for these tables; current app access is through SECURITY DEFINER RPCs.
+  - Admin list/review and customer list/submit/reply RPCs exist; EXECUTE is granted to authenticated and denied to anon. Each checks the relevant authenticated role in function logic.
+  - Admin complaint UI displays initial evidence and message-thread images and can change status/add an Admin note.
+  - Customer complaint UI supports up to 3 JPG/PNG/WebP photos (5 MB each), and customer replies only when status is `awaiting_response`.
+  - Audit gap: Admin UI currently has no dedicated message-reply composer; it records an Admin note/status but does not insert a message into `complaint_messages`. Manager-specific complaint submission/list/reply UI was not found in the inspected Manager workspace. Do not claim those workflows are complete.
+- No Staging data, Production DB, Production Worker, or Main branch was changed during this audit.
+- Next: implement Admin-to-customer complaint message replies and decide whether Manager complaints should be enabled as a distinct Manager workspace feature; add secure RPCs and test only in Staging. Then run the grouped end-to-end complaint flow.
