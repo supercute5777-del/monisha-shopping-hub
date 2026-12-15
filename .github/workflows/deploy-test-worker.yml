@@ -74,7 +74,7 @@ jobs:
           targets = [x.get('target', {}) for x in data]
           target = next((x for x in targets if x.get('namespace') == 'android_app' and x.get('package_name') == 'com.monisha.shoppinghub'), None)
           assert target is not None, 'Android package ID missing'
-          fingerprint = '7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30'
+          fingerprint = '7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30:4E:26:B0:03:30'
           assert fingerprint in target.get('sha256_cert_fingerprints', []), 'APK signing fingerprint missing'
           assert 'delegate_permission/common.handle_all_urls' in next(x for x in data if x.get('target') == target).get('relation', [])
           print('TWA Asset Links JSON, package ID and signing fingerprint verified.')
