@@ -1287,7 +1287,7 @@ async function mshUpdateManagerProduct(e){
  const payload={stock_quantity:stock};
  if(f.has('name')){
   const name=String(f.get('name')||'').trim(),category=String(f.get('category')||'').trim(),cost=Number(f.get('cost_price')),price=Number(f.get('selling_price'));
-  if(!name||!category||!Number.isFinite(cost)||cost<0||!Number.isFinite(price)||price<=0){status.textContent='পণ্যের তথ্য সঠিকভাবে পূরণ করুন।';return;}
+  if(!name||!category||!Number.isFinite(cost)||cost<=0||!Number.isFinite(price)||price<=0){status.textContent='পণ্যের তথ্য সঠিকভাবে পূরণ করুন।';return;}
   payload.name=name;payload.category=category;payload.description=String(f.get('description')||'').trim();payload.cost_price=cost;payload.selling_price=price;
  }
  button.disabled=true;status.textContent='পরিবর্তন সংরক্ষণ হচ্ছে…';
