@@ -354,8 +354,12 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
   <div class="msh-admin-stat"><span>বাতিল অর্ডার</span><b id="adminStatCancelled">—</b></div>
   <div class="msh-admin-stat"><span>Delivered অর্ডার</span><b id="adminStatDelivered">—</b></div>
   <div class="msh-admin-stat"><span>Delivered মোট বিক্রি</span><b id="adminStatSales">—</b></div>
+  <div class="msh-admin-stat"><span>Partner-কে Paid</span><b id="adminStatPartnerPaid">—</b></div>
+  <div class="msh-admin-stat"><span>Partner Payout বাকি</span><b id="adminStatPartnerPending">—</b></div>
+  <div class="msh-admin-stat"><span>Admin-এ COD জমা</span><b id="adminStatCodRemitted">—</b></div>
+  <div class="msh-admin-stat"><span>COD Cash জমা বাকি</span><b id="adminStatCodOutstanding">—</b></div>
  </div>
- <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ); এটি নিট লাভ বা হাতে থাকা আয় নয়।</p>
+ <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ), নিট লাভ নয়। Partner Paid ও বাকি Payout আলাদা; COD জমা বাকি দেখায় Partner-এর সংগ্রহ করা কিন্তু Admin দ্বারা এখনো Verified না হওয়া নগদ। হিসাবটি সংশ্লিষ্ট তারিখ ধরে গত ২৮ দিনের।</p>
 </div>
 <div id="codOrders"></div>
 </section>
@@ -619,27 +623,38 @@ function adminOrderEventLabel(type){
 async function loadAdminOrderStats(){
  const range=$('adminStatsRange');if(range)range.textContent='গত ২৮ দিন';
  const since=new Date(Date.now()-28*24*60*60*1000).toISOString();
- const rows=[];let offset=0;const pageSize=500;
+ const money=value=>'₹'+bn(Math.round(Number(value||0)*100)/100);
  try{
-  while(true){
-   const {data,error}=await client.from('orders').select('id,order_status,total_amount').eq('payment_method','cod').gte('created_at',since).order('created_at',{ascending:false}).range(offset,offset+pageSize-1);
-   if(error)throw error;
-   const page=data||[];rows.push(...page);
-   if(page.length<pageSize)break;
-   offset+=pageSize;
-  }
-  const cancelled=rows.filter(o=>o.order_status==='cancelled').length;
-  const delivered=rows.filter(o=>o.order_status==='delivered');
+  const [orderResult,payoutResult,codResult]=await Promise.all([
+   (async()=>{const rows=[];let offset=0;const pageSize=500;while(true){const {data,error}=await client.from('orders').select('id,order_status,total_amount').eq('payment_method','cod').gte('created_at',since).order('created_at',{ascending:false}).range(offset,offset+pageSize-1);if(error)throw error;const page=data||[];rows.push(...page);if(page.length<pageSize)break;offset+=pageSize;}return rows;})(),
+   client.rpc('admin_get_partner_payouts'),
+   client.rpc('admin_get_cod_remittances')
+  ]);
+  if(payoutResult.error)throw new Error('Partner Payout: '+payoutResult.error.message);
+  if(codResult.error)throw new Error('COD Ledger: '+codResult.error.message);
+  const orders=orderResult;
+  const cancelled=orders.filter(o=>o.order_status==='cancelled').length;
+  const delivered=orders.filter(o=>o.order_status==='delivered');
   const sales=delivered.reduce((sum,o)=>sum+Number(o.total_amount||0),0);
-  $('adminStatOrders').textContent=bn(rows.length);
+  const payouts=Array.isArray(payoutResult.data)?payoutResult.data:[];
+  const paid=payouts.filter(x=>x.payout_status==='paid'&&x.paid_at&&new Date(x.paid_at)>=new Date(since)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const pending=payouts.filter(x=>['pending','approved'].includes(x.payout_status)&&x.created_at&&new Date(x.created_at)>=new Date(since)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const ledgers=Array.isArray(codResult.data)?codResult.data:[];
+  const remitted=ledgers.filter(x=>x.verification_status==='verified'&&x.remitted_at&&new Date(x.remitted_at)>=new Date(since)).reduce((sum,x)=>sum+Number(x.amount_remitted||0),0);
+  const outstanding=ledgers.filter(x=>x.collected_at&&new Date(x.collected_at)>=new Date(since)).reduce((sum,x)=>sum+Math.max(0,Number(x.amount_collected||0)-Number(x.amount_remitted||0)),0);
+  $('adminStatOrders').textContent=bn(orders.length);
   $('adminStatCancelled').textContent=bn(cancelled);
   $('adminStatDelivered').textContent=bn(delivered.length);
-  $('adminStatSales').textContent='₹'+bn(Math.round(sales*100)/100);
+  $('adminStatSales').textContent=money(sales);
+  $('adminStatPartnerPaid').textContent=money(paid);
+  $('adminStatPartnerPending').textContent=money(pending);
+  $('adminStatCodRemitted').textContent=money(remitted);
+  $('adminStatCodOutstanding').textContent=money(outstanding);
  }catch(error){
-  ['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales'].forEach(id=>{const el=$(id);if(el)el.textContent='—';});
+  ['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales','adminStatPartnerPaid','adminStatPartnerPending','adminStatCodRemitted','adminStatCodOutstanding'].forEach(id=>{const el=$(id);if(el)el.textContent='—';});
   if(range)range.textContent='লোড হয়নি';
   const note=$('adminOrderStats')?.querySelector('p.muted');
-  if(note)note.textContent='২৮ দিনের হিসাব লোড হয়নি: '+(error.message||error);
+  if(note)note.textContent='২৮ দিনের আর্থিক হিসাব সম্পূর্ণ লোড হয়নি: '+(error.message||error);
  }
 }
 async function loadCodOrders(){
