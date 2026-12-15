@@ -1294,7 +1294,7 @@ async function mshLoadManagerCodOrders(){
   box.innerHTML=rows.map(o=>{
    const id=mshEscape(o.id);
    const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'';
-   const items=Array.isArray(o.order_items)?o.order_items.map(x=>mshEscape(x.product_name_snapshot||'পণ্য')+' × '+Number(x.quantity||0)+' · ₹'+(Number(x.unit_price)||0)).join('<br>'):'';
+   const items=Array.isArray(o.order_items)?o.order_items.map(x=>mshEscape(x.product_name_snapshot||'পণ্য')+' × '+Number(x.quantity||0)+' · প্রতি ₹'+(Number(x.unit_price)||0)+' · মোট ₹'+(Number(x.quantity||0)*Number(x.unit_price||0))).join('<br>'):'';
    const status=label[o.order_status]||mshEscape(o.order_status||'অবস্থা পাওয়া যায়নি');
    const isShopDelivery=false;
    const decisionStatus=o.shop_availability_decision==='available'?'দোকান পণ্য দিতে পারবে':o.shop_availability_decision==='unavailable'?'দোকানে পণ্য নেই':'দোকানের সিদ্ধান্ত বাকি';
