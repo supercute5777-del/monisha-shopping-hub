@@ -754,11 +754,11 @@ async function loadCodOrders(loadMore=false){
  adminCodOrderOffset+=data.length;
  box.insertAdjacentHTML('beforeend',data.length===50?'<div class="panel" style="text-align:center"><button type="button" class="secondary" data-admin-load-more>আরও পুরোনো ৫০টি অর্ডার দেখুন</button></div>':'<div class="muted" style="text-align:center;padding:12px">সব COD অর্ডার দেখানো হয়েছে।</div>');
  const loadButton=box.querySelector('[data-admin-load-more]');if(loadButton)loadButton.addEventListener('click',()=>loadCodOrders(true));
- box.querySelectorAll('[data-admin-cod-decision]').forEach(button=>button.addEventListener('click',async()=>{
+ box.querySelectorAll('[data-admin-cod-decision]').forEach(button=>{if(button.dataset.bound)return;button.dataset.bound='1';button.addEventListener('click',async()=>{
   button.disabled=true;
   try{await adminDecideCodOrder(button.dataset.orderId,button.dataset.adminCodDecision);}
   finally{button.disabled=false;}
- }));
+ });});
 }
 
 async function adminRetryCodPush(id){
