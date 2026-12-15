@@ -1627,6 +1627,7 @@ function mshManagerShowSection(name){
  const title=document.getElementById('mshManagerPageTitle');
  const titles={overview:'ড্যাশবোর্ড',complaints:'অভিযোগ ও সাহায্য',profile:'আমার প্রোফাইল',shop:'আমার দোকান',products:'নতুন পণ্য যোগ করুন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',payments:'দোকানের পেমেন্ট',settings:'সেটিংস'};
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
+ if(name==='products')mshLoadManagerProducts();
  if(name==='orders')mshLoadManagerCodOrders();
  if(name==='complaints')mshManagerLoadComplaints();
  if(name==='shop')mshLoadManagerShopProfile();
