@@ -1185,7 +1185,7 @@ function mshOrderEventLabel(type){
 async function mshEnableManagerPayoutPush(){
  const status=document.getElementById('mshManagerPayoutPushStatus');
  const say=m=>{if(status)status.textContent=m;};
- if(!managerUser?.id||!mshManagerSession?.accessToken){say('Manager Sign In প্রয়োজন।');return;}
+ if(!mshManagerSession?.user?.id||!mshManagerSession?.accessToken){say('Manager Sign In প্রয়োজন।');return;}
  if(!('Notification' in window)||!('serviceWorker' in navigator)){say('এই Browser-এ Push Notification সমর্থিত নয়।');return;}
  if(!mshFirebaseReady()||!window.firebase?.messaging){say('Firebase Messaging প্রস্তুত নয়।');return;}
  say('Notification অনুমতি ও ডিভাইস Token যাচাই হচ্ছে…');
@@ -1200,7 +1200,7 @@ async function mshEnableManagerPayoutPush(){
   mshAttachForegroundPushListener();
   const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
   if(!token)throw new Error('Firebase Push Token পাওয়া যায়নি।');
-  await mshManagerApi('/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({customer_id:managerUser.id,fcm_token:token,device_label:('Manager · '+(navigator.userAgent||'Android browser')).slice(0,180),updated_at:new Date().toISOString()})});
+  await mshManagerApi('/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({customer_id:mshManagerSession.user.id,fcm_token:token,device_label:('Manager · '+(navigator.userAgent||'Android browser')).slice(0,180),updated_at:new Date().toISOString()})});
   say('🟢 Manager পেমেন্ট Notification এই ডিভাইসে চালু হয়েছে।');
  }catch(error){say('🔴 Notification চালু হয়নি: '+(error.message||error));}
 }
