@@ -1184,9 +1184,11 @@ async function mshSubmitRealProduct(e){
  if(!(file instanceof File)||!file.size||file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type)){status.textContent='সঠিক JPG, PNG বা WEBP ছবি দিন (সর্বোচ্চ ৫ MB)।';return;}
  if(!Number.isFinite(cost)||cost<=0||!Number.isFinite(price)||price<=0||!Number.isInteger(stock)||stock<0){status.textContent='ক্রয়মূল্য, বিক্রয়মূল্য ও স্টক সঠিকভাবে দিন।';return;}
  button.disabled=true;button.textContent='পণ্য জমা হচ্ছে…';status.textContent='ছবি নিরাপদে আপলোড ও পণ্যের তথ্য সংরক্ষণ হচ্ছে…';
+ let uploadedObjectPath=null;
  try{
   const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
   const objectPath=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
+  uploadedObjectPath=objectPath;
   const upload=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+objectPath,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':file.type,'x-upsert':'false'},body:file});
   const uploadBody=await upload.json().catch(()=>({}));
   if(!upload.ok)throw new Error(uploadBody.message||uploadBody.error||('ছবি আপলোড ব্যর্থ: HTTP '+upload.status));
@@ -1195,7 +1197,12 @@ async function mshSubmitRealProduct(e){
   await mshManagerApi('/rest/v1/products',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(payload)});
   form.reset();status.textContent='পণ্য সফলভাবে জমা হয়েছে। Admin অনুমোদন করলে Customer App-এ দেখা যাবে।';
   await mshLoadRealManagerProducts();
- }catch(error){status.textContent='পণ্য জমা হয়নি: '+(error.message||'অজানা সমস্যা');}
+ }catch(error){
+  if(uploadedObjectPath&&mshManagerSession?.accessToken){
+   try{await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+uploadedObjectPath,{method:'DELETE',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken}});}catch(cleanupError){console.warn('Uploaded product image cleanup failed:',cleanupError);}
+  }
+  status.textContent='পণ্য জমা হয়নি: '+(error.message||'অজানা সমস্যা');
+ }
  finally{button.disabled=false;button.textContent='Admin অনুমোদনের জন্য পণ্য জমা দিন';}
 }
 
