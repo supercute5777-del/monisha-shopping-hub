@@ -300,7 +300,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 </form>
 </section>
 <section id="dashboard" class="hidden">
-<div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">লগআউট</button></div></div>
+<div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">এই ডিভাইস থেকে লগআউট</button> <button class="danger" id="logoutAll">সব ডিভাইস থেকে লগআউট</button></div></div>
 <nav class="row" style="margin:14px 0">
 <button class="secondary" data-admin-tab="shops">🏪 দোকানের আবেদন</button>
 <button class="secondary" data-admin-tab="approvedShops">🏬 অনুমোদিত দোকান</button>
@@ -606,6 +606,7 @@ async function review(id,status){
 }
 $('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadProductImageChangeRequests();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();loadPartnerPayouts();loadShopPayouts();loadCodRemittances();});
 $('logout').addEventListener('click',async()=>{await client.auth.signOut({scope:'local'});showSession(null);say('এই ডিভাইস থেকে লগআউট সম্পন্ন। অন্য ডিভাইসের লগইন চালু থাকবে।')});
+$('logoutAll').addEventListener('click',async()=>{if(!confirm('সতর্কতা: এই Admin অ্যাকাউন্টটি সব ডিভাইস ও ব্রাউজার থেকে লগআউট হবে। অন্য ডিভাইসেও পুনরায় লগইন করতে হবে। চালিয়ে যাবেন?'))return;const button=$('logoutAll');button.disabled=true;button.textContent='সব সেশন বাতিল হচ্ছে…';try{const {error}=await withTimeout(client.auth.signOut({scope:'global'}),15000,'সব ডিভাইসের সেশন বাতিল');if(error)throw error;showSession(null);say('সব ডিভাইসের Admin refresh session বাতিল করা হয়েছে। আগে ইস্যু করা Access Token তার মেয়াদ শেষ হওয়া পর্যন্ত (সাধারণত সর্বোচ্চ ১ ঘণ্টা) কার্যকর থাকতে পারে।');}catch(error){say('সব ডিভাইস থেকে লগআউট সম্পন্ন হয়নি: '+(error.message||error));button.disabled=false;button.textContent='সব ডিভাইস থেকে লগআউট';}});
 
 async function loadDeliveryPartners(){
  const box=$('deliveryPartners');if(!box)return;
