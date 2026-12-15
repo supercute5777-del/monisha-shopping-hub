@@ -3,6 +3,7 @@ name: Deploy Monisha Shopping Hub test Worker
 on:
   push:
     branches:
+      - main
       - feature/supabase-admin-approval
       - design/world-class-mobile-v1
   workflow_dispatch:
@@ -11,7 +12,7 @@ jobs:
   deploy-test:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out feature branch
+      - name: Check out selected branch
         uses: actions/checkout@v4
 
       - name: Prepare public website assets
