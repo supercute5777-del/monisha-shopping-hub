@@ -395,9 +395,8 @@ async function adminEnablePush(){
  }catch(err){say('Notification চালু হয়নি: '+(err.message||err));}
  finally{if(button)button.disabled=false;}
 }
-$('adminEnablePush')?.addEventListener('click',adminEnablePush);
-
 const $=id=>document.getElementById(id);
+$('adminEnablePush')?.addEventListener('click',adminEnablePush);
 function say(s){$('message').textContent=s}
 function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
