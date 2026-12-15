@@ -1657,30 +1657,25 @@ async function mshLoadManagerEarnings(){
  const chart=document.getElementById('mshManagerEarningChart');
  const labels=document.getElementById('mshManagerEarningChartLabels');
  const daily=document.getElementById('mshManagerEarningDaily');
- if(!stats||!chart||!daily||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
+ if(!stats||!chart||!daily)return;
+ if(!managerUser?.shopId||!mshManagerSession?.accessToken){
+  stats.innerHTML='<div class="notice" style="grid-column:1/-1">Manager-এর দোকান বা নিরাপদ লগইন সেশন পাওয়া যায়নি। Sign Out করে আবার Manager Login করুন।</div>';
+  chart.textContent='সেশন যাচাই প্রয়োজন।';daily.textContent='সেশন যাচাই প্রয়োজন।';return;
+ }
  stats.querySelectorAll('strong').forEach(x=>x.textContent='লোড হচ্ছে…');
  try{
-  const end=new Date();end.setHours(23,59,59,999);
-  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-27);
-  const iso=start.toISOString();
-  const rows=await mshManagerApi('/rest/v1/orders?select=id,subtotal,order_status,payment_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order_status=eq.delivered&payment_status=eq.paid&created_at=gte.'+encodeURIComponent(iso)+'&order=created_at.asc&limit=1000');
-  if(!Array.isArray(rows))throw new Error('বিক্রির তথ্য সঠিকভাবে পাওয়া যায়নি।');
-  const totals=Array.from({length:28},(_,i)=>({date:new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),amount:0,count:0}));
-  let revenue=0;
-  rows.forEach(o=>{
-   const d=new Date(o.created_at);const idx=Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(start.getFullYear(),start.getMonth(),start.getDate()))/86400000);
-   const amount=Number(o.subtotal)||0;
-   if(idx>=0&&idx<28){totals[idx].amount+=amount;totals[idx].count++;revenue+=amount;}
-  });
-  const count=rows.length,avg=count?revenue/count:0,perDay=revenue/28;
+  const report=await mshManagerApi('/rest/v1/rpc/manager_get_28_day_sales',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(!report||!Array.isArray(report.daily))throw new Error('২৮ দিনের রিপোর্টের তথ্য পাওয়া যায়নি।');
+  const totals=report.daily.map(x=>({date:String(x.date),amount:Number(x.sales||0),count:Number(x.order_count||0)}));
+  const revenue=Number(report.total_sales||0),count=Number(report.order_count||0);
   const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   const strong=stats.querySelectorAll('strong');
-  [money(revenue),String(count),money(perDay),money(avg)].forEach((v,i)=>{if(strong[i])strong[i].textContent=v;});
+  [money(revenue),String(count),money(revenue/28),money(count?revenue/count:0)].forEach((v,i)=>{if(strong[i])strong[i].textContent=v;});
   const max=Math.max(1,...totals.map(x=>x.amount));
-  chart.innerHTML=totals.map((x,i)=>'<div title="'+x.date.toLocaleDateString('en-IN')+': '+money(x.amount)+'" style="height:135px;display:flex;align-items:end;justify-content:center"><div style="width:100%;max-width:22px;height:'+Math.max(3,Math.round(x.amount/max*112))+'px;background:linear-gradient(180deg,#8c73e6,#5636b7);border-radius:5px 5px 0 0"></div></div>').join('');
-  labels.innerHTML=totals.map((x,i)=>i%4===0||i===27?'<small style="font-size:10px;text-align:center">'+x.date.getDate()+'/'+(x.date.getMonth()+1)+'</small>':'<small></small>').join('');
+  chart.innerHTML=totals.map(x=>'<div title="'+mshEscape(x.date)+': '+money(x.amount)+' · '+x.count+'টি অর্ডার" style="height:135px;display:flex;align-items:end;justify-content:center"><div style="width:100%;max-width:22px;height:'+Math.max(3,Math.round(x.amount/max*112))+'px;background:linear-gradient(180deg,#8c73e6,#5636b7);border-radius:5px 5px 0 0"></div></div>').join('');
+  labels.innerHTML=totals.map((x,i)=>{const parts=x.date.split('-');return i%4===0||i===27?'<small style="font-size:10px;text-align:center">'+Number(parts[2])+'/'+Number(parts[1])+'</small>':'<small></small>';}).join('');
   const active=totals.filter(x=>x.count>0).reverse();
-  daily.innerHTML=active.length?active.map(x=>'<div><small>'+x.date.toLocaleDateString('bn-IN',{day:'numeric',month:'short'})+'</small><b>'+money(x.amount)+'</b><small>'+x.count+'টি সম্পন্ন অর্ডার</small></div>').join(''): '<div>গত ২৮ দিনে কোনো Delivered + Paid অর্ডার পাওয়া যায়নি।</div>';
+  daily.innerHTML=active.length?active.map(x=>{const parts=x.date.split('-');const d=new Date(Number(parts[0]),Number(parts[1])-1,Number(parts[2]));return '<div><small>'+d.toLocaleDateString('bn-IN',{day:'numeric',month:'short'})+'</small><b>'+money(x.amount)+'</b><small>'+x.count+'টি Delivered + Paid অর্ডার</small></div>';}).join(''):'<div>গত ২৮ দিনে কোনো Delivered + Paid অর্ডার পাওয়া যায়নি।</div>';
  }catch(err){
   stats.innerHTML='<div class="notice" style="grid-column:1/-1">আয়ের তথ্য লোড করা যায়নি: '+mshEscape(err.message)+'</div>';
   chart.textContent='চার্ট দেখানো যাচ্ছে না।';daily.textContent='দৈনিক হিসাব পাওয়া যায়নি।';
