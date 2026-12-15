@@ -491,3 +491,18 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Main commit: `78cfb838eb4cf97a074db5b07f470419624e380b`.
 - Validation workflow run `49527595699`: success. Test Worker deployment run `49527594539`: success.
 - This is a code/schema/security audit, not a live end-to-end role test: no Partner application, offer, delivery, COD cash declaration, or payout was fabricated. Production Supabase and Production Worker remain untouched.
+
+
+## 16. Push notification and COD reconciliation audit (2026-12-15)
+- Audited the three authenticated push dispatchers and Firebase service worker: Partner assignment/offer push, customer order-status push, and Admin/Shop Manager workflow push.
+- Confirmed each dispatcher validates the caller's Supabase JWT and active profile, checks the caller's relationship to the order, reads only the corresponding queued events, claims each event before sending, and removes FCM tokens reported as UNREGISTERED. All three Staging functions have JWT verification enabled.
+- Found two reliability/navigation gaps and fixed them:
+  1. A dispatcher crash after marking an event `sending` could leave it stuck indefinitely because subsequent calls only retried pending/failed events. Each dispatcher now recovers `sending` events older than 30 minutes to `failed` before claiming new work.
+  2. Two notification payloads hard-coded the Test Worker URL. Removed those environment-specific links and hardened the service worker click handler to read the URL from either nested FCM message data or notification data, then navigate on the current origin.
+- Updated Main source files: `supabase/functions/dispatch-delivery-partner-push/index.ts`, `supabase/functions/dispatch-order-status-push/index.ts`, `supabase/functions/dispatch-order-workflow-push/index.ts`, and `firebase-messaging-sw.js`.
+- Deployed the three updated Edge Functions to Staging project `hagyetelvyadnuqtqxlr` (all ACTIVE; JWT verification remains enabled). Main Validation run `49527985796`: success. Test Worker deployment run `49527985444`: success.
+- Staging push queue snapshot at audit time: Partner push 4 sent; order-status push 10 sent; workflow push 24 sent and 1 pending. The pending event is a Shop Manager payout notification and its recipient currently has a registered token; it remains pending, so it was not falsely marked sent. It needs an authenticated Admin/Shop Manager dispatcher invocation to retry; no session was available to execute that action from this audit.
+- Staging token table currently has 4 account/device rows, one token per account in the snapshot; RLS permits only the active signed-in account to manage its own tokens. The token rows were not changed.
+- COD ledger snapshot: one Partner-collected COD entry is verified for the full due/collected/remitted amount; two older rows have legacy null collector_type but are also verified for their full amounts. Partner payout snapshot: three paid cash payouts; no pending Partner payouts at audit time.
+- No test notification, order, payout, or cash ledger record was created. No existing event was manually marked sent or retried. Production Supabase and Production Worker remain untouched.
+- Live notification receipt/click behavior still requires a real signed-in device acceptance test; code deployment and queue/database checks are not a substitute for that device-level test.
