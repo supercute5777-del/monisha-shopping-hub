@@ -952,10 +952,22 @@ async function loadAdminComplaints(){
   const messages=Array.isArray(c.messages)?c.messages:[];
   const thread=messages.map(m=>'<p style="padding:8px;background:#f4f1fb;border-radius:8px"><b>'+(m.sender_role==='admin'?'Admin':'Customer')+':</b> '+escapeHtml(m.message||'')+'<br><span class="muted">'+escapeHtml(m.created_at||'')+'</span><div data-admin-complaint-images="'+escapeHtml(JSON.stringify(m.image_paths||[]))+'"></div></p>').join('');
   const actions=status==='resolved'||status==='rejected'?'':'<div class="row"><button class="secondary" data-complaint-id="'+id+'" data-complaint-decision="under_review">তদন্তাধীন</button><button class="secondary" data-complaint-id="'+id+'" data-complaint-decision="awaiting_response">তথ্য চাই</button><button data-complaint-id="'+id+'" data-complaint-decision="resolved">সমাধান</button><button class="danger" data-complaint-id="'+id+'" data-complaint-decision="rejected">প্রত্যাখ্যান</button></div>';
-  return '<article class="application"><div class="row"><b>অভিযোগ #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(labels[status]||status)+'</span></div>'+detail.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('') +initialPhotos+(thread?'<h3>Customer-এর উত্তর</h3>'+thread:'')+actions+'</article>';
+  const replyForm='<form class="panel" data-admin-reply-form="'+id+'" style="margin-top:10px"><b>Admin-এর উত্তর পাঠান</b><textarea class="field" name="message" maxlength="3000" required placeholder="গ্রাহক / দোকান ম্যানেজারকে উত্তর লিখুন"></textarea><label>ছবি (ঐচ্ছিক · সর্বোচ্চ ৩টি, ৫ MB করে)</label><input class="field" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="small" type="submit">উত্তর পাঠান</button><div class="muted" role="status"></div></form>';
+  return '<article class="application"><div class="row"><b>অভিযোগ #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(labels[status]||status)+'</span></div>'+detail.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('') +initialPhotos+(thread?'<h3>বার্তার ইতিহাস</h3>'+thread:'')+actions+replyForm+'</article>';
  }).join('');
  await renderAdminComplaintPhotos(box);
  box.querySelectorAll('button[data-complaint-id]').forEach(b=>b.addEventListener('click',()=>reviewComplaint(b.dataset.complaintId,b.dataset.complaintDecision)));
+ box.querySelectorAll('form[data-admin-reply-form]').forEach(form=>form.addEventListener('submit',async ev=>{
+  ev.preventDefault();const button=form.querySelector('button'),status=form.querySelector('[role="status"]'),message=String(new FormData(form).get('message')||'').trim(),files=Array.from(form.querySelector('[name="photos"]').files||[]);
+  if(!message||files.length>3||files.some(x=>!['image/jpeg','image/png','image/webp'].includes(x.type)||x.size>5*1024*1024)){status.textContent='উত্তর লিখুন; সর্বোচ্চ ৩টি JPG/PNG/WebP ছবি, প্রতিটি ৫ MB।';return;}
+  button.disabled=true;status.textContent='পাঠানো হচ্ছে…';
+  try{
+   const {data:{session}}=await client.auth.getSession();if(!session?.access_token)throw new Error('Admin session নেই');
+   const paths=[];for(const file of files){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg',path=session.user.id+'/'+form.dataset.adminReplyForm+'/'+crypto.randomUUID()+'.'+ext;const up=await fetch(SUPABASE_URL+'/storage/v1/object/complaint-evidence/'+path,{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':file.type,'x-upsert':'false'},body:file});if(!up.ok)throw new Error('ছবি আপলোড হয়নি');paths.push(path);}
+   const {error}=await client.rpc('admin_reply_to_complaint',{p_complaint_id:form.dataset.adminReplyForm,p_message:message,p_image_paths:paths});if(error)throw error;
+   say('Admin-এর উত্তর পাঠানো হয়েছে।');await loadAdminComplaints();
+  }catch(err){status.textContent='উত্তর পাঠানো যায়নি: '+err.message;button.disabled=false;}
+ }));
 }
 async function reviewComplaint(id,decision){
  const labels={under_review:'তদন্তাধীন',awaiting_response:'অতিরিক্ত তথ্য অপেক্ষমাণ',resolved:'সমাধান',rejected:'প্রত্যাখ্যান'};
