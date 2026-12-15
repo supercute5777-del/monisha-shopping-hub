@@ -1,0 +1,12 @@
+create index if not exists idx_delivery_partner_push_events_partner_id on public.delivery_partner_push_events (partner_id);
+create index if not exists idx_order_status_push_events_customer_id on public.order_status_push_events (customer_id);
+create index if not exists idx_order_workflow_push_events_recipient_id on public.order_workflow_push_events (recipient_id);
+create index if not exists idx_product_image_change_requests_manager_id on public.product_image_change_requests (manager_id);
+create index if not exists idx_product_image_change_requests_reviewed_by on public.product_image_change_requests (reviewed_by);
+create index if not exists idx_product_image_change_requests_shop_id on public.product_image_change_requests (shop_id);
+create index if not exists idx_shop_legacy_payouts_paid_by on public.shop_legacy_payouts (paid_by);
+create index if not exists idx_shop_legacy_payouts_shop_confirmed_by on public.shop_legacy_payouts (shop_confirmed_by);
+create index if not exists idx_shop_legacy_payouts_shop_id on public.shop_legacy_payouts (shop_id);
+create index if not exists idx_shop_payouts_paid_by on public.shop_payouts (paid_by);
+create index if not exists idx_shop_payouts_shop_confirmed_by on public.shop_payouts (shop_confirmed_by);
+create index if not exists idx_shop_payouts_shop_id on public.shop_payouts (shop_id);
