@@ -1623,6 +1623,8 @@ async function mshManagerEnablePushNotifications(){
   const registration=await navigator.serviceWorker.register('/firebase-messaging-sw.js');
   await navigator.serviceWorker.ready;
   if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
+  // Attach the foreground listener after permission is granted so Manager receives order and partner updates while the dashboard is open.
+  mshAttachForegroundPushListener();
   const messaging=firebase.messaging();
   if(typeof messaging.isSupported==='function'&&!await messaging.isSupported())throw new Error('এই ডিভাইসে Firebase Web Push সমর্থিত নয়।');
   const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
