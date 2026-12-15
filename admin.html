@@ -622,7 +622,7 @@ $('sendDeliveryOffer').addEventListener('click',async()=>{
   if(error)throw error;
   $('deliveryOfferStatus').textContent='Offer তৈরি হয়েছে। Offer ID: '+data;
   const pushResult=await client.functions.invoke('dispatch-delivery-partner-push',{body:{order_id:orderId}});
-  if(pushResult.error||pushResult.data?.error)$('deliveryOfferStatus').textContent+=' Push পাঠানো যায়নি; Offer অ্যাপে থাকবে।';
+  if(pushResult.error||pushResult.data?.error||pushResult.data?.success===false||Number(pushResult.data?.failed||0)>0)$('deliveryOfferStatus').textContent+=' Push পাঠানো যায়নি/ব্যর্থ; Offer অ্যাপে থাকবে।';
   else $('deliveryOfferStatus').textContent+=' Partner Notification পাঠানোর চেষ্টা করা হয়েছে।';
   await loadDeliveryPartners();
  }catch(error){$('deliveryOfferStatus').textContent='Offer তৈরি হয়নি: '+error.message+'। Delivery Phase 3 Staging SQL Apply হয়েছে কি না যাচাই করুন।'}
@@ -755,7 +755,7 @@ async function adminDecideCodOrder(id,decision){
  if(data?.error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+data.error);return;}
  const pushed=await client.functions.invoke('dispatch-order-status-push',{body:{order_id:id}});
  const workflowPush=await client.functions.invoke('dispatch-order-workflow-push',{body:{order_id:id}});
- say('Admin সিদ্ধান্ত সংরক্ষিত। '+(pushed.error||workflowPush.error?'Notification Queue-তে অপেক্ষমাণ।':'Status Notification পাঠানোর চেষ্টা সম্পন্ন।'));
+ say('Admin সিদ্ধান্ত সংরক্ষিত। '+(pushed.error||workflowPush.error||pushed.data?.success===false||workflowPush.data?.success===false?'Notification Queue-তে অপেক্ষমাণ; পরে আবার পাঠানো যাবে।':'Status Notification পাঠানোর চেষ্টা সম্পন্ন।'));
  await loadCodOrders();
 }
 
@@ -832,7 +832,7 @@ async function mshAdminDispatchShopPayoutPush(orderId){
    method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({order_id:orderId})
   });
-  if(!response.ok)console.warn('Shop payout notification dispatch deferred:',response.status);
+  const result=await response.json().catch(()=>({}));if(!response.ok||result.error||result.success===false||Number(result.failed||0)>0)console.warn('Shop payout notification dispatch deferred:',result.error||result.message||response.status);
  }catch(error){console.warn('Shop payout notification dispatch deferred:',error);}
 }
 async function loadShopPayouts(){
