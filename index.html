@@ -1317,24 +1317,7 @@ async function mshLoadManagerCodOrders(){
     alert('প্যাকিং সম্পন্ন। যোগ্য Online Delivery Partner-দের কাছে Offer পাঠানো হয়েছে।');await mshLoadManagerCodOrders();
    }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
-  box.querySelectorAll('[data-complete-order]').forEach(button=>button.addEventListener('click',async()=>{
-   const otp=prompt('গ্রাহকের কাছ থেকে ৬ সংখ্যার Delivery OTP নিয়ে লিখুন।'); if(otp===null)return;
-   if(!/^[0-9]{6}$/.test(otp)){alert('৬ সংখ্যার সঠিক OTP লিখুন।');return;}
-   button.disabled=true;button.textContent='OTP যাচাই হচ্ছে…';
-   try{const result=await mshManagerApi('/rest/v1/rpc/shop_complete_order_with_otp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.completeOrder,p_otp:otp})});
-    if(!result?.success)throw new Error(result?.message||'OTP যাচাই হয়নি।');
-    await mshDispatchOrderStatusPush(button.dataset.completeOrder,mshManagerSession?.accessToken);
-    await mshDispatchOrderWorkflowPush(button.dataset.completeOrder,mshManagerSession?.accessToken);
-    alert('OTP যাচাই সফল। অর্ডার Delivered হয়েছে।');await mshLoadManagerCodOrders();
-   }catch(error){alert('ডেলিভারি সম্পন্ন হয়নি: '+error.message);button.disabled=false;button.textContent='গ্রাহকের OTP দিয়ে ডেলিভারি সম্পন্ন';}
-  }));
-  box.querySelectorAll('[data-collect-cod]').forEach(button=>button.addEventListener('click',async()=>{
-   if(!confirm('গ্রাহকের কাছ থেকে সম্পূর্ণ COD টাকা দোকান বাস্তবে পেয়েছে কি?'))return;
-   button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';
-   try{await mshManagerApi('/rest/v1/rpc/shop_confirm_cod_cash_collected',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.collectCod})});
-    alert('দোকানের COD সংগ্রহ রেকর্ড হয়েছে। Admin যাচাই না করা পর্যন্ত Payment Paid হবে না।');await mshLoadManagerCodOrders();
-   }catch(error){alert('COD সংগ্রহ রেকর্ড হয়নি: '+error.message);button.disabled=false;button.textContent='গ্রাহকের COD টাকা সংগ্রহ নিশ্চিত';}
-  }));
+  // Delivery Partner owns pickup, delivery OTP and COD collection; Shop Manager cannot self-deliver.
  }catch(err){
   box.innerHTML='<div class="notice">অর্ডার লোড হয়নি: '+mshEscape(err.message)+'<br><button type="button" class="small outline" onclick="mshLoadManagerCodOrders()">আবার চেষ্টা করুন</button></div>';
  }
