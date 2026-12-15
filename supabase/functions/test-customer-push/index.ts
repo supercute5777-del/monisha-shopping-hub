@@ -103,8 +103,8 @@ Deno.serve(async (req: Request) => {
     .eq("id", authData.user.id)
     .maybeSingle();
   if (profileError) return reply(500, { error: "Could not verify customer profile" });
-  if (!profile || profile.app_role !== "customer" || profile.account_status !== "active") {
-    return reply(403, { error: "An active customer account is required" });
+  if (!profile || !["customer", "delivery_partner"].includes(profile.app_role) || profile.account_status !== "active") {
+    return reply(403, { error: "An active customer or delivery partner account is required" });
   }
 
   const { data: devices, error: tokenError } = await service

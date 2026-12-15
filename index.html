@@ -328,6 +328,23 @@ const MSH_FIREBASE_CONFIG={
   "appId": "1:931076129636:web:2364c9042956776602b071"
 };
 const MSH_FIREBASE_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
+async function mshDispatchOrderStatusPush(orderId,accessToken){
+ try{
+  if(!orderId||!accessToken)return;
+  const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-order-status-push",{
+   method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},
+   body:JSON.stringify({order_id:orderId})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||data.error)console.warn("Order status push remains queued:",data.error||response.status);
+ }catch(error){console.warn("Order status push dispatch deferred:",error);}
+}
+async function mshDispatchOrderWorkflowPush(orderId,accessToken){
+ try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-order-workflow-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error)console.warn("Admin/shop workflow push remains queued:",data.error||response.status);}catch(error){console.warn("Workflow push dispatch deferred:",error);}
+}
+async function mshDispatchDeliveryPartnerPush(orderId,accessToken){
+ try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-delivery-partner-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error)console.warn("Delivery partner push remains queued:",data.error||response.status);}catch(error){console.warn("Partner push dispatch deferred:",error);}
+}
 function mshFirebaseReady(){
  return Object.values(MSH_FIREBASE_CONFIG).every(v=>typeof v==="string"&&!v.startsWith("REPLACE_"))&&
  typeof MSH_FIREBASE_VAPID_KEY==="string"&&!MSH_FIREBASE_VAPID_KEY.startsWith("REPLACE_");
@@ -448,14 +465,14 @@ async function mshEnablePushNotifications(){
   mshAttachForegroundPushListener();
   const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
   if(!token)throw new Error("Firebase Push Token পাওয়া যায়নি।");
-  await mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=fcm_token",{
+  await mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token",{
    method:"POST",
    headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
    body:JSON.stringify({customer_id:customerUser.id,fcm_token:token,device_label:(navigator.userAgent||"Android browser").slice(0,180),updated_at:new Date().toISOString()})
   });
   await mshRefreshPushStatus();
   sayPush("🟢 এই ডিভাইসে Notification চালু হয়েছে। অর্ডারের চূড়ান্ত সিদ্ধান্তের পর নোটিফিকেশন আসবে।");
- }catch(err){sayPush("🔴 Push চালু হয়নি: "+err.message+"। My Orders-এ অর্ডারের অবস্থা থাকবে।");await mshRefreshPushStatus();}
+ }catch(err){const detail=String(err?.message||err||"অজানা সমস্যা");const message="🔴 Push চালু হয়নি: "+detail+"। এই বার্তাটি থাকবে—স্ক্রিনশট না পেলেও পড়তে পারবেন।";sayPush(message);console.error("Push notification enable failed:",err);alert("Notification চালু করা যায়নি।\n\nকারণ: "+detail+"\n\nAccount → Notification পেজে ফিরে গেলে এই Error-টিও দেখা যাবে।");}
  finally{if(button)button.disabled=false;}
 }
 
@@ -526,8 +543,10 @@ else if(tab==='account'){
  const accountNav=(key,icon,label,desc)=>`<button class="tile account-tile" onclick="setCustomerAccountSection('${key}')"><span>${icon}</span><b>${label}</b><small>${desc}</small></button>`;
  const back=`<button class="small outline" onclick="setCustomerAccountSection('overview')">← অ্যাকাউন্ট মেনু</button>`;
  let body='';
- if(deliveryUser?.id){
-  body=`<div class="panel"><div class="row"><div><b>স্বাগতম, ${mshEscape(deliveryUser.name||'Delivery Partner')}</b><div class="muted">${mshEscape(deliveryUser.email||'')}</div></div><span class="tag">ডেলিভারি পার্টনার</span></div><p class="muted">আপনার জন্য দুটি আলাদা Mode আছে। Customer Mode-এ নিজের কেনাকাটা ও অর্ডার করতে পারবেন। Delivery Mode-এ ডেলিভারির কাজ করবেন।</p><div class="tiles"><button class="tile" onclick="mshSwitchDeliveryMode('customer')"><span>🛍️</span><b>Customer Mode</b><small>পণ্য দেখুন ও নিজের অর্ডার দিন</small></button><button class="tile" onclick="mshSwitchDeliveryMode('delivery')"><span>🚴</span><b>Delivery Partner Mode</b><small>ডেলিভারি অফার ও Assigned Order</small></button></div><button class="small outline" onclick="customerLogout()">সাইন আউট</button></div>`;
+ if(deliveryUser?.id&&customerAccountSection==='notifications'){
+  body=`${back}<div class="section">🔔 Push Notification সেটিংস</div><div class="panel"><p class="muted">এই ডিভাইসে অর্ডার ও অ্যাকাউন্ট-সম্পর্কিত নোটিফিকেশন চালু বা বন্ধ করুন।</p><div id="pushNotificationControls"><button id="enablePushButton" class="small" onclick="mshEnablePushNotifications()">এই ডিভাইসে Notification চালু করুন</button></div><button id="sendTestPushButton" class="small outline" style="margin-top:8px" onclick="mshSendTestPush()">নিজের ফোনে Test Notification পাঠান</button><div id="pushNotificationStatus" class="muted" role="status" style="margin-top:8px">Notification-এর অবস্থা যাচাই হচ্ছে…</div></div>`;
+ } else if(deliveryUser?.id){
+  body=`<div class="panel"><div class="row"><div><b>স্বাগতম, ${mshEscape(deliveryUser.name||'Delivery Partner')}</b><div class="muted">${mshEscape(deliveryUser.email||'')}</div></div><span class="tag">ডেলিভারি পার্টনার</span></div><p class="muted">আপনার জন্য দুটি আলাদা Mode আছে। Customer Mode-এ নিজের কেনাকাটা ও অর্ডার করতে পারবেন। Delivery Mode-এ ডেলিভারির কাজ করবেন।</p><div class="tiles"><button class="tile" onclick="mshSwitchDeliveryMode('customer')"><span>🛍️</span><b>Customer Mode</b><small>পণ্য দেখুন ও নিজের অর্ডার দিন</small></button><button class="tile" onclick="mshSwitchDeliveryMode('delivery')"><span>🚴</span><b>Delivery Partner Mode</b><small>ডেলিভারি অফার ও Assigned Order</small></button><button class="tile" onclick="setCustomerAccountSection('notifications')"><span>🔔</span><b>নোটিফিকেশন</b><small>এই ডিভাইসে Push চালু / বন্ধ করুন</small></button></div><button class="small outline" onclick="customerLogout()">সাইন আউট</button></div>`;
  } else if(!customerUser){
   body=`<div class="panel"><div class="section">গ্রাহক অ্যাকাউন্ট</div><p class="muted">অর্ডার করার সময় সাইন ইন করতে হবে। আগে থেকে অ্যাকাউন্ট থাকলে Sign In করুন; নতুন অ্যাকাউন্ট না থাকলেই শুধু Sign Up করুন।</p><button onclick="authScreen('signin','account')">সাইন ইন</button> <button class="outline" onclick="authScreen('signup','account')">সাইন আপ</button></div>`;
  } else if(customerAccountSection==='overview'){
@@ -612,6 +631,8 @@ async function placeOrder(e){
    p_delivery_latitude:lat,p_delivery_longitude:lng,p_delivery_landmark:landmark
   })});
   if(!result?.order_id)throw new Error('সার্ভার অর্ডার ID ফেরত দেয়নি।');
+  await mshDispatchOrderStatusPush(result.order_id,mshCustomerSession?.accessToken);
+  await mshDispatchOrderWorkflowPush(result.order_id,mshCustomerSession?.accessToken);
   cart={};save();await loadCustomerOrders();go('orders');alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। অর্ডারটি স্বয়ংক্রিয়ভাবে কনফার্ম হয়েছে। প্রতি অর্ডারে ₹৫০ ডেলিভারি চার্জসহ COD-তে টাকা দেবেন।');
  }catch(err){alert('অর্ডার জমা হয়নি: '+err.message);}
  finally{button.disabled=false;button.textContent='COD অর্ডার জমা দিন';}
@@ -1186,6 +1207,9 @@ async function mshLoadManagerCodOrders(){
    button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';
    try{
     await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});
+    await mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken);
+    await mshDispatchOrderWorkflowPush(button.dataset.packOrder,mshManagerSession?.accessToken);
+    await mshDispatchDeliveryPartnerPush(button.dataset.packOrder,mshManagerSession?.accessToken);
     alert('প্যাকিং স্ট্যাটাস সংরক্ষিত হয়েছে।');await mshLoadManagerCodOrders();
    }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
@@ -1268,7 +1292,17 @@ async function mshUpdateManagerProduct(e){
  }
  button.disabled=true;status.textContent='পরিবর্তন সংরক্ষণ হচ্ছে…';
  try{
-  const rows=await mshManagerApi('/rest/v1/products?id=eq.'+encodeURIComponent(form.dataset.productId)+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId),{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload)});
+  const editDetails=Object.prototype.hasOwnProperty.call(payload,'name');
+  const rows=await mshManagerApi('/rest/v1/rpc/msh_manager_update_product',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   p_product_id:form.dataset.productId,
+   p_stock_quantity:stock,
+   p_edit_details:editDetails,
+   p_name:editDetails?payload.name:null,
+   p_category:editDetails?payload.category:null,
+   p_description:editDetails?payload.description:null,
+   p_cost_price:editDetails?payload.cost_price:null,
+   p_selling_price:editDetails?payload.selling_price:null
+  })});
   if(!Array.isArray(rows)||rows.length!==1)throw new Error('পণ্য আপডেট নিশ্চিত করা যায়নি। নিজের দোকানের পণ্য কি না যাচাই করুন।');
   status.textContent='পরিবর্তন সংরক্ষিত হয়েছে।';await mshLoadManagerProducts();
  }catch(err){status.textContent='আপডেট হয়নি: '+err.message;}
@@ -1418,6 +1452,30 @@ async function mshManagerUpdateShop(event){
  }catch(err){status.textContent='সংরক্ষণ হয়নি: '+err.message;}
  finally{button.disabled=false;}
 }
+
+async function mshManagerEnablePushNotifications(){
+ const status=document.getElementById('mshManagerPushStatus'),say=m=>{if(status)status.textContent=m;};
+ if(!managerUser?.backend||!mshManagerSession?.accessToken||!mshManagerSession?.user?.id){say('Manager সেশন পাওয়া যায়নি। আবার Sign In করুন।');return;}
+ if(!('Notification' in window)||!('serviceWorker' in navigator)){say('এই Browser-এ Web Push সমর্থিত নয়।');return;}
+ if(!window.firebase?.messaging){say('Firebase Messaging লোড হয়নি। পেজ Refresh করে আবার চেষ্টা করুন।');return;}
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')throw new Error('Browser Notification অনুমতি দেওয়া হয়নি। Chrome Site Settings থেকে Allow করুন।');
+  const registration=await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  await navigator.serviceWorker.ready;
+  if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
+  const messaging=firebase.messaging();
+  if(typeof messaging.isSupported==='function'&&!await messaging.isSupported())throw new Error('এই ডিভাইসে Firebase Web Push সমর্থিত নয়।');
+  const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
+  if(!token)throw new Error('Firebase Push Token পাওয়া যায়নি।');
+  const response=await fetch(MSH_SUPABASE_URL+'/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token',{
+   method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
+   body:JSON.stringify({customer_id:mshManagerSession.user.id,fcm_token:token,device_label:('Shop Manager · '+(navigator.userAgent||'Browser')).slice(0,180),updated_at:new Date().toISOString()})
+  });
+  if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(d.message||d.details||'Push Token সংরক্ষণ হয়নি (HTTP '+response.status+')');}
+  say('🟢 Shop Manager Notification এই ডিভাইসে চালু হয়েছে।');
+ }catch(err){say('Notification চালু হয়নি: '+(err.message||err));}
+}
 function mshRenderManagerWorkspace(){
  const v=document.getElementById('view');
  if(!v||tab!=='manager'||managerUser?.backend!==true)return;
@@ -1538,6 +1596,7 @@ function mshRenderManagerWorkspace(){
  </section>
  <section data-msh-manager-section="settings" hidden>
   <div class="section">⚙️ Account Settings</div>
+  <div class="msh-mgr-card"><b>🔔 Notification Settings</b><p class="muted">নতুন অর্ডার, পার্টনার অ্যাসাইনমেন্ট ও অর্ডার ডেলিভারির আপডেট এই ডিভাইসে পেতে চালু করুন।</p><button type="button" class="small" onclick="mshManagerEnablePushNotifications()">এই ডিভাইসে Notification চালু করুন</button><div id="mshManagerPushStatus" class="muted" role="status">Notification চালু করতে বাটনে চাপুন।</div></div>
   <div class="msh-mgr-card"><b>পাসওয়ার্ড</b><p class="muted">পাসওয়ার্ড পরিবর্তনের জন্য Forgot Password ব্যবহার করুন।</p><button type="button" class="small outline" onclick="renderManagerAuth()">Password Reset / Account Login</button></div>
   <div class="msh-mgr-card"><b>সাহায্য ও Support</b><p class="muted">Manager Support যোগাযোগের তথ্য Admin থেকে নির্ধারিত হলে এখানে দেখানো হবে।</p></div>
   <div class="msh-mgr-card"><b>সেশন</b><p class="muted">এই ডিভাইস থেকে নিরাপদে Sign Out করুন।</p><button type="button" class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button></div>

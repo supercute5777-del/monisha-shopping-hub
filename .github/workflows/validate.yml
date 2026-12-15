@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/supabase-admin-approval
+      - design/world-class-mobile-v1
   pull_request:
     branches:
       - feature/supabase-admin-approval
