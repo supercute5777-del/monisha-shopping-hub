@@ -6,6 +6,7 @@ on:
       - main
       - feature/supabase-admin-approval
       - design/world-class-mobile-v1
+      - fix/main-customer-app-rendering-20261215
   workflow_dispatch:
 
 jobs:
@@ -14,6 +15,19 @@ jobs:
     steps:
       - name: Check out selected branch
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate app before test deployment
+        run: python scripts/validate_html_scripts.py
 
       - name: Prepare public website assets
         run: |
