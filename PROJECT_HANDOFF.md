@@ -400,3 +400,12 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Confirmed `admin_get_shop_payouts()` is a SECURITY DEFINER function with fixed empty search_path and an Admin guard. It reconciles eligible delivered COD orders and creates missing shop payout rows before returning the list. This remains a deliberate but side-effecting “read” operation; Admin statistics also call it during page load. No Admin session was used to invoke it and no payout/order data was changed in this review.
 - Current delivery-offer triggers are present on Orders (packed/confirmed COD order changes) and Delivery Partner profile eligibility/availability changes. Automatic offers are inserted only for active, approved, verified, online Partners, with unique order/partner conflict protection. Partner acceptance row-locks the order and prevents a second assignment; no mutation was performed during this source review.
 - No code or SQL was changed in this follow-up. Production database, Production Worker and Main branch remain untouched.
+
+
+## 2026-12-15 follow-up: Partner push source-of-truth drift fixed
+- Four-role frontend/Edge Function review found a repository-vs-Staging mismatch in `supabase/functions/dispatch-delivery-partner-push/index.ts`: the checked-in source still had the earlier authorization logic (Admin or assigned Partner only), while the active Staging v4 function correctly also authorized an active Manager who owns the order's approved shop.
+- The live Manager packing UI calls this dispatcher immediately after `shop_mark_order_packed`. If the older repository source had later been redeployed, Manager-triggered push dispatch would have been denied even though partner offers were created in the database.
+- Replaced the repository Edge Function source with the exact active Staging v4 source, preserving its JWT verification, user-session validation, Admin / approved owning Manager / assigned Partner authorization, pending+failed event retry, FCM UNREGISTERED-only token cleanup, and event status handling.
+- Source sync commit: `b2d8bd58779d2d12cd35ef760020b9e517fbe64b`. This commit changes only the repository source file; Staging's already-correct deployed function was not redeployed or changed.
+- GitHub Validate workflow run #562 was observed in progress immediately after the commit. Confirm its final result before marking validation complete.
+- No order, offer, push event, token, payout, or customer data was changed. Production and Main remain untouched.
