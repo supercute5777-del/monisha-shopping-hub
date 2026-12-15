@@ -118,14 +118,7 @@ GRANT EXECUTE ON FUNCTION public.manager_request_product_image_change(uuid,text[
 GRANT EXECUTE ON FUNCTION public.admin_list_product_image_change_requests(integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_review_product_image_change(uuid,text,text) TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.msh_manager_change_approved_product_images(uuid,text[])
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $fn$
-BEGIN
- RAISE EXCEPTION 'Direct image changes are disabled. Submit an Admin image approval request instead.' USING ERRCODE='42501';
-END
-$fn$;
-REVOKE ALL ON FUNCTION public.msh_manager_change_approved_product_images(uuid,text[]) FROM PUBLIC,anon,authenticated;
+DROP FUNCTION IF EXISTS public.msh_manager_change_approved_product_images(uuid,text[]);
 
 DROP POLICY IF EXISTS msh_stg_complaint_message_participant_read ON storage.objects;
 CREATE POLICY msh_stg_complaint_message_participant_read ON storage.objects
@@ -134,7 +127,7 @@ USING (
  bucket_id='complaint-evidence' AND EXISTS(
    SELECT 1 FROM public.complaint_messages m
    JOIN public.complaints c ON c.id=m.complaint_id
-   WHERE o.name=ANY(m.image_paths)
+   WHERE name=ANY(m.image_paths)
      AND c.raised_by=auth.uid()
      AND c.subject_role IN ('customer','shop_manager','delivery_partner')
  )
