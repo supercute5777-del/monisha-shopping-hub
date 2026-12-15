@@ -1250,7 +1250,7 @@ async function mshLoadManagerCodOrders(){
  if(!managerUser?.shopId||!mshManagerSession?.accessToken){box.textContent='Manager session পাওয়া যায়নি। আবার Sign In করুন।';return;}
  box.textContent='দোকানের অর্ডার লোড হচ্ছে…';
  try{
-  const fields='id,customer_name_snapshot,customer_phone_snapshot,order_status,payment_status,delivery_method,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,created_at,order_items(product_name_snapshot,quantity,unit_price)';
+  const fields='id,customer_name_snapshot,customer_phone_snapshot,order_status,payment_status,delivery_method,shop_availability_decision,admin_order_decision,customer_confirmation_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,created_at,order_items(product_name_snapshot,quantity,unit_price)';
   const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
   if(!rows.length){box.innerHTML='<div class="notice">এখনও কোনো COD অর্ডার নেই।</div>';return;}
@@ -1261,13 +1261,27 @@ async function mshLoadManagerCodOrders(){
    const items=Array.isArray(o.order_items)?o.order_items.map(x=>mshEscape(x.product_name_snapshot||'পণ্য')+' × '+Number(x.quantity||0)+' · ₹'+(Number(x.unit_price)||0)).join('<br>'):'';
    const status=label[o.order_status]||mshEscape(o.order_status||'অবস্থা পাওয়া যায়নি');
    const isShopDelivery=o.delivery_method==='shop_self_delivery';
+   const decisionStatus=o.shop_availability_decision==='available'?'দোকান পণ্য দিতে পারবে':o.shop_availability_decision==='unavailable'?'দোকানে পণ্য নেই':'দোকানের সিদ্ধান্ত বাকি';
+   const decisionControls=o.order_status==='placed'&&!o.shop_availability_decision&&o.customer_confirmation_status==='pending'?'<div class="row" style="margin-top:10px"><button type="button" class="small" data-shop-cod-decision="available" data-order-id="'+id+'">পণ্য আছে — গ্রহণ করুন</button><button type="button" class="small danger" data-shop-cod-decision="unavailable" data-order-id="'+id+'">পণ্য নেই — বাতিল করুন</button></div>':'<div class="muted" style="margin-top:8px">দোকানের সিদ্ধান্ত: '+mshEscape(decisionStatus)+' · Admin: '+mshEscape(o.admin_order_decision||'অপেক্ষমাণ')+'</div>';
    const pack=o.order_status==='accepted'&&isShopDelivery?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন</button>':(o.order_status==='packed'&&isShopDelivery?'<button type="button" class="small" data-complete-order="'+id+'">গ্রাহকের OTP দিয়ে ডেলিভারি সম্পন্ন</button>':(o.order_status==='delivered'&&isShopDelivery?'<button type="button" class="small outline" data-collect-cod="'+id+'">গ্রাহকের COD টাকা সংগ্রহ নিশ্চিত</button>':''));
    return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+status+'</span></div>'+
     '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'ঠিকানা দেওয়া নেই')+'<br>'+gps+'</div>'+
     '<div class="muted" style="margin-top:8px">'+items+'</div>'+
     '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি ₹'+mshEscape(o.delivery_fee)+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
-    '<div class="statusline">COD · '+status+' · '+(isShopDelivery?'দোকানের নিজস্ব ডেলিভারি':'Partner ডেলিভারি')+'</div>'+pack+'</article>';
+    '<div class="statusline">COD · '+status+' · '+(isShopDelivery?'দোকানের নিজস্ব ডেলিভারি':'Partner ডেলিভারি')+'</div>'+decisionControls+pack+'</article>';
   }).join('');
+  box.querySelectorAll('[data-shop-cod-decision]').forEach(button=>button.addEventListener('click',async()=>{
+   const decision=button.dataset.shopCodDecision;
+   const question=decision==='available'?'আপনার দোকানে অর্ডারের সব পণ্য ও প্রয়োজনীয় পরিমাণ আছে এবং সরবরাহ করতে পারবেন?':'এই অর্ডারের অন্তত একটি পণ্য নেই/সরবরাহ করতে পারবেন না—অর্ডারটি বাতিল করার সিদ্ধান্ত দেবেন?';
+   if(!confirm(question))return;
+   button.disabled=true;button.textContent='সিদ্ধান্ত পাঠানো হচ্ছে…';
+   try{
+    const result=await mshManagerApi('/functions/v1/decide-cod-order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actor:'shop_manager',action:'decide',order_id:button.dataset.orderId,decision})});
+    if(result?.error)throw new Error(result.error);
+    await mshLoadManagerCodOrders();
+    alert(result?.push==='sent'?'দোকানের সিদ্ধান্ত সংরক্ষিত এবং গ্রাহকের Notification পাঠানো হয়েছে।':result?.push==='waiting_for_second_decision'?'দোকানের সিদ্ধান্ত সংরক্ষিত। Admin-এর সিদ্ধান্তের অপেক্ষায়।':'দোকানের সিদ্ধান্ত সংরক্ষিত হয়েছে; Notification Queue-এর অবস্থা: '+(result?.push||'অপেক্ষমাণ'));
+   }catch(error){alert('দোকানের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);button.disabled=false;button.textContent=decision==='available'?'পণ্য আছে — গ্রহণ করুন':'পণ্য নেই — বাতিল করুন';}
+  }));
   box.querySelectorAll('[data-pack-order]').forEach(button=>button.addEventListener('click',async()=>{
    if(!confirm('পণ্য প্যাক করা সম্পন্ন হয়েছে?'))return;
    button.disabled=true;button.textContent='সংরক্ষণ হচ্ছে…';
