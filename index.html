@@ -343,7 +343,17 @@ async function mshDispatchOrderWorkflowPush(orderId,accessToken){
  try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-order-workflow-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error||data.success===false||Number(data.failed||0)>0)console.warn("Admin/shop workflow push remains queued:",data.error||data.message||("events failed: "+Number(data.failed||0))||response.status);}catch(error){console.warn("Workflow push dispatch deferred:",error);}
 }
 async function mshDispatchDeliveryPartnerPush(orderId,accessToken){
- try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-delivery-partner-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error||data.success===false||Number(data.failed||0)>0)console.warn("Delivery partner push remains queued:",data.error||data.message||("events failed: "+Number(data.failed||0))||response.status);}catch(error){console.warn("Partner push dispatch deferred:",error);}
+ if(!orderId||!accessToken)return {ok:false,reason:"missing_session_or_order"};
+ try{
+  const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-delivery-partner-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});
+  const data=await response.json().catch(()=>({}));
+  const ok=response.ok&&!data.error&&data.success!==false&&Number(data.failed||0)===0;
+  if(!ok)console.warn("Delivery partner push remains queued:",data.error||data.message||("events failed: "+Number(data.failed||0))||response.status);
+  return {ok,status:response.status,data};
+ }catch(error){
+  console.warn("Partner push dispatch deferred:",error);
+  return {ok:false,reason:error?.message||"network_error"};
+ }
 }
 function mshFirebaseReady(){
  return Object.values(MSH_FIREBASE_CONFIG).every(v=>typeof v==="string"&&!v.startsWith("REPLACE_"))&&
@@ -1314,8 +1324,11 @@ async function mshLoadManagerCodOrders(){
     await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});
     await mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken);
     await mshDispatchOrderWorkflowPush(button.dataset.packOrder,mshManagerSession?.accessToken);
-    await mshDispatchDeliveryPartnerPush(button.dataset.packOrder,mshManagerSession?.accessToken);
-    alert('প্যাকিং সম্পন্ন। যোগ্য Online Delivery Partner-দের কাছে Offer পাঠানোর অনুরোধ পাঠানো হয়েছে।');await mshLoadManagerCodOrders();
+    const partnerPush=await mshDispatchDeliveryPartnerPush(button.dataset.packOrder,mshManagerSession?.accessToken);
+    alert(partnerPush?.ok
+     ?'প্যাকিং সম্পন্ন। যোগ্য Online Delivery Partner-দের Push Notification পাঠানো হয়েছে।'
+     :'প্যাকিং সম্পন্ন এবং Offer সার্ভারে তৈরি হয়েছে। তবে Push Notification পাঠানো নিশ্চিত হয়নি; Delivery Partner Dashboard-এ Offer দেখা যাবে।');
+    await mshLoadManagerCodOrders();
    }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
   // Delivery Partner owns pickup, delivery OTP and COD collection; Shop Manager cannot self-deliver.
