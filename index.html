@@ -1290,7 +1290,7 @@ async function mshLoadManagerCodOrders(){
   const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
   if(!rows.length){box.innerHTML='<div class="notice">এখনও কোনো COD অর্ডার নেই।</div>';return;}
-  const label={placed:'নতুন অর্ডার',accepted:'অর্ডার কনফার্ম',processing:'প্রক্রিয়াধীন',packed:'প্যাকিং সম্পন্ন',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'বাতিল'};
+  const label={placed:'নতুন অর্ডার',accepted:'অর্ডার কনফার্ম',processing:'প্রক্রিয়াধীন',packed:'প্যাকিং সম্পন্ন',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'বাতিল',refunded:'টাকা ফেরত হয়েছে'};
   box.innerHTML=rows.map(o=>{
    const id=mshEscape(o.id);
    const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'';
