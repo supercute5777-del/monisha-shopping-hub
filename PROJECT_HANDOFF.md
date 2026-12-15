@@ -479,3 +479,15 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Main commit for the migration: `c1eae44f40a3bdf7cb5ac6eac00a43810e59af36`.
 - Main Validation workflow run `49527288421` completed successfully. Test Worker deploy run `49527288975` was still in progress at the time this note was written; verify its final conclusion before reporting deployment complete.
 - No image files were deleted, no products or business records were changed, and no test products/orders were created. Production Supabase and Production Worker remain untouched.
+
+
+## 15. Delivery Partner lifecycle audit (2026-12-15)
+- Audited `delivery.html`, Admin Delivery Partner review and payout UI, Staging schema, RLS policies, function definitions, and function execution privileges.
+- Confirmed the lifecycle is implemented: application submission (active customer/partner account only, duplicate application blocked), Admin approval/rejection, verified+active+approved gate for Online/offer acceptance, automatic offers for confirmed packed COD orders, atomic offer acceptance (order lock and competing offers withdrawn), assigned-order pickup and out-for-delivery transitions, customer OTP completion with failed-attempt lockout, partner COD cash declaration, Admin cash receipt verification, and payout creation/payment.
+- Confirmed delivery order access is scoped to the customer, assigned Partner, owning Shop Manager, or Admin; delivery event reads are scoped to order participants. Partner offers, payouts, and profile reads are scoped to the Partner (Admin can read partner profiles through the Admin policy).
+- Confirmed critical lifecycle RPCs are not executable by anon and are executable by authenticated. Partner OTP completion creates a payout idempotently using the unique order payout index; COD ledger is created once on transition to delivered and distinguishes partner collection from shop collection.
+- Found and fixed a real bug in `partner_set_availability('online')`: it previously inserted catch-up offers with a hard-coded ₹50 fee instead of the order's saved `delivery_fee`. New function uses the actual order fee, only offers confirmed packed COD orders with an unassigned Partner, and preserves the verified active Partner gate. No order or offer records were created or changed during this fix.
+- Added Main migration `supabase/migrations/20261215160000_fix_partner_offer_delivery_fee.sql`; applied to Staging as `fix_partner_offer_delivery_fee`. Verified function definition and privileges: anon EXECUTE=false, authenticated EXECUTE=true.
+- Main commit: `78cfb838eb4cf97a074db5b07f470419624e380b`.
+- Validation workflow run `49527595699`: success. Test Worker deployment run `49527594539`: success.
+- This is a code/schema/security audit, not a live end-to-end role test: no Partner application, offer, delivery, COD cash declaration, or payout was fabricated. Production Supabase and Production Worker remain untouched.
