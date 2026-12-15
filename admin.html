@@ -841,23 +841,22 @@ async function loadShopPayouts(){
    const id=escapeHtml(o.id),paid=o.manual_status==='paid';
    return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+(paid?'Admin Paid':'পাওনা নির্ধারণ বাকি')+'</span></div>'+
     '<p><b>দোকান:</b> '+escapeHtml(o.shop_name||'—')+'</p><p>পণ্যের বিক্রয়: ₹'+bn(o.subtotal)+' · COD মোট: ₹'+bn(o.total_amount)+'</p>'+
-    (Array.isArray(o.items)?o.items.map(i=>'<p>'+escapeHtml(i.product_name_snapshot||'পণ্য')+' · '+bn(i.quantity)+'টি · বিক্রয় ₹'+bn(Number(i.quantity)*Number(i.unit_price))+'</p>').join(''):'')+
+    (Array.isArray(o.items)?o.items.map(i=>'<p>'+escapeHtml(i.product_name_snapshot||'পণ্য')+' · '+bn(i.quantity)+'টি · ক্রয়মূল্য ₹'+bn(i.current_cost_price??i.unit_cost_snapshot??0)+' × '+bn(i.quantity)+' = ₹'+bn(Number(i.quantity)*Number(i.current_cost_price??i.unit_cost_snapshot??0))+' · বিক্রয় ₹'+bn(Number(i.quantity)*Number(i.unit_price))+'</p>').join(''):'')+
     (paid?'<div class="statusline">Admin Paid: ₹'+bn(o.manual_amount)+' · '+escapeHtml(o.payment_method||'—')+' · রেফারেন্স: '+escapeHtml(o.payment_reference||'—')+'<br>কারণ: '+escapeHtml(o.manual_reason||'—')+'<br>সময়: '+escapeHtml(o.paid_at?new Date(o.paid_at).toLocaleString('bn-IN'):'—')+'<br>'+(o.shop_confirmed_at?'✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(o.shop_confirmed_at).toLocaleString('bn-IN')):'🕒 দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ')+'</div>':
-    '<p class="muted">অর্ডারের সময়কার Cost Snapshot নেই। Admin নিজে যাচাই করা পাওনার পরিমাণ লিখে পেমেন্ট নিশ্চিত করতে পারবেন।</p><button data-legacy-payout="'+id+'">দোকানদারের পাওনা দিন / পেমেন্ট Confirm</button>')+
+    '<p><b>দোকানদারের পাওনা (সংরক্ষিত ক্রয়মূল্য অনুযায়ী): ₹'+bn(o.calculated_shop_due||0)+'</b></p><p><b>Monisha-র গ্রস মার্জিন:</b> ₹'+bn(Number(o.subtotal||0)-Number(o.calculated_shop_due||0))+'</p><p class="muted">পাওনা = পণ্যের ক্রয়মূল্য × বিক্রিত পরিমাণ।</p><button data-legacy-payout="'+id+'">দোকানদারের পাওনা দিন / পেমেন্ট Confirm</button>')+
     '</article>';
   }).join('');
   box.querySelectorAll('[data-legacy-payout]').forEach(btn=>btn.addEventListener('click',async()=>{
    const order=legacy.find(x=>x.id===btn.dataset.legacyPayout);if(!order)return;
-   const amountText=prompt('যাচাই করে দোকানদারকে যে টাকা দেবেন, সেই পরিমাণ লিখুন (₹):');if(amountText===null)return;
-   const amount=Number(amountText);if(!Number.isFinite(amount)||amount<=0){say('সঠিক পেমেন্টের পরিমাণ লিখুন।');return;}
-   const reason=prompt('এই পাওনার হিসাব কীভাবে নির্ধারণ করেছেন? কারণ/নোট লিখুন:');if(reason===null||!reason.trim()){say('পাওনার কারণ লেখা আবশ্যক।');return;}
+   if(!order.calculation_complete){say('পণ্যের সংরক্ষিত ক্রয়মূল্য নেই; পেমেন্ট করা যাবে না।');return;}
+   const amount=Number(order.calculated_shop_due||0);
    const method=prompt('পেমেন্ট পদ্ধতি লিখুন: cash / upi / bank_transfer','upi');if(method===null)return;
    if(!['cash','upi','bank_transfer'].includes(method)){say('সঠিক পদ্ধতি লিখুন।');return;}
-   const reference=prompt(method==='cash'?'Cash handover note (ঐচ্ছিক)':'UPI/Bank Transaction Reference লিখুন:');if(reference===null)return;
+   const reference=prompt(method==='cash'?'Cash handover note (ঐচ্ছিক)':'UPI Transaction ID / UTR / Payment Proof URL দিন:');if(reference===null)return;
    if(method!=='cash'&&!reference.trim()){say('UPI/Bank Reference আবশ্যক।');return;}
    if(!confirm(order.shop_name+'-কে ₹'+bn(amount)+' বাস্তবে পরিশোধ করেছেন এবং এই হিসাব যাচাই করেছেন—নিশ্চিত?'))return;
    btn.disabled=true;btn.textContent='সংরক্ষণ হচ্ছে…';
-   const {error}=await client.rpc('admin_record_legacy_shop_payout',{p_order_id:order.id,p_amount:amount,p_reason:reason.trim(),p_payment_method:method,p_payment_reference:reference.trim()||null});
+   const {error}=await client.rpc('admin_record_legacy_shop_payout',{p_order_id:order.id,p_payment_method:method,p_payment_reference:reference.trim()||null});
    if(error){say('পেমেন্ট সংরক্ষিত হয়নি: '+error.message);btn.disabled=false;btn.textContent='আবার চেষ্টা করুন';return;}
    say('Admin Payment Confirm হয়েছে। এখন দোকানদার নিজের পেজে টাকা পাওয়া নিশ্চিত করতে পারবেন।');
    await loadShopPayouts();
