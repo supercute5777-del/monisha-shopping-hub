@@ -243,6 +243,15 @@ img{max-width:100%}
 #managerProductForm .notice{width:100%!important;max-width:100%!important;overflow-wrap:anywhere!important}
 @media(max-width:520px){#managerProductForm{padding:13px!important}#managerProductForm>label{font-size:13px!important}}
 </style>
+<style id="msh-manager-product-gallery-cards">
+.msh-manager-product-card{padding:14px 0 18px;border-bottom:1px solid #e8e4ef;margin-bottom:12px;min-width:0}
+.msh-manager-product-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 12px}
+.msh-manager-product-photo{display:block;padding:0;border:1px solid #e4dfec;border-radius:13px;background:#f7f5fb;overflow:hidden;width:100%;aspect-ratio:1/1;min-width:0}
+.msh-manager-product-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.msh-manager-no-photo{grid-column:1/-1;min-height:130px;display:grid;place-content:center;text-align:center;color:#777;background:#f5f3f9;border:1px dashed #cfc7df;border-radius:13px}
+.msh-manager-product-name{display:block;font-size:17px;margin:5px 0 8px}
+@media(min-width:600px){.msh-manager-product-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
 </head><body><div class="app"><header class="top"><div class="brand">🛍️ Monisha Shopping Hub</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
 <script>
 const products=[
@@ -1424,8 +1433,9 @@ async function mshLoadManagerProducts(){
   if(!Array.isArray(rows))throw new Error('পণ্যের তালিকা সঠিক নয়।');
   const renderProduct=p=>{
    const id=mshEscape(p.id),approved=p.approval_status==='approved';
-   const images=Array.isArray(p.image_urls)?p.image_urls.slice(0,5).map(url=>{const safe=mshSafeImage(url);if(!safe)return '';try{const parsed=new URL(safe);if(parsed.origin!==MSH_SUPABASE_URL||!parsed.pathname.startsWith('/storage/v1/object/public/product-images/'))return '';}catch(e){return '';}return '<img src="'+mshEscape(safe)+'" alt="'+mshEscape(p.name)+'" loading="lazy" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid #e9e4f2">';}).filter(Boolean).join(''):'';
-   return '<article style="padding:12px 0;border-bottom:1px solid #eee">'+(images?'<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:10px">'+images+'</div>':'<div class="muted" style="margin-bottom:8px">কোনো ছবি যোগ করা হয়নি।</div>')+'<b>'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+
+   const imageList=Array.isArray(p.image_urls)?p.image_urls:(typeof p.image_urls==='string'?p.image_urls.split(',').map(x=>x.trim()).filter(Boolean):[]);
+   const images=imageList.slice(0,5).map(url=>{const safe=mshSafeImage(url);if(!safe)return '';try{const parsed=new URL(safe);if(parsed.origin!==MSH_SUPABASE_URL||!parsed.pathname.startsWith('/storage/v1/object/public/product-images/'))return '';}catch(e){return '';}const escaped=mshEscape(safe);return '<button type="button" class="msh-manager-product-photo" onclick="window.open(\''+escaped+'\',\'_blank\',\'noopener\')" aria-label="পণ্যের ছবি বড় করে দেখুন"><img src="'+escaped+'" alt="'+mshEscape(p.name)+'" loading="lazy" onerror="this.closest(\'button\').hidden=true"></button>';}).filter(Boolean).join('');
+   return '<article class="msh-manager-product-card"><div class="msh-manager-product-gallery">'+(images||'<div class="msh-manager-no-photo">📷<br>পণ্যের ছবি যোগ করা হয়নি</div>')+'</div><b class="msh-manager-product-name">'+mshEscape(p.name)+'</b><div class="muted">'+mshEscape(p.category||'')+' · বিক্রয়মূল্য ₹'+mshEscape(p.selling_price)+' · স্টক '+mshEscape(p.stock_quantity)+'</div><span class="tag">'+mshEscape(p.approval_status||'pending')+'</span>'+
    '<form class="panel" style="margin-top:10px" onsubmit="mshUpdateManagerProduct(event)" data-product-id="'+id+'">'+
    (approved?'<div class="muted">অনুমোদিত পণ্যের নাম, বিভাগ, বিবরণ ও দাম অপরিবর্তিত থাকবে। এখানে শুধু স্টক আপডেট করুন।</div>':
    '<label>পণ্যের নাম</label><input class="field" name="name" maxlength="160" value="'+mshEscape(p.name)+'" required>'+
