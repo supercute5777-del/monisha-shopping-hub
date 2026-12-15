@@ -1275,7 +1275,7 @@ async function mshLoadManagerCodOrders(){
  if(!managerUser?.shopId||!mshManagerSession?.accessToken){box.textContent='Manager session পাওয়া যায়নি। আবার Sign In করুন।';return;}
  box.textContent='দোকানের অর্ডার লোড হচ্ছে…';
  try{
-  const fields='id,customer_name_snapshot,customer_phone_snapshot,order_status,payment_status,delivery_method,shop_availability_decision,admin_order_decision,customer_confirmation_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,created_at,order_items(product_name_snapshot,quantity,unit_price)';
+  const fields='id,customer_name_snapshot,customer_phone_snapshot,order_status,payment_status,delivery_method,assigned_partner_id,shop_availability_decision,admin_order_decision,customer_confirmation_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,created_at,order_items(product_name_snapshot,quantity,unit_price)';
   const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
   if(!rows.length){box.innerHTML='<div class="notice">এখনও কোনো COD অর্ডার নেই।</div>';return;}
@@ -1288,7 +1288,7 @@ async function mshLoadManagerCodOrders(){
    const isShopDelivery=false;
    const decisionStatus=o.shop_availability_decision==='available'?'দোকান পণ্য দিতে পারবে':o.shop_availability_decision==='unavailable'?'দোকানে পণ্য নেই':'দোকানের সিদ্ধান্ত বাকি';
    const decisionControls=o.customer_confirmation_status==='pending'&&!o.shop_availability_decision?'<div class="row" style="margin-top:10px"><button type="button" class="small" data-shop-cod-decision="available" data-order-id="'+id+'">পণ্য আছে — গ্রহণ করুন</button><button type="button" class="small danger" data-shop-cod-decision="unavailable" data-order-id="'+id+'">পণ্য নেই — বাতিল করুন</button></div>':'<div class="muted" style="margin-top:8px">দোকানের সিদ্ধান্ত: '+mshEscape(decisionStatus)+' · Admin: '+mshEscape(o.admin_order_decision||'অপেক্ষমাণ')+'</div>';
-   const pack=o.order_status==='accepted'?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন — Delivery Offer পাঠান</button>':(o.order_status==='packed'&&!o.assigned_partner_id?'<div class="notice">প্যাকিং সম্পন্ন। Online Delivery Partner-এর Offer গ্রহণের অপেক্ষায়।</div>':(o.order_status==='packed'&&o.assigned_partner_id?'<div class="notice">Delivery Partner অর্ডার গ্রহণ করেছেন। পণ্য সংগ্রহের অপেক্ষায়।</div>':''));
+   const pack=o.order_status==='accepted'?'<button type="button" class="small" data-pack-order="'+id+'">প্যাকিং সম্পন্ন — Delivery Offer পাঠান</button>':(o.order_status==='packed'&&!o.assigned_partner_id?'<div class="notice">প্যাকিং সম্পন্ন। Online Delivery Partner-এর Offer গ্রহণের অপেক্ষায়।</div>':(o.order_status==='packed'&&o.assigned_partner_id?'<div class="notice">✅ Delivery Partner অর্ডার গ্রহণ করেছেন (Partner ID: '+mshEscape(String(o.assigned_partner_id).slice(0,8))+')। পণ্য সংগ্রহের অপেক্ষায়।</div>':''));
    return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+status+'</span></div>'+
     '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'ঠিকানা দেওয়া নেই')+'<br>'+gps+'</div>'+
     '<div class="muted" style="margin-top:8px">'+items+'</div>'+
@@ -1314,7 +1314,7 @@ async function mshLoadManagerCodOrders(){
     await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});
     await mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken);
     await mshDispatchOrderWorkflowPush(button.dataset.packOrder,mshManagerSession?.accessToken);
-    alert('প্যাকিং সম্পন্ন। দোকান থেকেই ডেলিভারি হবে; কোনো Partner Offer পাঠানো হয়নি।');await mshLoadManagerCodOrders();
+    alert('প্যাকিং সম্পন্ন। যোগ্য Online Delivery Partner-দের কাছে Offer পাঠানো হয়েছে।');await mshLoadManagerCodOrders();
    }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
   box.querySelectorAll('[data-complete-order]').forEach(button=>button.addEventListener('click',async()=>{
