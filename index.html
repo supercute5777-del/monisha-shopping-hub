@@ -811,7 +811,7 @@ async function acceptDeliveryOffer(offerId){
  catch(err){alert('Offer গ্রহণ হয়নি: '+err.message);}
 }
 async function declineDeliveryOffer(offerId){
- try{await mshDeliveryRpc('delivery_partner_respond_to_offer',{p_offer_id:offerId,p_response:'declined'});await renderDelivery();}
+ try{await mshDeliveryRpc('partner_respond_to_offer',{p_offer_id:offerId,p_response:'declined'});await renderDelivery();}
  catch(err){alert('Offer প্রত্যাখ্যান হয়নি: '+err.message);}
 }
 async function startDeliveryTracking(orderId){
