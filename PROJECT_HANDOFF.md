@@ -532,3 +532,20 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Verified final Staging RPC: order_status `accepted`, payment_method `cod`, payment_status `pending`, delivery_fee ₹50, total subtotal+₹50, customer_confirmation_status `confirmed`; anon EXECUTE=false, authenticated EXECUTE=true.
 - The earlier two-party checkout migration remains in migration history but is superseded by the corrective forward migrations above. Do not reapply it or treat its intended behavior as the project requirement.
 - The stock-restoration addition in the COD finalizer remains present for guarded cancellation/revalidation paths; do not remove without a separate lifecycle audit. No live order or inventory was changed.
+
+
+## 19. Product image approval and complaint evidence access (2026-12-15)
+- Corrected a real workflow mismatch: Manager's approved-product image editor previously called `msh_manager_change_approved_product_images` and immediately changed public images without Admin review, despite the requested separate Admin product review workflow.
+- Added Staging/Main migration `20261215170000_product_image_admin_approval_and_complaint_photo_access.sql` (Staging applied as `product_image_admin_approval_and_complaint_photo_access`):
+  - Added private-RLS `product_image_change_requests` table, with one pending request per product.
+  - Added `manager_request_product_image_change`: validates active Shop Manager, ownership of approved shop/product, 1-5 uploaded image URLs scoped to that shop, and verifies Storage objects exist.
+  - Added Admin-only `admin_list_product_image_change_requests` and `admin_review_product_image_change`. Approval atomically replaces product images; rejection preserves current images.
+  - Removed the obsolete direct image-change RPC so managers cannot bypass Admin review.
+  - New request records are not directly selectable by anon/authenticated; access is through guarded RPCs. RLS enabled; anon EXECUTE denied; authenticated EXECUTE granted with role/ownership checks.
+- Updated Manager image UI: now submits an Admin approval request and clearly tells Manager that Customer Catalogue continues showing old images until approval.
+- Updated Admin Product tab: separate Product Image Change Approval queue shows old/new images, product/shop/manager context, and approve/reject actions. It loads at Admin sign-in and refresh.
+- Complaint image visibility: added a narrowly scoped SECURITY DEFINER predicate and Storage SELECT policy so a complaint's own Customer/Shop Manager/Delivery Partner can view images attached to that complaint's message thread, including Admin reply photos. Existing owner/Admin read policy remains. The helper checks `auth.uid()`, complaint ownership, participant role and exact message image path; anon EXECUTE denied.
+- Follow-up migration `20261215171000_secure_complaint_evidence_participant_access.sql` applied to Staging.
+- Verified Staging: request table exists with RLS enabled; Manager request/Admin list/Admin review/helper functions all have empty search_path; anon EXECUTE=false and authenticated EXECUTE=true; obsolete direct image RPC is removed; no pending image requests existed at audit time; public guest catalogue view filters both product and shop to `approval_status='approved'`.
+- Complaint backend and UI already supported Customer/Manager submissions, Admin review/replies, threaded messages and up to 3 JPG/PNG/WebP photos (5 MB each). This batch corrected participant photo read access and clarified Admin complaint scope to include Customer, Manager and Delivery Partner.
+- No product image request, complaint, product, order or other business record was fabricated. No live account/device acceptance test was possible without user sessions.
