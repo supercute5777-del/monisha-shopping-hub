@@ -19,7 +19,7 @@ Deno.serve(async(req:Request)=>{
  if(profileError)return reply(500,{success:false,error:"Could not verify account",detail:profileError.message});
  if(!profile||profile.account_status!=="active"||!["customer","delivery_partner","shop_manager","admin"].includes(profile.app_role))return reply(403,{success:false,error:"Active Monisha account required"});
  const {data:devices,error:deviceError}=await service.from("customer_push_tokens").select("id,fcm_token,device_label").eq("customer_id",uid);
- if(deviceError)return reply(500,{success:false,error:"Could not read registered devices",detail:deviceError.message});
+ if(deviceError)return reply(500,{success:false,error:"Could not read registered devices",database_code:deviceError.code||null,database_message:deviceError.message||null,database_hint:deviceError.hint||null,database_details:deviceError.details||null});
  if(!devices?.length)return reply(404,{success:false,error:"No device token is registered. Enable notifications on this device first.",devices_checked:0});
  let access:string;try{access=await googleAccessToken(email!,privateKey!);}catch(e){return reply(502,{success:false,error:"Firebase service-account authentication failed",detail:String(e instanceof Error?e.message:e)});}
  const publicUrl=(Deno.env.get("PUBLIC_APP_URL")||"https://monisha-shopping-hub-production.supercute5777.workers.dev").replace(/\/$/,"");
