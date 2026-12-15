@@ -1128,7 +1128,8 @@ function renderBackendManagerDashboard(){
  const v=document.getElementById('view');
  if(!managerUser?.backend||!mshManagerSession?.accessToken){v.innerHTML='<div class="notice">Manager Sign In প্রয়োজন।</div>';return;}
  v.innerHTML='<button class="small outline" onclick="go(\'account\')">← প্রোফাইলে ফিরুন</button>'+
- '<div class="section">🏪 Shop Manager Dashboard</div>'+ '<div class="panel"><b>Customer Preview</b><p class="muted">গ্রাহকের অ্যাপে আপনার অনুমোদিত দোকান ও পণ্য যেভাবে দেখা যায়, এখানে শুধু তা দেখতে পারবেন। কোনো অর্ডার করা যাবে না।</p><button class="small" onclick="mshShowManagerPreview()">🛍️ Customer View দেখুন</button></div>'+
+ '<div class="section">🏪 Shop Manager Dashboard</div>'+
+ '<div class="panel" id="mshManagerPayoutTop"><div class="row"><b>💰 দোকানের পেমেন্ট ও হিসাব</b><span class="tag">Admin Payment</span></div><p class="muted">Admin টাকা পাঠালে এখানে দেখা যাবে। টাকা হাতে পেলে প্রাপ্তি নিশ্চিত করুন—তারপর Admin-ও নিশ্চিতকরণ দেখতে পাবেন।</p><button type="button" class="small" onclick="mshEnableManagerPayoutPush()">🔔 পেমেন্ট Notification চালু করুন</button><div id="mshManagerPayoutPushStatus" class="muted" role="status" style="margin-top:8px"></div><div id="mshManagerShopPayouts" class="panel">পেমেন্টের হিসাব লোড হচ্ছে…</div></div>'+ '<div class="panel"><b>Customer Preview</b><p class="muted">গ্রাহকের অ্যাপে আপনার অনুমোদিত দোকান ও পণ্য যেভাবে দেখা যায়, এখানে শুধু তা দেখতে পারবেন। কোনো অর্ডার করা যাবে না।</p><button class="small" onclick="mshShowManagerPreview()">🛍️ Customer View দেখুন</button></div>'+
  '<div class="panel"><b>'+mshEscape(mshManagerShop?.name||managerUser.shopName||'আমার দোকান')+'</b><div class="muted">অনুমোদিত দোকান · '+mshEscape(managerUser.email||'')+'</div><button class="small outline" style="margin-top:12px" onclick="localStorage.removeItem(\'msh_manager_auth\');mshManagerSession=null;mshManagerShop=null;managerUser=null;go(\'account\')">ম্যানেজার সাইন আউট</button></div>'+
  '<div class="notice">নতুন পণ্য জমা দিলে Admin অনুমোদনের পরেই Customer App-এ প্রকাশ হবে।</div>'+
  '<div class="tiles"><button class="tile" onclick="document.getElementById(\'mshRealProductForm\').scrollIntoView({behavior:\'smooth\'})"><span>➕</span><b>নতুন পণ্য যোগ</b><small>ছবি, দাম ও স্টক দিন</small></button><button class="tile" onclick="mshLoadRealManagerProducts()"><span>📋</span><b>আমার পণ্য</b><small>অনুমোদনের অবস্থা</small></button></div>'+
@@ -1142,7 +1143,7 @@ function renderBackendManagerDashboard(){
  '<label>পণ্যের বিবরণ</label><textarea class="field" name="details" maxlength="2000" rows="3"></textarea>'+
  '<label><input type="checkbox" name="quality" required> পণ্যের ছবি, গুণমান, বিবরণ ও মূল্য সঠিক; নিষিদ্ধ বা নকল পণ্য নয়—আমি নিশ্চিত করছি।</label>'+
  '<button type="submit" style="width:100%;margin-top:12px">Admin অনুমোদনের জন্য পণ্য জমা দিন</button><div id="mshProductSubmitStatus" class="muted" role="status" style="margin-top:10px"></div></form>'+
- '<div class="section" id="mshRealProductList">আমার পণ্য</div><div id="mshRealProductRows" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+'<div class="section">💰 দোকানদারের পেমেন্ট ও হিসাব</div><div class="panel"><p class="muted">Admin পেমেন্ট করলে এই ডিভাইসে তাৎক্ষণিক Notification পেতে চালু করুন।</p><button type="button" class="small" onclick="mshEnableManagerPayoutPush()">🔔 পেমেন্ট Notification চালু করুন</button><div id="mshManagerPayoutPushStatus" class="muted" role="status" style="margin-top:8px"></div></div><div id="mshManagerShopPayouts" class="panel">পেমেন্টের হিসাব লোড হচ্ছে…</div>';
+ '<div class="section" id="mshRealProductList">আমার পণ্য</div><div id="mshRealProductRows" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+'';
  mshLoadRealManagerProducts();
  mshLoadManagerShopPayouts();
 }
