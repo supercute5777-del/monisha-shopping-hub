@@ -26,8 +26,19 @@ jobs:
         with:
           python-version: "3.x"
 
+      - name: Install SVG rasterizer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+
       - name: Validate app before test deployment
         run: python scripts/validate_html_scripts.py
+
+      - name: Validate PWA manifest
+        run: |
+          python -m json.tool manifest.json >/dev/null
+          grep -q '"/icons/icon-192.png"' manifest.json
+          grep -q '"/icons/icon-512.png"' manifest.json
 
       - name: Prepare public website assets
         run: |
@@ -38,7 +49,10 @@ jobs:
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
           cp manifest.json public/manifest.json
           mkdir -p public/icons
-          cp icons/* public/icons/
+          cp icons/*.svg public/icons/
+          rsvg-convert -w 192 -h 192 icons/icon-192.svg -o public/icons/icon-192.png
+          rsvg-convert -w 512 -h 512 icons/icon-512.svg -o public/icons/icon-512.png
+          file public/icons/icon-192.png public/icons/icon-512.png
 
       - name: Deploy test Worker
         run: npx wrangler@4 deploy
@@ -50,7 +64,7 @@ jobs:
         run: |
           set -e
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
-          for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js; do
+          for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /icons/icon-192.png /icons/icon-512.png; do
             echo "Checking $path"
             status=$(curl --location --silent --show-error --retry 5 --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
             echo "$path returned HTTP $status"
@@ -59,4 +73,4 @@ jobs:
           done
           curl --location --fail --silent --show-error "$BASE_URL/" -o /tmp/msh-test-index
           grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-index
-          echo "Test static routes and Staging Supabase configuration verified."
+          echo "Test static routes, PNG PWA icons and Staging Supabase configuration verified."
