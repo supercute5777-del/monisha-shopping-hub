@@ -1441,6 +1441,7 @@ function mshManagerShowSection(name){
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
  if(name==='orders')mshLoadManagerCodOrders();
  if(name==='shop')mshLoadManagerProducts();
+ if(name==='earnings')mshLoadManagerEarnings();
 }
 async function mshLoadManagerShopProfile(){
  const box=document.getElementById('mshManagerShopProfile');
@@ -1604,7 +1605,7 @@ function mshRenderManagerWorkspace(){
   <div id="managerCodOrders" class="panel">অর্ডার লোড হচ্ছে…</div>
  </section>
  <section data-msh-manager-section="earnings" hidden>
-  <div class="section">📈 গত ২৮ দিনের আয় ও বিক্রির হিসাব</div>
+  <div class="row" style="align-items:center;gap:8px"><div class="section" style="margin:0">📈 গত ২৮ দিনের আয় ও বিক্রির হিসাব</div><button type="button" class="small outline" onclick="mshLoadManagerEarnings()">↻ আবার লোড</button></div>
   <div class="notice">শুধু আপনার দোকানের Delivered এবং Paid অর্ডার গণনা করা হচ্ছে। বিক্রির অঙ্ক পণ্যের বিক্রয়মূল্য (Subtotal); এটি খরচ বাদ দেওয়া নিট লাভ নয়।</div>
   <div class="msh-mgr-stat" id="mshManagerEarningStats">
    <div class="msh-mgr-card">মোট বিক্রি<strong>লোড হচ্ছে…</strong><small class="muted">গত ২৮ দিন</small></div>
