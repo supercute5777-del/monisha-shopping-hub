@@ -570,3 +570,13 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - No real Admin session was globally revoked during verification. UI/source checks confirm both controls and the confirmation guard exist.
 - Main commit: `2fb35aba7a4a31c1e89a74104619429df03e09c0`. GitHub Actions validation and Test Worker deployment were triggered; final run status must be checked separately.
 - Production Supabase and Production Worker remain untouched.
+
+
+## 22. Email OTP confirmation for Admin global logout (2026-12-15)
+- Replaced the immediate all-device logout action with a two-step email reauthentication flow in `admin.html`: click global logout -> call `client.auth.reauthenticate()` -> enter email OTP -> call `verifyOtp({ email, token, type: 'reauthentication' })` -> only after successful verification call `signOut({ scope: 'global' })`.
+- Added OTP entry UI, numeric OTP validation, cancel control, loading/error states and explicit explanation. Current-device logout remains local and does not require OTP.
+- Source code check confirms the global signOut call is sequenced after successful reauthentication OTP verification; local signOut remains unchanged.
+- Important security boundary: this protects the Admin dashboard's normal global-logout flow. Supabase's Auth global logout endpoint itself is still a public authenticated Auth API; a person holding a valid Admin access token could potentially invoke that endpoint directly, bypassing this UI. Therefore this UI flow alone must not be represented as a hard server-side prohibition. A server-mediated, OTP-verified global logout endpoint and assessment of direct Auth API bypass are still required for stronger enforcement.
+- Supabase reauthentication email template must be configured to display `{{ .Token }}` (not only a confirmation link) for a readable numeric OTP. No Auth email-template configuration was changed here.
+- Main source commits: `9361d07951b6b00784598d9f9f586a762e370747` (OTP flow), `4ed089d542f95b706379dc6c8d7374973d3ea0fa` (digit validation fix). No real OTP was requested or tested; no Admin sessions were revoked.
+- Production Supabase and Production Worker remain untouched.
