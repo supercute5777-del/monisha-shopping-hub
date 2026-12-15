@@ -715,13 +715,12 @@ async function loadAdminOrderStats(){
 let adminCodOrderOffset=0;
 async function loadCodOrders(loadMore=false){
  const box=$('codOrders');if(!box)return;
- if(!loadMore){adminCodOrderOffset=0;loadAdminOrderStats();}
- box.innerHTML='<div class="panel">অর্ডার লোড হচ্ছে…</div>';
+ if(!loadMore){adminCodOrderOffset=0;loadAdminOrderStats();box.innerHTML='<div class="panel">অর্ডার লোড হচ্ছে…</div>';}
  const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,assigned_partner_id';
  const pageSize=50;
  const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).range(adminCodOrderOffset,adminCodOrderOffset+pageSize-1);
  if(error){box.innerHTML='<div class="panel">অর্ডার লোড হয়নি: '+escapeHtml(error.message)+'</div>';return;}
- if(!loadMore)$('codOrderCount').textContent='সর্বশেষ '+bn(data.length)+'টি দেখানো হচ্ছে';
+ $('codOrderCount').textContent=bn(adminCodOrderOffset+data.length)+'টি দেখানো হচ্ছে';
  if(!data.length){if(!loadMore)box.innerHTML='<div class="panel">এখনও কোনো COD অর্ডার নেই।</div>';else{const more=box.querySelector('[data-admin-load-more]');if(more)more.remove();}return;}
  const ids=data.map(o=>o.id);
  const {data:events,error:eventError}=await client.from('delivery_events').select('order_id,event_type,created_at,note').in('order_id',ids).order('created_at',{ascending:true});
