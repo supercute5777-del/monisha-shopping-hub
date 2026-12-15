@@ -386,7 +386,7 @@ async function adminEnablePush(){
   if(typeof messaging.isSupported==='function'&&!await messaging.isSupported())throw new Error('এই ডিভাইসে Firebase Web Push সমর্থিত নয়।');
   const token=await messaging.getToken({vapidKey:MSH_ADMIN_VAPID_KEY,serviceWorkerRegistration:registration});
   if(!token)throw new Error('Firebase Push Token পাওয়া যায়নি।');
-  const response=await fetch(SUPABASE_URL+'/rest/v1/customer_push_tokens?on_conflict=fcm_token',{
+  const response=await fetch(SUPABASE_URL+'/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token',{
    method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
    body:JSON.stringify({customer_id:session.user.id,fcm_token:token,device_label:('Admin · '+(navigator.userAgent||'Browser')).slice(0,180),updated_at:new Date().toISOString()})
   });
