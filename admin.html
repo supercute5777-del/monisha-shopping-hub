@@ -358,8 +358,11 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
   <div class="msh-admin-stat"><span>Partner Payout বাকি</span><b id="adminStatPartnerPending">—</b></div>
   <div class="msh-admin-stat"><span>Admin-এ COD জমা</span><b id="adminStatCodRemitted">—</b></div>
   <div class="msh-admin-stat"><span>COD Cash জমা বাকি</span><b id="adminStatCodOutstanding">—</b></div>
+  <div class="msh-admin-stat"><span>Delivered পণ্যের ক্রয়মূল্য</span><b id="adminStatProductCost">—</b></div>
+  <div class="msh-admin-stat"><span>পণ্যের গ্রস মার্জিন</span><b id="adminStatProductMargin">—</b></div>
+  <div class="msh-admin-stat"><span>ক্রয়মূল্য অনুপস্থিত আইটেম</span><b id="adminStatCostMissing">—</b></div>
  </div>
- <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ), নিট লাভ নয়। Partner Paid ও বাকি Payout আলাদা; COD জমা বাকি দেখায় Partner-এর সংগ্রহ করা কিন্তু Admin দ্বারা এখনো Verified না হওয়া নগদ। হিসাবটি সংশ্লিষ্ট তারিখ ধরে গত ২৮ দিনের।</p>
+ <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ), নিট লাভ নয়। পণ্যের গ্রস মার্জিন = পণ্যের বিক্রয়মূল্য − সংরক্ষিত ক্রয়মূল্য; এতে ডেলিভারি, Partner Payout, বিজ্ঞাপন বা অন্যান্য খরচ বাদ যায়নি। পুরোনো অর্ডারে ক্রয়মূল্য Snapshot না থাকলে তা অসম্পূর্ণ হিসেবে দেখানো হয়। Partner Paid ও COD জমার হিসাব আলাদা। সময়সীমা গত ২৮ দিন।</p>
 </div>
 <div id="codOrders"></div>
 </section>
@@ -636,6 +639,17 @@ async function loadAdminOrderStats(){
   const cancelled=orders.filter(o=>o.order_status==='cancelled').length;
   const delivered=orders.filter(o=>o.order_status==='delivered');
   const sales=delivered.reduce((sum,o)=>sum+Number(o.total_amount||0),0);
+  const deliveredIds=delivered.map(o=>o.id);
+  let deliveredItems=[];
+  if(deliveredIds.length){
+   const {data,error}=await client.from('order_items').select('order_id,quantity,unit_price,unit_cost_snapshot').in('order_id',deliveredIds);
+   if(error)throw new Error('পণ্যের Cost Snapshot: '+error.message);
+   deliveredItems=data||[];
+  }
+  const productSales=deliveredItems.reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_price||0),0);
+  const knownCost=deliveredItems.filter(x=>x.unit_cost_snapshot!==null&&x.unit_cost_snapshot!==undefined).reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_cost_snapshot),0);
+  const missingCost=deliveredItems.filter(x=>x.unit_cost_snapshot===null||x.unit_cost_snapshot===undefined).length;
+  const productMargin=productSales-knownCost;
   const payouts=Array.isArray(payoutResult.data)?payoutResult.data:[];
   const paid=payouts.filter(x=>x.payout_status==='paid'&&x.paid_at&&new Date(x.paid_at)>=new Date(since)).reduce((sum,x)=>sum+Number(x.amount||0),0);
   const pending=payouts.filter(x=>['pending','approved'].includes(x.payout_status)&&x.created_at&&new Date(x.created_at)>=new Date(since)).reduce((sum,x)=>sum+Number(x.amount||0),0);
@@ -650,8 +664,11 @@ async function loadAdminOrderStats(){
   $('adminStatPartnerPending').textContent=money(pending);
   $('adminStatCodRemitted').textContent=money(remitted);
   $('adminStatCodOutstanding').textContent=money(outstanding);
+  $('adminStatProductCost').textContent=missingCost?money(knownCost)+' + অসম্পূর্ণ':money(knownCost);
+  $('adminStatProductMargin').textContent=missingCost?money(productMargin)+'*':money(productMargin);
+  $('adminStatCostMissing').textContent=bn(missingCost);
  }catch(error){
-  ['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales','adminStatPartnerPaid','adminStatPartnerPending','adminStatCodRemitted','adminStatCodOutstanding'].forEach(id=>{const el=$(id);if(el)el.textContent='—';});
+  ['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales','adminStatPartnerPaid','adminStatPartnerPending','adminStatCodRemitted','adminStatCodOutstanding','adminStatProductCost','adminStatProductMargin','adminStatCostMissing'].forEach(id=>{const el=$(id);if(el)el.textContent='—';});
   if(range)range.textContent='লোড হয়নি';
   const note=$('adminOrderStats')?.querySelector('p.muted');
   if(note)note.textContent='২৮ দিনের আর্থিক হিসাব সম্পূর্ণ লোড হয়নি: '+(error.message||error);
@@ -668,17 +685,26 @@ async function loadCodOrders(){
  if(!data.length){box.innerHTML='<div class="panel">এখনও কোনো COD অর্ডার নেই।</div>';return;}
  const ids=data.map(o=>o.id);
  const {data:events,error:eventError}=await client.from('delivery_events').select('order_id,event_type,created_at,note').in('order_id',ids).order('created_at',{ascending:true});
+ const {data:itemRows,error:itemError}=await client.from('order_items').select('order_id,product_name_snapshot,quantity,unit_price,unit_cost_snapshot').in('order_id',ids);
  const grouped={};(events||[]).forEach(e=>(grouped[e.order_id]??=[]).push(e));
+ const groupedItems={};(itemRows||[]).forEach(item=>(groupedItems[item.order_id]??=[]).push(item));
  box.innerHTML=data.map(o=>{
   const id=escapeHtml(o.id),lat=Number(o.delivery_latitude),lng=Number(o.delivery_longitude),hasGps=Number.isFinite(lat)&&Number.isFinite(lng);
   const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)+'">📍 গ্রাহকের লোকেশন</a>':'<span class="muted">GPS নেই — লিখিত ঠিকানা দেওয়া আছে</span>';
   const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+escapeHtml(adminOrderEventLabel(e.event_type))+' · '+escapeHtml(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||'<div class="muted">অর্ডার কনফার্ম হয়েছে</div>';
+  const items=groupedItems[o.id]||[];
+  const itemSales=items.reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_price||0),0);
+  const missing=items.filter(x=>x.unit_cost_snapshot===null||x.unit_cost_snapshot===undefined).length;
+  const itemCost=items.filter(x=>x.unit_cost_snapshot!==null&&x.unit_cost_snapshot!==undefined).reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_cost_snapshot),0);
+  const itemMargin=itemSales-itemCost;
+  const itemHtml=itemError?'<div class="muted">পণ্যের হিসাব লোড হয়নি: '+escapeHtml(itemError.message)+'</div>':items.length?'<div class="panel"><b>অর্ডারের পণ্য ও মার্জিন</b>'+items.map(x=>'<div class="statusline">'+escapeHtml(x.product_name_snapshot)+' · '+bn(x.quantity)+' × ₹'+bn(Number(x.unit_price||0))+' · বিক্রয় ₹'+bn(Number(x.quantity||0)*Number(x.unit_price||0))+' · ক্রয়মূল্য '+(x.unit_cost_snapshot===null||x.unit_cost_snapshot===undefined?'পুরোনো অর্ডার: নেই':'₹'+bn(Number(x.quantity||0)*Number(x.unit_cost_snapshot)))+'</div>').join('')+'<p>পণ্যের বিক্রয়: ₹'+bn(itemSales)+' · জানা ক্রয়মূল্য: ₹'+bn(itemCost)+' · <b>গ্রস মার্জিন: '+(missing?'অসম্পূর্ণ — ₹'+bn(itemMargin)+' (আংশিক)':'₹'+bn(itemMargin))+'</b></p></div>':'<div class="muted">এই অর্ডারের পণ্যের লাইন পাওয়া যায়নি।</div>';
   return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(o.order_status||'accepted')+'</span></div>'+
    '<p>গ্রাহক: '+escapeHtml(o.customer_name_snapshot||'')+' · '+escapeHtml(o.customer_phone_snapshot||'')+'</p>'+
    '<p>ঠিকানা: '+escapeHtml(o.delivery_address||'')+'</p><p>'+gps+'</p>'+
    '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · নির্দিষ্ট ডেলিভারি চার্জ: ₹'+bn(Number(o.delivery_fee||50))+' · <b>মোট: ₹'+bn(Number(o.total_amount||0))+'</b></p>'+
    '<p>Delivery Partner: <b>'+(o.assigned_partner_id?'নির্ধারিত':'এখনও গ্রহণ করেননি')+'</b></p>'+
    '<div class="statusline">বর্তমান স্ট্যাটাস: '+escapeHtml(o.order_status||'accepted')+' · COD · '+escapeHtml(o.payment_status||'pending')+'</div>'+
+   itemHtml+
    '<div class="panel"><b>সম্পূর্ণ অর্ডার টাইমলাইন</b>'+timeline+(eventError?'<div class="muted">টাইমলাইন লোড হয়নি: '+escapeHtml(eventError.message)+'</div>':'')+'</div>'+
    '</article>';
  }).join('');
