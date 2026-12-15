@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   deploy-production:
-    if: ${{ github.event_name == 'push' || inputs.confirm_production == 'DEPLOY' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'DEPLOY' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out selected branch
@@ -26,6 +26,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate app before production deployment
+        run: python scripts/validate_html_scripts.py
 
       - name: Deploy isolated Production Worker
         run: npx wrangler@4 deploy --config production/wrangler.jsonc

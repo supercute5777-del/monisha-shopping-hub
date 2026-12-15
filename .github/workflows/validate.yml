@@ -6,10 +6,12 @@ on:
       - main
       - feature/supabase-admin-approval
       - design/world-class-mobile-v1
+      - fix/main-customer-app-rendering-20261215
   pull_request:
     branches:
       - main
       - feature/supabase-admin-approval
+      - fix/main-customer-app-rendering-20261215
 
 jobs:
   validate:
