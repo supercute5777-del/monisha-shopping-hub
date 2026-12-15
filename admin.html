@@ -590,7 +590,8 @@ async function adminDecideCodOrder(id,decision){
  if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
  if(data?.error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+data.error);return;}
  const pushed=await client.functions.invoke('dispatch-order-status-push',{body:{order_id:id}});
- say('Admin সিদ্ধান্ত সংরক্ষিত। '+(pushed.error?'Notification Queue-তে অপেক্ষমাণ।':'Status Notification পাঠানোর চেষ্টা সম্পন্ন।'));
+ const workflowPush=await client.functions.invoke('dispatch-order-workflow-push',{body:{order_id:id}});
+ say('Admin সিদ্ধান্ত সংরক্ষিত। '+(pushed.error||workflowPush.error?'Notification Queue-তে অপেক্ষমাণ।':'Status Notification পাঠানোর চেষ্টা সম্পন্ন।'));
  await loadCodOrders();
 }
 
