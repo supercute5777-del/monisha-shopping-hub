@@ -853,15 +853,16 @@ async function loadPartnerPayouts(){
 }
 
 async function mshAdminDispatchShopPayoutPush(orderId){
- try{
-  const {data}=await client.auth.getSession();const token=data?.session?.access_token;
-  if(!token)return;
-  const response=await fetch(SUPABASE_URL+'/functions/v1/dispatch-order-workflow-push',{
-   method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
-   body:JSON.stringify({order_id:orderId})
-  });
-  const result=await response.json().catch(()=>({}));if(!response.ok||result.error||result.success===false||Number(result.failed||0)>0)console.warn('Shop payout notification dispatch deferred:',result.error||result.message||response.status);
- }catch(error){console.warn('Shop payout notification dispatch deferred:',error);}
+ const {data,error:sessionError}=await client.auth.getSession();
+ const token=data?.session?.access_token;
+ if(sessionError||!token)throw new Error(sessionError?.message||'Admin session পাওয়া যায়নি। আবার লগইন করুন।');
+ const response=await fetch(SUPABASE_URL+'/functions/v1/dispatch-order-workflow-push',{
+  method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+  body:JSON.stringify({order_id:orderId})
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.error||result.success===false||Number(result.failed||0)>0)throw new Error(result.error||result.message||('HTTP '+response.status));
+ return result;
 }
 async function loadShopPayouts(){
  const box=$('shopPayouts');if(!box)return;
@@ -913,7 +914,7 @@ async function loadShopPayouts(){
     (x.paid_at?'<br>পেমেন্টের সময়: '+escapeHtml(new Date(x.paid_at).toLocaleString('bn-IN')):'')+
     (x.payment_method?'<br>পদ্ধতি: '+escapeHtml(x.payment_method):'')+
     (x.payment_reference?'<br>রেফারেন্স: '+escapeHtml(x.payment_reference):'')+
-    (x.payout_status==='pending'?'<br><label>পরিশোধের পদ্ধতি</label><select data-shop-payout-method="'+id+'"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select><label>Transaction Reference / Cash Note</label><input data-shop-payout-reference="'+id+'" maxlength="120" placeholder="UPI/Bank Transfer হলে আবশ্যক"><button data-shop-payout-paid="'+id+'">₹'+bn(Number(x.amount||0))+' পেমেন্ট Confirm করুন</button>':(x.shop_confirmed_at?'<br>✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(x.shop_confirmed_at).toLocaleString('bn-IN')):'<br>🕒 Admin Paid করেছেন; দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ'))+'</div>';
+    (x.payout_status==='pending'?'<br><label>পরিশোধের পদ্ধতি</label><select data-shop-payout-method="'+id+'"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select><label>Transaction Reference / Cash Note</label><input data-shop-payout-reference="'+id+'" maxlength="120" placeholder="UPI/Bank Transfer হলে আবশ্যক"><button data-shop-payout-paid="'+id+'">₹'+bn(Number(x.amount||0))+' পেমেন্ট Confirm করুন</button>':(x.shop_confirmed_at?'<br>✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(x.shop_confirmed_at).toLocaleString('bn-IN')):'<br>🕒 Admin Paid করেছেন; দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ')+(x.payout_status==='paid'?'<br><button type="button" data-shop-payout-retry="'+id+'">পেমেন্ট নোটিফিকেশন পুনরায় পাঠান</button>':''))+'</div>';
   }).join('');
   return '<article class="application"><div class="row"><b>'+escapeHtml(items[0].shop_name||'দোকান')+'</b><span class="tag">'+bn(items.length)+'টি অর্ডার</span></div>'+
    '<p>দোকানদার: '+escapeHtml(items[0].owner_name||'—')+' · '+escapeHtml(items[0].owner_phone||'—')+'</p>'+
@@ -921,6 +922,17 @@ async function loadShopPayouts(){
    '<p>ইতিমধ্যে পরিশোধ: <b>₹'+bn(paid)+'</b> · এখনও দিতে হবে: <b>₹'+bn(pending)+'</b></p>'+
    '<p>Monisha-র পণ্যের গ্রস মার্জিন: ₹'+bn(margin)+'</p><h3>অর্ডারভিত্তিক পেমেন্ট ইতিহাস</h3>'+detail+'</article>';
  }).join('');
+ box.querySelectorAll('[data-shop-payout-retry]').forEach(b=>b.addEventListener('click',async()=>{
+  const item=rows.find(x=>x.id===b.dataset.shopPayoutRetry);if(!item||item.payout_status!=='paid')return;
+  b.disabled=true;b.textContent='নোটিফিকেশন পাঠানো হচ্ছে…';
+  try{
+   const result=await mshAdminDispatchShopPayoutPush(item.order_id);
+   if(Number(result.sent||0)>0)say('দোকানদারকে '+bn(result.sent)+'টি নোটিফিকেশন পাঠানো হয়েছে।');
+   else if(Number(result.failed||0)>0)say('কিছু নোটিফিকেশন পাঠানো যায়নি। আবার চেষ্টা করুন।');
+   else say('এই অর্ডারের জন্য নতুন কোনো অপেক্ষমাণ নোটিফিকেশন নেই।');
+  }catch(error){say('নোটিফিকেশন পাঠানো যায়নি: '+(error.message||error));}
+  b.disabled=false;b.textContent='পেমেন্ট নোটিফিকেশন পুনরায় পাঠান';
+ }));
  box.querySelectorAll('[data-shop-payout-paid]').forEach(b=>b.addEventListener('click',async()=>{
   const item=rows.find(x=>x.id===b.dataset.shopPayoutPaid);if(!item)return;
   const method=box.querySelector('[data-shop-payout-method="'+item.id+'"]')?.value,reference=box.querySelector('[data-shop-payout-reference="'+item.id+'"]')?.value.trim()||null;if(!method)return;
