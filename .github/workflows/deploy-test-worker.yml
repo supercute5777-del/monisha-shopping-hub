@@ -37,11 +37,6 @@ jobs:
           cp delivery.html public/delivery.html
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Deploy test Worker
         run: npx wrangler@4 deploy
         env:
