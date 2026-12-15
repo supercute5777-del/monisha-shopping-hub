@@ -728,7 +728,7 @@ async function loadCodOrders(loadMore=false){
  const {data:itemRows,error:itemError}=await client.from('order_items').select('order_id,product_name_snapshot,quantity,unit_price,unit_cost_snapshot').in('order_id',ids);
  const grouped={};(events||[]).forEach(e=>(grouped[e.order_id]??=[]).push(e));
  const groupedItems={};(itemRows||[]).forEach(item=>(groupedItems[item.order_id]??=[]).push(item));
- box.innerHTML=data.map(o=>{
+ const renderedOrders=data.map(o=>{
   const id=escapeHtml(o.id),lat=Number(o.delivery_latitude),lng=Number(o.delivery_longitude),hasGps=Number.isFinite(lat)&&Number.isFinite(lng);
   const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)+'">📍 গ্রাহকের লোকেশন</a>':'<span class="muted">GPS নেই — লিখিত ঠিকানা দেওয়া আছে</span>';
   const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+escapeHtml(adminOrderEventLabel(e.event_type))+' · '+escapeHtml(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||'<div class="muted">এখনও কোনো ট্র্যাকিং আপডেট নেই।</div>';
@@ -749,6 +749,7 @@ async function loadCodOrders(loadMore=false){
    '<div class="panel"><b>সম্পূর্ণ অর্ডার টাইমলাইন</b>'+timeline+(eventError?'<div class="muted">টাইমলাইন লোড হয়নি: '+escapeHtml(eventError.message)+'</div>':'')+'</div>'+
    '</article>';
  }).join('');
+ if(loadMore)box.insertAdjacentHTML('beforeend',renderedOrders);else box.innerHTML=renderedOrders;
  if(loadMore){const previous=box.querySelector('[data-admin-load-more]');if(previous)previous.remove();}
  adminCodOrderOffset+=data.length;
  box.insertAdjacentHTML('beforeend',data.length===50?'<div class="panel" style="text-align:center"><button type="button" class="secondary" data-admin-load-more>আরও পুরোনো ৫০টি অর্ডার দেখুন</button></div>':'<div class="muted" style="text-align:center;padding:12px">সব COD অর্ডার দেখানো হয়েছে।</div>');
