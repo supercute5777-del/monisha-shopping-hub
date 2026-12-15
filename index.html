@@ -499,19 +499,21 @@ async function issueCustomerDeliveryOtp(orderId){
   alert('আপনার Delivery OTP: '+result.delivery_otp+'\n\nএই কোডটি শুধু Delivery Partner-কে পণ্য হাতে দেওয়ার সময় বলবেন। কাউকে আগে দেবেন না।');
  }catch(err){alert('OTP তৈরি হয়নি: '+err.message);}
 }
-async function loadCustomerOrders(){
+let customerOrderOffset=0;
+async function loadCustomerOrders(loadMore=false){
  const box=document.getElementById('customerOrders');if(!box)return;
  if(!customerUser?.id||!mshCustomerSession?.accessToken){box.innerHTML='অর্ডার দেখতে Customer Sign In করুন। <button onclick="authScreen(\'signin\',\'orders\')">সাইন ইন</button>';return;}
- box.textContent='আপনার অর্ডার লোড হচ্ছে…';
+ if(!loadMore){customerOrderOffset=0;box.textContent='আপনার অর্ডার লোড হচ্ছে…';}
  try{
   const fields='id,order_status,delivery_method,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,payment_method,order_items(product_name_snapshot,quantity,unit_price)';
-  const rows=await mshCustomerApi('/rest/v1/orders?select='+fields+'&customer_id=eq.'+encodeURIComponent(customerUser.id)+'&order=created_at.desc&limit=100');
+  const pageSize=50;
+  const rows=await mshCustomerApi('/rest/v1/orders?select='+fields+'&customer_id=eq.'+encodeURIComponent(customerUser.id)+'&order=created_at.desc&limit='+pageSize+'&offset='+customerOrderOffset);
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
-  if(!rows.length){box.textContent='এখনও কোনো লাইভ অর্ডার নেই।';return;}
+  if(!rows.length){if(!loadMore)box.textContent='এখনও কোনো লাইভ অর্ডার নেই।';else{const more=box.querySelector('[data-customer-load-more]');if(more)more.remove();}return;}
   const ids=rows.map(o=>o.id);
   const events=await mshCustomerApi('/rest/v1/delivery_events?select=order_id,event_type,created_at&order_id=in.('+ids.join(',')+')&order=created_at.asc');
   const grouped={};(events||[]).forEach(e=>(grouped[e.order_id]??=[]).push(e));
-  box.innerHTML=rows.map(o=>{
+  const renderedOrders=rows.map(o=>{
    const id=mshEscape(o.id),items=(o.order_items||[]).map(item=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid #e5e5eb">'+mshEscape(item.product_name_snapshot||'পণ্য')+' × '+mshEscape(item.quantity)+' = ₹'+mshEscape((Number(item.unit_price)||0)*(Number(item.quantity)||0))+'</div>').join('');
    const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+mshEscape(mshOrderEventLabel(e.event_type))+' · '+mshEscape(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||(o.order_status==='placed'?'<div class="muted">দোকান ও Admin-এর সিদ্ধান্তের অপেক্ষায়</div>':'<div class="muted">এখনও কোনো ট্র্যাকিং আপডেট নেই।</div>');
    const shopDecisionLabel=o.shop_availability_decision==='available'?'পণ্য সরবরাহ করতে পারবে':o.shop_availability_decision==='unavailable'?'পণ্য নেই — অর্ডার বাতিলের সিদ্ধান্ত':'দোকানের সিদ্ধান্ত বাকি';
@@ -532,6 +534,11 @@ async function loadCustomerOrders(){
     (o.payment_method==='cod'&&['accepted','packed','picked_up','out_for_delivery'].includes(o.order_status)?'<button class="small" onclick="issueCustomerDeliveryOtp(\''+id+'\')">Delivery OTP দেখুন</button>':'')+
     '</article>';
   }).join('');
+  if(loadMore)box.insertAdjacentHTML('beforeend',renderedOrders);else box.innerHTML=renderedOrders;
+  if(loadMore){const previous=box.querySelector('[data-customer-load-more]');if(previous)previous.remove();}
+  customerOrderOffset+=rows.length;
+  box.insertAdjacentHTML('beforeend',rows.length===50?'<div class="panel" style="text-align:center"><button type="button" class="small outline" data-customer-load-more>আরও পুরোনো ৫০টি অর্ডার দেখুন</button></div>':'<div class="muted" style="text-align:center;padding:12px">সব অর্ডার দেখানো হয়েছে।</div>');
+  const moreButton=box.querySelector('[data-customer-load-more]');if(moreButton)moreButton.addEventListener('click',()=>loadCustomerOrders(true));
  }catch(err){box.innerHTML='অর্ডার লোড হয়নি: '+mshEscape(err.message)+'<div style="margin-top:10px"><button class="small outline" onclick="loadCustomerOrders()">আবার চেষ্টা করুন</button></div>';}
 }
 
@@ -1280,18 +1287,20 @@ async function mshLoadManagerShopPayouts(){
  }catch(e){box.textContent='পেমেন্টের হিসাব লোড হয়নি: '+e.message;}
 }
 
-async function mshLoadManagerCodOrders(){
+let managerCodOrderOffset=0;
+async function mshLoadManagerCodOrders(loadMore=false){
  const box=document.querySelector('[data-msh-manager-section="orders"] #managerCodOrders')||document.getElementById('managerCodOrders')||document.getElementById('managerCodOrdersLegacy');
  if(!box)return;
  if(!managerUser?.shopId||!mshManagerSession?.accessToken){box.textContent='Manager session পাওয়া যায়নি। আবার Sign In করুন।';return;}
- box.textContent='দোকানের অর্ডার লোড হচ্ছে…';
+ if(!loadMore){managerCodOrderOffset=0;box.textContent='দোকানের অর্ডার লোড হচ্ছে…';}
  try{
   const fields='id,customer_name_snapshot,customer_phone_snapshot,order_status,payment_status,delivery_method,assigned_partner_id,shop_availability_decision,admin_order_decision,customer_confirmation_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,created_at,order_items(product_name_snapshot,quantity,unit_price)';
-  const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit=100');
+  const pageSize=50;
+  const rows=await mshManagerApi('/rest/v1/orders?select='+fields+'&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&payment_method=eq.cod&order=created_at.desc&limit='+pageSize+'&offset='+managerCodOrderOffset);
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
-  if(!rows.length){box.innerHTML='<div class="notice">এখনও কোনো COD অর্ডার নেই।</div>';return;}
+  if(!rows.length){if(!loadMore)box.innerHTML='<div class="notice">এখনও কোনো COD অর্ডার নেই।</div>';else{const more=box.querySelector('[data-manager-load-more]');if(more)more.remove();}return;}
   const label={placed:'নতুন অর্ডার',accepted:'অর্ডার কনফার্ম',processing:'প্রক্রিয়াধীন',packed:'প্যাকিং সম্পন্ন',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'বাতিল',refunded:'টাকা ফেরত হয়েছে'};
-  box.innerHTML=rows.map(o=>{
+  const renderedOrders=rows.map(o=>{
    const id=mshEscape(o.id);
    const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">📍 লোকেশন দেখুন</a>':'';
    const items=Array.isArray(o.order_items)?o.order_items.map(x=>mshEscape(x.product_name_snapshot||'পণ্য')+' × '+Number(x.quantity||0)+' · প্রতি ₹'+(Number(x.unit_price)||0)+' · মোট ₹'+(Number(x.quantity||0)*Number(x.unit_price||0))).join('<br>'):'';
@@ -1306,6 +1315,11 @@ async function mshLoadManagerCodOrders(){
     '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি '+(o.customer_confirmation_status==='pending'&&!o.admin_order_decision?'Admin নির্ধারণ করবেন':'₹'+mshEscape(o.delivery_fee))+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
     '<div class="statusline">COD · '+status+' · '+(o.delivery_method==='shop_self_delivery'?'দোকানের নিজস্ব ডেলিভারি':'Delivery Partner')+'</div>'+decisionControls+pack+'</article>';
   }).join('');
+  if(loadMore)box.insertAdjacentHTML('beforeend',renderedOrders);else box.innerHTML=renderedOrders;
+  if(loadMore){const previous=box.querySelector('[data-manager-load-more]');if(previous)previous.remove();}
+  managerCodOrderOffset+=rows.length;
+  box.insertAdjacentHTML('beforeend',rows.length===50?'<div class="panel" style="text-align:center"><button type="button" class="small outline" data-manager-load-more>আরও পুরোনো ৫০টি অর্ডার দেখুন</button></div>':'<div class="muted" style="text-align:center;padding:12px">সব COD অর্ডার দেখানো হয়েছে।</div>');
+  const moreButton=box.querySelector('[data-manager-load-more]');if(moreButton)moreButton.addEventListener('click',()=>mshLoadManagerCodOrders(true));
   box.querySelectorAll('[data-shop-cod-decision]').forEach(button=>button.addEventListener('click',async()=>{
    const decision=button.dataset.shopCodDecision;
    const question=decision==='available'?'আপনার দোকানে অর্ডারের সব পণ্য ও প্রয়োজনীয় পরিমাণ আছে এবং সরবরাহ করতে পারবেন?':'এই অর্ডারের অন্তত একটি পণ্য নেই/সরবরাহ করতে পারবেন না—অর্ডারটি বাতিল করার সিদ্ধান্ত দেবেন?';
