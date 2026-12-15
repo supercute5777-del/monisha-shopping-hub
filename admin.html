@@ -393,7 +393,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 const SUPABASE_URL='https://hagyetelvyadnuqtqxlr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_skz5Lfz44okOgoKzI3GCtQ_9MPyL6su';
 const ADMIN_RECOVERY_REDIRECT='https://monisha-shopping-hub-test.supercute5777.workers.dev/admin.html';
-const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:true,storageKey:'msh_admin_isolated_auth_v1'}});
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'msh_admin_isolated_auth_v1'}});
 const MSH_ADMIN_FIREBASE_CONFIG={apiKey:"AIzaSyBuAWtuIvrn6pmPVbmR6vjMnbnsdhnSHnw",authDomain:"monisha-shopping-hub.firebaseapp.com",projectId:"monisha-shopping-hub",storageBucket:"monisha-shopping-hub.firebasestorage.app",messagingSenderId:"931076129636",appId:"1:931076129636:web:2364c9042956776602b071"};
 const MSH_ADMIN_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
 let mshAdminForegroundPushAttached=false;
