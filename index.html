@@ -1563,11 +1563,11 @@ function mshManagerShowSection(name){
  document.querySelectorAll('[data-msh-manager-section]').forEach(el=>{el.hidden=el.dataset.mshManagerSection!==name;});
  document.querySelectorAll('[data-msh-manager-nav]').forEach(el=>{const active=el.dataset.mshManagerNav===name;el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
  const title=document.getElementById('mshManagerPageTitle');
- const titles={overview:'ড্যাশবোর্ড',complaints:'অভিযোগ ও সাহায্য',profile:'আমার প্রোফাইল',shop:'আমার দোকানের পণ্য',products:'নতুন পণ্য যোগ করুন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',payments:'দোকানের পেমেন্ট',settings:'সেটিংস'};
+ const titles={overview:'ড্যাশবোর্ড',complaints:'অভিযোগ ও সাহায্য',profile:'আমার প্রোফাইল',shop:'আমার দোকান',products:'নতুন পণ্য যোগ করুন',orders:'অর্ডার পরিচালনা',earnings:'গত ২৮ দিনের আয়',payments:'দোকানের পেমেন্ট',settings:'সেটিংস'};
  if(title)title.textContent=titles[name]||'ড্যাশবোর্ড';
  if(name==='orders')mshLoadManagerCodOrders();
  if(name==='complaints')mshManagerLoadComplaints();
- if(name==='shop')mshLoadManagerProducts();
+ if(name==='shop')mshLoadManagerShopProfile();
  if(name==='earnings')mshLoadManagerEarnings();
  if(name==='payments')mshLoadManagerShopPayouts();
 }
@@ -1702,15 +1702,10 @@ function mshRenderManagerWorkspace(){
   <div class="msh-mgr-card"><b>সেশন</b><p class="muted">এই ডিভাইস থেকে নিরাপদে Sign Out করুন।</p><button type="button" class="small outline" onclick="mshManagerSignOut()">Manager Sign Out</button></div>
  </section>
  <section data-msh-manager-section="shop" hidden>
-  <div class="section">🏪 আমার দোকানের পণ্য</div>
-  <div class="msh-mgr-card">
-   <b>⏳ অনুমোদনের অপেক্ষায় থাকা পণ্য</b>
-   <div id="managerPendingProducts" class="msh-manager-product-list" style="margin-top:10px">পণ্য লোড হচ্ছে…</div>
-  </div>
-  <div class="msh-mgr-card">
-   <b>✅ দোকানে প্রকাশিত পণ্য</b>
-   <div id="managerApprovedProducts" class="msh-manager-product-list" style="margin-top:10px">পণ্য লোড হচ্ছে…</div>
-  </div>
+  <div class="section">🏪 আমার দোকানের তথ্য</div>
+  <div class="notice">দোকানের নাম, যোগাযোগ নম্বর, ঠিকানা, বিবরণ ও খোলার সময় এখানে আপডেট করতে পারবেন।</div>
+  <div class="msh-mgr-card"><b>দোকানের মোট পণ্য</b><div id="mshManagerShopProductCount" class="muted">গণনা হচ্ছে…</div></div>
+  <div id="mshManagerShopProfile" class="msh-mgr-card">দোকানের তথ্য লোড হচ্ছে…</div>
  </section>
  <section data-msh-manager-section="products" hidden>
   <div class="section">➕ নতুন পণ্য যোগ করুন</div>
