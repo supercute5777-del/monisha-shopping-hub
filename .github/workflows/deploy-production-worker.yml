@@ -38,8 +38,11 @@ jobs:
           BASE_URL="https://monisha-shopping-hub-production.supercute5777.workers.dev"
           for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js; do
             echo "Checking $path"
-            curl --fail --silent --show-error --retry 5 --retry-delay 2 "$BASE_URL$path" -o /tmp/msh-response
+            status=$(curl --silent --show-error --retry 5 --retry-delay 2 -o /tmp/msh-response -w "%{http_code}" "$BASE_URL$path")
+            echo "$path returned HTTP $status"
+            test "$status" = "200"
             test -s /tmp/msh-response
           done
-          grep -q "ssmmwvzmrxmpvteamhgo.supabase.co" <(curl --fail --silent --show-error "$BASE_URL/")
+          curl --fail --silent --show-error "$BASE_URL/" -o /tmp/msh-index
+          grep -q "ssmmwvzmrxmpvteamhgo.supabase.co" /tmp/msh-index
           echo "Production static routes and Production Supabase configuration verified."
