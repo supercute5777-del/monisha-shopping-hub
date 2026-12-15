@@ -342,6 +342,9 @@ async function mshDispatchOrderStatusPush(orderId,accessToken){
 async function mshDispatchOrderWorkflowPush(orderId,accessToken){
  try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-order-workflow-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error)console.warn("Admin/shop workflow push remains queued:",data.error||response.status);}catch(error){console.warn("Workflow push dispatch deferred:",error);}
 }
+async function mshDispatchDeliveryPartnerPush(orderId,accessToken){
+ try{if(!orderId||!accessToken)return;const response=await fetch(MSH_SUPABASE_URL+"/functions/v1/dispatch-delivery-partner-push",{method:"POST",headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({order_id:orderId})});const data=await response.json().catch(()=>({}));if(!response.ok||data.error)console.warn("Delivery partner push remains queued:",data.error||response.status);}catch(error){console.warn("Partner push dispatch deferred:",error);}
+}
 function mshFirebaseReady(){
  return Object.values(MSH_FIREBASE_CONFIG).every(v=>typeof v==="string"&&!v.startsWith("REPLACE_"))&&
  typeof MSH_FIREBASE_VAPID_KEY==="string"&&!MSH_FIREBASE_VAPID_KEY.startsWith("REPLACE_");
@@ -1206,6 +1209,7 @@ async function mshLoadManagerCodOrders(){
     await mshManagerApi('/rest/v1/rpc/shop_mark_order_packed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:button.dataset.packOrder})});
     await mshDispatchOrderStatusPush(button.dataset.packOrder,mshManagerSession?.accessToken);
     await mshDispatchOrderWorkflowPush(button.dataset.packOrder,mshManagerSession?.accessToken);
+    await mshDispatchDeliveryPartnerPush(button.dataset.packOrder,mshManagerSession?.accessToken);
     alert('প্যাকিং স্ট্যাটাস সংরক্ষিত হয়েছে।');await mshLoadManagerCodOrders();
    }catch(error){alert('স্ট্যাটাস পরিবর্তন হয়নি: '+error.message);button.disabled=false;button.textContent='প্যাকিং সম্পন্ন';}
   }));
