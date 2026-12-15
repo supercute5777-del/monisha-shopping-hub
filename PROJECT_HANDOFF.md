@@ -270,3 +270,21 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - For that exact head: Validation run `49503119285` completed success; Test Worker deployment run `49503119035` completed success.
 - Staging and Test Worker only. Production database, Production Worker, and Main branch remain unchanged. No existing product/order rows were modified as part of implementation.
 - Next: inspect Admin complaint evidence display and Manager product edit authorization with a non-destructive role/policy audit; then review Manager profile settings and delivery partner/admin complaint workflows. Do not ask for a live product edit test until the rest of this related review is ready.
+
+
+## Automatic Delivery Partner Offers (2026-12-15)
+- User confirmed the required workflow: no shop self-delivery; system automatically offers each eligible packed COD order to online Delivery Partners.
+- Staging migration applied: `202612150002_automatic_delivery_partner_offers.sql`.
+  - New `orders.delivery_method` default is now `delivery_partner`; existing order rows were not changed.
+  - On a confirmed COD order reaching `packed`, DB trigger creates idempotent `partner_order_offers` for all active, approved, identity-verified, online delivery partners; offered fee uses the order's existing delivery_fee.
+  - When a partner switches online (or is approved/verified while online), trigger also offers existing packed, confirmed, unassigned COD orders.
+  - First accepted partner is assigned under order row lock; remaining open offers are marked `withdrawn`. Partner acceptance sets `delivery_method='delivery_partner'`.
+- Staging Edge Function `dispatch-delivery-partner-push` deployed v3. Authorization now permits the owning shop manager to dispatch queued offer notifications, as well as Admin or the assigned partner.
+- Frontend branch commits:
+  - `d5cdcad9c67d9c06d448909c8a6136f14681520d`: Manager can mark an accepted order packed regardless of old delivery_method; after packing, calls partner push dispatcher and reports automatic offers.
+  - `38cfd2dc43d30fd69f8718b2135458a333dd0929`: customer order status line consistently identifies Delivery Partner.
+- Validation and Test Worker deployment both succeeded for app commit `d5cdcad9c67d9c06d448909c8a6136f14681520d` (runs 49508284012 and 49508283936). Commit `38cfd2d...` was pushed after those runs; workflow runs for that follow-up commit were not returned at last check.
+- Read-only Staging verification: delivery_method default is `delivery_partner`; both auto-offer triggers are enabled. No existing order rows were modified and no offer was manually generated during this work.
+- Existing test order #9dadb383 (old `shop_self_delivery`) was deliberately left unchanged. It was already packed before this migration and will not be retroactively offered by the order-status trigger. Test the new flow with a fresh order or a fresh order packed after this change.
+- Production DB, Production Worker, and Main branch unchanged.
+- Remaining verification: check workflows for `38cfd2dc...`; confirm the latest Test Worker serves both app changes; perform one fresh end-to-end order test (customer -> shop/Admin decision -> Manager marks packed -> online partner sees offer -> first accept assigns -> others withdrawn -> pickup/delivery OTP -> COD ledger). Also consider admin UI manual-offer controls now obsolete; remove/replace them after end-to-end verification.
