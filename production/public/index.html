@@ -460,31 +460,34 @@ async function mshEnablePushNotifications(){
  const status=document.getElementById("pushNotificationStatus");
  const button=document.getElementById("enablePushButton");
  const sayPush=m=>{if(status)status.textContent=m;};
+ const withTimeout=(promise,ms,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" সময়সীমা অতিক্রম করেছে। Chrome-এ পেজ Refresh করে আবার চেষ্টা করুন।")),ms))]);
  if(!customerUser?.id||!mshCustomerSession?.accessToken){sayPush("Push Notification চালু করতে আগে Customer Sign In করুন।");return;}
  if(!("Notification" in window)||!("serviceWorker" in navigator)){sayPush("এই Browser-এ Web Push সমর্থিত নয়। My Orders-এ অর্ডারের অবস্থা দেখতে পারবেন।");return;}
- if(!mshFirebaseReady()){sayPush("Firebase Project-এর Web App configuration এখনো বসানো হয়নি। Firebase সেটআপের পর আবার চেষ্টা করুন।");return;}
- if(!window.firebase||!firebase.messaging){sayPush("Firebase Messaging লাইব্রেরি লোড হয়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।");return;}
+ if(!mshFirebaseReady()){sayPush("Firebase Project-এর Web App configuration এখনো বসানো হয়নি।");return;}
+ if(!window.firebase||!firebase.messaging){sayPush("Firebase Messaging লাইব্রেরি লোড হয়নি। পেজ Refresh করুন।");return;}
  if(button)button.disabled=true;
  try{
-  const permission=await Notification.requestPermission();
-  if(permission!=="granted"){sayPush("আপনি Notification অনুমতি দেননি। অর্ডারের অবস্থা My Orders-এ থাকবে।");return;}
-  const registration=await navigator.serviceWorker.register("/firebase-messaging-sw.js");
-  await navigator.serviceWorker.ready;
+  sayPush("ধাপ ১/৪: Browser Notification অনুমতি যাচাই হচ্ছে…");
+  const permission=await withTimeout(Notification.requestPermission(),15000,"Notification permission");
+  if(permission!=="granted")throw new Error("Browser Notification অনুমতি দেওয়া হয়নি। Chrome Site Settings থেকে Allow করুন।");
+  sayPush("ধাপ ২/৪: Push Service Worker চালু হচ্ছে…");
+  const registration=await withTimeout(navigator.serviceWorker.register("/firebase-messaging-sw.js"),15000,"Service Worker registration");
+  await withTimeout(navigator.serviceWorker.ready,15000,"Service Worker activation");
   if(!firebase.apps.length)firebase.initializeApp(MSH_FIREBASE_CONFIG);
   const messaging=firebase.messaging();
-  if(typeof messaging.isSupported==="function"&&!await messaging.isSupported())throw new Error("এই ডিভাইসে Firebase Web Push সমর্থিত নয়।");
-  // Reattach the foreground listener after refresh or sign-in.
+  if(typeof messaging.isSupported==="function"&&!await withTimeout(messaging.isSupported(),10000,"Firebase browser support check"))throw new Error("এই Browser/ডিভাইসে Firebase Web Push সমর্থিত নয়।");
+  sayPush("ধাপ ৩/৪: Firebase Push Token তৈরি হচ্ছে…");
   mshAttachForegroundPushListener();
-  const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
-  if(!token)throw new Error("Firebase Push Token পাওয়া যায়নি।");
-  await mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token",{
-   method:"POST",
-   headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+  const token=await withTimeout(messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration}),25000,"Firebase token generation");
+  if(!token)throw new Error("Firebase Push Token পাওয়া যায়নি। Firebase Console-এ Web Push certificate ও domain যাচাই করুন।");
+  sayPush("ধাপ ৪/৪: নিরাপদে এই অ্যাকাউন্টের ডিভাইস Token সংরক্ষণ হচ্ছে…");
+  await withTimeout(mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token",{
+   method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
    body:JSON.stringify({customer_id:customerUser.id,fcm_token:token,device_label:(navigator.userAgent||"Android browser").slice(0,180),updated_at:new Date().toISOString()})
-  });
+  }),20000,"Push token database save");
+  sayPush("🟢 Token সংরক্ষিত। এখন Test Notification পাঠিয়ে যাচাই করুন।");
   await mshRefreshPushStatus();
-  sayPush("🟢 এই ডিভাইসে Notification চালু হয়েছে। অর্ডারের চূড়ান্ত সিদ্ধান্তের পর নোটিফিকেশন আসবে।");
- }catch(err){const detail=String(err?.message||err||"অজানা সমস্যা");const message="🔴 Push চালু হয়নি: "+detail+"। এই বার্তাটি থাকবে—স্ক্রিনশট না পেলেও পড়তে পারবেন।";sayPush(message);console.error("Push notification enable failed:",err);alert("Notification চালু করা যায়নি।\n\nকারণ: "+detail+"\n\nAccount → Notification পেজে ফিরে গেলে এই Error-টিও দেখা যাবে।");}
+ }catch(err){const detail=String(err?.message||err||"অজানা সমস্যা");sayPush("🔴 Push চালু হয়নি: "+detail);console.error("Push notification enable failed:",err);alert("Notification চালু করা যায়নি।\n\nকারণ: "+detail);}
  finally{if(button)button.disabled=false;}
 }
 
