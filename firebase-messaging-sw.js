@@ -5,7 +5,7 @@
 // Register click handling before importing Firebase Messaging, as recommended by Firebase.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = event.notification.data?.url || "/?tab=orders";
+  const target = new URL(event.notification.data?.url || "/?tab=orders", self.location.origin).href;
   event.waitUntil((async () => {
     const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
