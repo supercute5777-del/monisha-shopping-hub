@@ -374,7 +374,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 </section>
 <section id="adminTabShopPayouts" class="hidden">
 <div class="row"><h2>🏪 দোকানদার পেমেন্ট ও পাওনা</h2><span id="shopPayoutCount" class="tag">লোড হচ্ছে</span></div>
-<p class="muted">Delivery Partner-এর কাছ থেকে Admin বাস্তবে সম্পূর্ণ COD Cash/UPI জমা নিয়ে Verified করার পরই দোকানদারের পাওনা তৈরি হবে। Admin-এর কাছে জমা হওয়া টাকা, দোকানদারের প্রাপ্য, Monisha-র গ্রস মার্জিন এবং পরিশোধের অবস্থা আলাদা দেখানো হবে। পুরোনো অর্ডারে অর্ডারের সময়কার Cost Snapshot না থাকলে অনুমান করে পেমেন্ট তৈরি হবে না।</p>
+<p class="muted">যে দোকানের যে অর্ডার Delivered এবং গ্রাহকের পেমেন্ট Admin-এর কাছে বাস্তবে পাওয়া ও Verified হয়েছে, সেই অর্ডারের সংরক্ষিত Cost Price অনুযায়ী দোকানদারের পাওনা এখানে তৈরি হবে—Delivery Partner ডেলিভারি করুন বা দোকান নিজে করুক। প্রতিটি দোকানের মোট পাওনা, ইতিমধ্যে Paid, বর্তমানে বাকি এবং প্রতিটি অর্ডারের পেমেন্ট ইতিহাস আলাদা থাকবে। Partner-এর Delivery Fee আলাদা হিসাব; সেটি দোকানদারের পাওনার সঙ্গে মেশানো হবে না। পুরোনো অর্ডারে অর্ডারের সময়কার Cost Snapshot না থাকলে অনুমান করে পেমেন্ট তৈরি হবে না।</p>
 <div id="shopPayouts"></div>
 </section>
 <section id="adminTabCodRemit" class="hidden">
@@ -832,9 +832,9 @@ async function loadShopPayouts(){
   }).join('');
   return '<article class="application"><div class="row"><b>'+escapeHtml(items[0].shop_name||'দোকান')+'</b><span class="tag">'+bn(items.length)+'টি অর্ডার</span></div>'+
    '<p>দোকানদার: '+escapeHtml(items[0].owner_name||'—')+' · '+escapeHtml(items[0].owner_phone||'—')+'</p>'+
-   '<p>মোট দোকানদারের পাওনা: <b>₹'+bn(items.reduce((s,x)=>s+Number(x.amount||0),0))+'</b></p>'+
-   '<p>আগে Paid: ₹'+bn(paid)+' · বাকি: <b>₹'+bn(pending)+'</b></p>'+
-   '<p>Monisha গ্রস মার্জিন: ₹'+bn(margin)+'</p>'+detail+'</article>';
+   '<p>মোট প্রাপ্য (সব Delivered ও Verified অর্ডার): <b>₹'+bn(items.reduce((s,x)=>s+Number(x.amount||0),0))+'</b></p>'+
+   '<p>ইতিমধ্যে পরিশোধ: <b>₹'+bn(paid)+'</b> · এখনও দিতে হবে: <b>₹'+bn(pending)+'</b></p>'+
+   '<p>Monisha-র পণ্যের গ্রস মার্জিন: ₹'+bn(margin)+'</p><h3>অর্ডারভিত্তিক পেমেন্ট ইতিহাস</h3>'+detail+'</article>';
  }).join('');
  box.querySelectorAll('[data-shop-payout-paid]').forEach(b=>b.addEventListener('click',async()=>{
   const item=rows.find(x=>x.id===b.dataset.shopPayoutPaid);if(!item)return;
