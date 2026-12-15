@@ -276,7 +276,7 @@ async function customerAuth(e,mode,next){
  const status=document.getElementById('customerAuthStatus'),button=e.currentTarget.querySelector('button[type="submit"]');
  button.disabled=true;button.textContent='অপেক্ষা করুন…';
  try{
-  const endpoint=mode==='signup'?MSH_SUPABASE_URL+'/auth/v1/signup':MSH_SUPABASE_URL+'/auth/v1/token?grant_type=password';
+  const endpoint=mode==='signup'?MSH_SUPABASE_URL+'/auth/v1/signup?redirect_to='+encodeURIComponent(location.origin+location.pathname):MSH_SUPABASE_URL+'/auth/v1/token?grant_type=password';
   const payload=mode==='signup'?{email,password,data:{full_name:String(f.get('name')||'').trim(),phone:String(f.get('phone')||'').trim()}}:{email,password};
   const response=await fetch(endpoint,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({}));
