@@ -1503,11 +1503,11 @@ managerSetup=function(){renderManagerAuth();};
 managerLogin=function(){renderManagerAuth();};
 const mshRenderWithManager=render;
 render=function(){
+ if(tab==='manager'&&managerUser?.backend===true){mshRenderManagerWorkspace();return;}
  mshRenderWithManager();
  const v=document.getElementById('view');
  if(!v)return;
  if(tab==='manager'&&managerUser?.backend!==true){v.innerHTML='<div class="notice">পুরোনো স্থানীয় Demo Manager Login আর গ্রহণ করা হয় না। নিরাপদ Supabase Account ব্যবহার করুন।</div><button class="small" onclick="renderManagerAuth()">নিরাপদ Manager Sign In</button>';return;}
- if(tab==='manager'&&managerUser?.backend===true){mshRenderManagerWorkspace();}
 };
 
 if(tab==='delivery'&&deliveryUser){renderDelivery();}count();render();loadGuestCatalogue();mshRestoreManagerSession();mshRestoreCustomerSession();const initialTab=new URLSearchParams(location.search).get('tab');if(initialTab==='manager'){tab='manager';renderManagerAuth();}else if(initialTab==='orders'){go('orders');}else if(deliveryUser&&mshDeliveryMode==='delivery'){go('delivery');}
