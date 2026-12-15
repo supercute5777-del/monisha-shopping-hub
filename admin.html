@@ -832,21 +832,10 @@ async function loadShopPayouts(){
  const rows=Array.isArray(data)?data:[];
  $('shopPayoutCount').textContent=bn(rows.length)+'টি অর্ডার';
  if(!rows.length){
-  const {data:orders,error:orderError}=await client.from('orders').select('id,shop_id,subtotal,total_amount,created_at').eq('order_status','delivered').eq('payment_method','cod').eq('payment_status','paid').order('created_at',{ascending:false}).limit(200);
-  if(orderError){box.innerHTML='<div class="panel">দোকানদারের পুরোনো অর্ডার যাচাই করা যায়নি: '+escapeHtml(orderError.message)+'</div>';return;}
-  const orderIds=(orders||[]).map(x=>x.id);
-  if(!orderIds.length){box.innerHTML='<div class="panel">এখনও কোনো Delivered ও Paid COD অর্ডার নেই।</div>';return;}
-  const [{data:ledgers,error:ledgerError},{data:items,error:itemError},{data:shops,error:shopError}]=await Promise.all([
-   client.from('cod_ledger').select('order_id,amount_due,amount_collected,amount_remitted,verification_status').in('order_id',orderIds),
-   client.from('order_items').select('order_id,product_name_snapshot,quantity,unit_price,unit_cost_snapshot').in('order_id',orderIds),
-   client.from('shops').select('id,shop_name').in('id',[...new Set((orders||[]).map(x=>x.shop_id))])
-  ]);
-  if(ledgerError||itemError||shopError){box.innerHTML='<div class="panel">পুরোনো পেমেন্টের হিসাব যাচাই করা যায়নি: '+escapeHtml((ledgerError||itemError||shopError).message)+'</div>';return;}
-  const verified=new Set((ledgers||[]).filter(x=>x.verification_status==='verified'&&Number(x.amount_collected)>=Number(x.amount_due)&&Number(x.amount_remitted)>=Number(x.amount_due)).map(x=>x.order_id));
-  const shopMap=new Map((shops||[]).map(x=>[x.id,x.shop_name]));
-  const legacy=(orders||[]).filter(o=>verified.has(o.id)).map(o=>({...o,items:(items||[]).filter(i=>i.order_id===o.id)})).filter(o=>o.items.some(i=>i.unit_cost_snapshot==null));
-  if(!legacy.length){box.innerHTML='<div class="panel">এখনও কোনো Delivered ও COD যাচাইকৃত অর্ডারের দোকানদার পেমেন্ট তৈরি হয়নি। নতুন যোগ্য অর্ডার এলে এখানে দেখাবে।</div>';return;}
-  box.innerHTML='<div class="application"><b>⚠️ পুরোনো অর্ডার — দোকানদারের পাওনা নির্ধারণ বাকি</b><p>এই অর্ডারগুলি Delivered, Paid এবং Admin-এর কাছে COD Verified। কিন্তু অর্ডারের সময়কার Cost Snapshot নেই। তাই এগুলি পেমেন্টের তালিকায় দৃশ্যমান রাখা হয়েছে; সঠিক ক্রয়মূল্য নিশ্চিত না হওয়া পর্যন্ত Paid করা যাবে না।</p></div>'+legacy.map(o=>'<article class="application"><div class="row"><b>অর্ডার #'+escapeHtml(o.id.slice(0,8))+'</b><span class="tag">পাওনা নির্ধারণ বাকি</span></div><p><b>দোকান:</b> '+escapeHtml(shopMap.get(o.shop_id)||'—')+'</p><p><b>Delivered:</b> '+escapeHtml(new Date(o.created_at).toLocaleString('bn-IN'))+'</p><p><b>পণ্যের বিক্রয়:</b> ₹'+bn(o.subtotal)+' · <b>COD মোট:</b> ₹'+bn(o.total_amount)+'</p>'+o.items.map(i=>'<p>'+escapeHtml(i.product_name_snapshot||'পণ্য')+' · '+bn(i.quantity)+'টি · বিক্রয়মূল্য ₹'+bn(Number(i.quantity)*Number(i.unit_price))+' · পুরোনো Cost Snapshot নেই</p>').join('')+'<p class="muted">এই অর্ডারের প্রকৃত ক্রয়মূল্য/দোকানদারের পাওনা নিশ্চিত করে আলাদা করে হিসাব এন্ট্রি করতে হবে। বর্তমান Product Cost-কে অতীতের ক্রয়মূল্য ধরে নেওয়া হয়নি।</p></article>').join('');
+  const {data:legacy,error:legacyError}=await client.rpc('admin_get_legacy_shop_payout_candidates');
+  if(legacyError){box.innerHTML='<div class="panel">পুরোনো পেমেন্টের হিসাব যাচাই করা যায়নি: '+escapeHtml(legacyError.message)+'</div>';return;}
+  if(!Array.isArray(legacy)||!legacy.length){box.innerHTML='<div class="panel">এখনও কোনো Delivered ও COD যাচাইকৃত অর্ডারের দোকানদার পেমেন্ট তৈরি হয়নি। নতুন যোগ্য অর্ডার এলে এখানে দেখাবে।</div>';return;}
+  box.innerHTML='<div class="application"><b>⚠️ পুরোনো অর্ডার — দোকানদারের পাওনা নির্ধারণ বাকি</b><p>এই অর্ডারগুলি Delivered, Paid এবং Admin-এর কাছে COD Verified। কিন্তু অর্ডারের সময়কার Cost Snapshot নেই। তাই এগুলি পেমেন্টের তালিকায় দৃশ্যমান রাখা হয়েছে; সঠিক ক্রয়মূল্য নিশ্চিত না হওয়া পর্যন্ত Paid করা যাবে না।</p></div>'+legacy.map(o=>'<article class="application"><div class="row"><b>অর্ডার #'+escapeHtml(String(o.id).slice(0,8))+'</b><span class="tag">পাওনা নির্ধারণ বাকি</span></div><p><b>দোকান:</b> '+escapeHtml(o.shop_name||'—')+'</p><p><b>Delivered:</b> '+escapeHtml(new Date(o.created_at).toLocaleString('bn-IN'))+'</p><p><b>পণ্যের বিক্রয়:</b> ₹'+bn(o.subtotal)+' · <b>COD মোট:</b> ₹'+bn(o.total_amount)+'</p>'+((Array.isArray(o.items)?o.items:[]).map(i=>'<p>'+escapeHtml(i.product_name_snapshot||'পণ্য')+' · '+bn(i.quantity)+'টি · বিক্রয়মূল্য ₹'+bn(Number(i.quantity)*Number(i.unit_price))+' · পুরোনো Cost Snapshot নেই</p>').join(''))+'<p class="muted">এই অর্ডারের প্রকৃত ক্রয়মূল্য/দোকানদারের পাওনা নিশ্চিত করে আলাদা করে হিসাব এন্ট্রি করতে হবে। বর্তমান Product Cost-কে অতীতের ক্রয়মূল্য ধরে নেওয়া হয়নি।</p></article>').join('');
   $('shopPayoutCount').textContent=bn(legacy.length)+'টি অর্ডার · পাওনা নির্ধারণ বাকি';
   return;
  }
