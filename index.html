@@ -677,9 +677,13 @@ async function placeOrder(e){
   })});
   if(!result?.order_id)throw new Error('সার্ভার অর্ডার ID ফেরত দেয়নি।');
   try{localStorage.setItem('msh_customer_address_'+customerUser.id,JSON.stringify({village,landmark,extra,lat:lat??'',lng:lng??'',saved_at:new Date().toISOString()}));}catch(storageError){console.warn('শেষ ব্যবহৃত ডেলিভারি ঠিকানা এই ডিভাইসে সংরক্ষণ করা যায়নি।',storageError);}
-  await mshDispatchOrderStatusPush(result.order_id,mshCustomerSession?.accessToken);
-  await mshDispatchOrderWorkflowPush(result.order_id,mshCustomerSession?.accessToken);
-  cart={};save();await loadCustomerOrders();go('orders');alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। দোকান ও Admin-এর যাচাই/সিদ্ধান্তের পর অর্ডার কনফার্ম হলে অর্ডার ট্র্যাকিংয়ে আপডেট দেখতে পাবেন। চূড়ান্ত ডেলিভারি চার্জ ও মোট COD অর্ডারের বিবরণে দেখানো হবে।');
+  const pushResults=await Promise.allSettled([
+   mshDispatchOrderStatusPush(result.order_id,mshCustomerSession?.accessToken),
+   mshDispatchOrderWorkflowPush(result.order_id,mshCustomerSession?.accessToken)
+  ]);
+  const pushFailed=pushResults.some(item=>item.status==='rejected');
+  cart={};save();await loadCustomerOrders();go('orders');
+  alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। দোকান ও Admin-এর যাচাই/সিদ্ধান্তের পর অর্ডার কনফার্ম হলে অর্ডার ট্র্যাকিংয়ে আপডেট দেখতে পাবেন। চূড়ান্ত ডেলিভারি চার্জ ও মোট COD অর্ডারের বিবরণে দেখানো হবে.'+(pushFailed?' অর্ডার জমা হয়েছে, তবে একটি নোটিফিকেশন পাঠানো যায়নি; অর্ডার ট্র্যাকিংয়ে অবস্থা দেখতে পারবেন।':''));
  }catch(err){alert('অর্ডার জমা হয়নি: '+err.message);}
  finally{button.disabled=false;button.textContent='COD অর্ডার জমা দিন';}
 }
