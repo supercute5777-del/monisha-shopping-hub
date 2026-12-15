@@ -7,8 +7,8 @@ Last updated: 2026-12-15 (Asia/Kolkata) — COD decision workflow audit
 - User communicates in Bengali and has no coding experience. ChatGPT should do the coding/backend work; user uses Android Chrome only.
 - Do substantial related work in batches. Do not send repetitive progress messages or ask for tiny tests after each change. Give one consolidated update after meaningful work.
 - Do not claim a change is complete until verified.
-- **Never modify Production or the Main branch without explicit permission.**
-- Work only on GitHub branch `feature/supabase-admin-approval` and Supabase Staging project unless explicitly authorized otherwise.
+- **Main branch development is explicitly authorized. Do not modify Production or deploy the Production Worker without separate explicit permission.**
+- Work directly on GitHub branch `main` and Supabase Staging project. Production changes require separate explicit permission.
 - Preserve existing app design/features and avoid destructive DB/schema changes.
 - COD first; online payments later. Free services first.
 - When the user says “করো”, continue the next unfinished project work from this handoff without asking them to restate it.
@@ -17,7 +17,7 @@ Last updated: 2026-12-15 (Asia/Kolkata) — COD decision workflow audit
 - App: Monisha Shopping Hub, local multi-vendor e-commerce Android-first, Bengali + English.
 - GitHub: https://github.com/supercute5777-del/monisha-shopping-hub
 - Owner: `supercute5777-del`
-- Working branch: `feature/supabase-admin-approval` (Main branch must remain untouched).
+- Current working branch: `main`. Feature branch is historical; do not continue it unless the user asks.
 - Test Worker: `monisha-shopping-hub-test`
 - Test URL: https://monisha-shopping-hub-test.supercute5777.workers.dev/
 - Production Worker: `monisha-shopping-hub` — do not alter.
@@ -29,7 +29,7 @@ Last updated: 2026-12-15 (Asia/Kolkata) — COD decision workflow audit
 - Never put secrets, service-role keys, Firebase private keys, passwords, or Turnstile secret values in this file.
 
 ## 3. Current GitHub state — verify live before continuing
-Branch: `feature/supabase-admin-approval`
+Historical branch: `feature/supabase-admin-approval`; current branch: `main`.
 
 Recent commits:
 - `0047369e148c65f12da88c7a98fb0a653271b037`: corrected customer COD order submission message so it does not falsely claim auto-confirmation or a fixed delivery fee.
@@ -148,11 +148,11 @@ Staging project `hagyetelvyadnuqtqxlr`:
 
 ## 9. Next session startup checklist (must do before asking user anything)
 1. Read this file fully.
-2. Query GitHub branch head for `feature/supabase-admin-approval`; verify Main branch unchanged.
+2. Query GitHub branch head for `main`; use Main for all ongoing code changes.
 3. Fetch latest commits and GitHub Actions runs for latest commit(s); inspect job logs if any failed.
 4. Confirm Test Worker deployment commit and whether latest commit is live.
 5. Re-check Staging Supabase schema/function signatures and Edge Function versions only as needed for the next task.
-6. Resume from **Section 8 outstanding work**, starting with COD decision execution path and push workflow. Do not repeat completed tasks.
+6. Resume from the latest outstanding work on `main`; do not repeat completed audits. Do not repeat completed tasks.
 7. After each meaningful batch, update this file with commit SHA, workflow status, Staging changes, verified results, and next steps.
 
 ## 10. User communication
@@ -436,3 +436,202 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - No real push was sent, no partner offer/order was created, no token or business record was changed by this source-code audit. The new Partner token will only be registered when a signed-in, active Delivery Partner taps the new Notification button on the Test app.
 - Main, Production Worker and Production Supabase remain untouched.
 - Next: recheck the Test Worker deployment run conclusion and latest branch head; inspect actual Manager Profile/Shop Settings and Partner UI from a signed-in browser session when available; run four-role acceptance testing with a disposable Staging order and product only. Do not mutate existing real orders or the sole Staging product.
+
+
+## 12. Main Branch takeover and current work (2026-12-15)
+- User explicitly authorized moving all completed work to Main and continuing all future app development directly on `main`.
+- PR #2 was merged successfully: https://github.com/supercute5777-del/monisha-shopping-hub/pull/2
+- Main integration commit: `546f23765972a4242c57e8fba1d6587808c4a786` (parents: previous Main `77b017f...` and feature head `8049532...`). Feature work is integrated; previous Main commits are preserved.
+- Main branch now owns ongoing development. Do not continue feature branch work unless the user specifically asks. Do not deploy Production without separate explicit deployment confirmation.
+- Main validation workflow and Test Worker deployment workflow now trigger on pushes to `main` as well as existing branches.
+- Workflow config commits: validation trigger `114fc96540aaf0f659c0c9a400534568aaf25f04`; test deploy trigger `5a36e9fe079dc15905a9ee771d217b01a6a41497`.
+- Main validation and test deployment for `5a36e9f...` both completed successfully (runs 49525805376 and 49525805489).
+- Main commit `5f0716c5ee0b1fd448a3b357198f4f6b40dc9432` fixes Admin COD display: no invented default ₹50 fee when delivery_fee is null, and no false “order confirmed” timeline fallback when there are no delivery events. Admin complaint reply upload now removes uploaded evidence files if the reply RPC fails.
+- For `5f0716c...`, validation run 49526096966 and Test Worker deploy run 49526096786 were started; verify final status before claiming deployed.
+- Latest verified work is on Main. Production Supabase and Production Worker were not changed.
+- Updated operating rule: when user says “করো”, continue the next unfinished app work directly on `main`, preserving current design and avoiding repeated manual tests. Do not ask the user to repeat project history.
+- Next work: continue review of Admin payout/finance and complaint flows, Manager profile/product edit ownership and failure handling, then delivery workflow and push flow. Make only evidence-based code fixes; run Main validation and Test Worker deployment after each meaningful batch. User has already completed prior app-level tests; request another consolidated test only if a newly changed feature genuinely needs live account interaction.
+
+
+## 13. Main branch Manager/Admin fixes (2026-12-15, latest)
+- Admin improvements on Main:
+  - 5f0716c5ee0b1fd448a3b357198f4f6b40dc9432 removed the false confirmed-order timeline fallback and stopped inventing a ₹50 delivery fee when the saved fee is null.
+  - Admin complaint reply uploads now clean up uploaded evidence files if the reply RPC fails.
+  - b7ec339022e656ebee5bacdf0ff6e8e7da3abf4c added Transaction Reference fields to current and legacy Shop payout flows; UPI/Bank Transfer cannot be submitted through the UI without a reference. Cash note remains optional.
+- Manager update audit correction: the Staging manager_update_product RPC already existed and had guarded owner/active-manager checks. An initial direct-PATCH approach was deliberately reverted to the guarded RPC; do not recreate a direct product UPDATE path.
+- Staging migration manager_profile_and_product_updates applied (version 20261215111043): permits only a user's own profiles.full_name update and only approved active Shop Manager owners to update allowed shop detail columns. It does not grant changes to shop owner or approval status.
+- Staging migration restore_guarded_manager_product_rpc applied (version 20261215111132): removed temporary direct product UPDATE policy/column grants, hardened manager_update_product with empty search_path, revoked PUBLIC/anon execution, and retained authenticated execution.
+- Verified Staging privileges: authenticated can update profiles.full_name and shops.shop_name; authenticated cannot directly update products.name; guarded manager_update_product is executable by authenticated and not anon; function search_path is empty.
+- Main frontend commit f7a53eb20cc7c6ecc1ea30ab6f03c64faa72eb61 updates Manager profile name in profiles as well as Auth user metadata and keeps product edits routed through the guarded RPC.
+- Migration SQL files on Main: supabase/migrations/202612150002_manager_profile_product_updates.sql and supabase/migrations/202612150003_restore_guarded_manager_product_rpc.sql.
+- Main commit f24d1f9b0c56f15a2c5f4abc907909f7bfafdda2 includes final frontend and migration files. Validation run 49526638286: success. Test Worker deployment run 49526638356: success. Worker deploy log confirms Test Worker updated at https://monisha-shopping-hub-test.supercute5777.workers.dev.
+- No real orders, payouts, complaints, products, or customer/shop records were created or modified by these changes. Production Supabase and Production Worker untouched.
+- Next: audit remaining Manager product image-change approval flow and Admin product review path, then complete delivery partner lifecycle and push end-to-end audit. Keep changes on Main; do not ask for user tests until a grouped acceptance pass is ready.
+
+
+## 14. Manager product image and Admin product review audit (2026-12-15)
+- Audited Main `index.html`, `admin.html`, and the Staging product-image functions and Storage policies.
+- The current product-image behavior is intentional and matches the existing migration `202612130003_manager_image_changes_no_admin_approval.sql`: an active Manager may replace images on an already-approved product in their own approved shop without sending the product back to Admin review. Product detail changes continue through the guarded manager product RPC and return the product to `pending`; Admin can then approve/reject it through `admin_review_product`.
+- Admin product review UI loads only `approval_status='pending'` products and calls the guarded `admin_review_product` RPC. The RPC verifies authenticated Admin role and only reviews pending products. Anon cannot execute either the Admin review RPC or the Manager image-update RPC; authenticated can execute them.
+- Found a cleanup gap: the Manager product upload/edit/image-replacement code attempts to delete newly uploaded files when a later DB operation fails, but Staging had no DELETE policy on `storage.objects`. The cleanup request therefore could not be authorized, leaving orphaned images.
+- Added Main migration `supabase/migrations/20261215150000_manager_product_image_cleanup_policy.sql`; applied to Staging as migration `manager_product_image_cleanup_policy` (database version `20261215111525`). It grants DELETE only for objects in the `product-images` bucket whose first path segment is the Manager's own approved shop ID, and only while that account is an active `shop_manager`. Existing INSERT/SELECT policies remain unchanged.
+- Verified the new Storage DELETE policy is present with `TO authenticated` and the ownership/active-role/approved-shop predicate. Verified Admin product review and Manager image RPC are not executable by anon and are executable by authenticated.
+- Main commit for the migration: `c1eae44f40a3bdf7cb5ac6eac00a43810e59af36`.
+- Main Validation workflow run `49527288421` completed successfully. Test Worker deploy run `49527288975` was still in progress at the time this note was written; verify its final conclusion before reporting deployment complete.
+- No image files were deleted, no products or business records were changed, and no test products/orders were created. Production Supabase and Production Worker remain untouched.
+
+
+## 15. Delivery Partner lifecycle audit (2026-12-15)
+- Audited `delivery.html`, Admin Delivery Partner review and payout UI, Staging schema, RLS policies, function definitions, and function execution privileges.
+- Confirmed the lifecycle is implemented: application submission (active customer/partner account only, duplicate application blocked), Admin approval/rejection, verified+active+approved gate for Online/offer acceptance, automatic offers for confirmed packed COD orders, atomic offer acceptance (order lock and competing offers withdrawn), assigned-order pickup and out-for-delivery transitions, customer OTP completion with failed-attempt lockout, partner COD cash declaration, Admin cash receipt verification, and payout creation/payment.
+- Confirmed delivery order access is scoped to the customer, assigned Partner, owning Shop Manager, or Admin; delivery event reads are scoped to order participants. Partner offers, payouts, and profile reads are scoped to the Partner (Admin can read partner profiles through the Admin policy).
+- Confirmed critical lifecycle RPCs are not executable by anon and are executable by authenticated. Partner OTP completion creates a payout idempotently using the unique order payout index; COD ledger is created once on transition to delivered and distinguishes partner collection from shop collection.
+- Found and fixed a real bug in `partner_set_availability('online')`: it previously inserted catch-up offers with a hard-coded ₹50 fee instead of the order's saved `delivery_fee`. New function uses the actual order fee, only offers confirmed packed COD orders with an unassigned Partner, and preserves the verified active Partner gate. No order or offer records were created or changed during this fix.
+- Added Main migration `supabase/migrations/20261215160000_fix_partner_offer_delivery_fee.sql`; applied to Staging as `fix_partner_offer_delivery_fee`. Verified function definition and privileges: anon EXECUTE=false, authenticated EXECUTE=true.
+- Main commit: `78cfb838eb4cf97a074db5b07f470419624e380b`.
+- Validation workflow run `49527595699`: success. Test Worker deployment run `49527594539`: success.
+- This is a code/schema/security audit, not a live end-to-end role test: no Partner application, offer, delivery, COD cash declaration, or payout was fabricated. Production Supabase and Production Worker remain untouched.
+
+
+## 16. Push notification and COD reconciliation audit (2026-12-15)
+- Audited the three authenticated push dispatchers and Firebase service worker: Partner assignment/offer push, customer order-status push, and Admin/Shop Manager workflow push.
+- Confirmed each dispatcher validates the caller's Supabase JWT and active profile, checks the caller's relationship to the order, reads only the corresponding queued events, claims each event before sending, and removes FCM tokens reported as UNREGISTERED. All three Staging functions have JWT verification enabled.
+- Found two reliability/navigation gaps and fixed them:
+  1. A dispatcher crash after marking an event `sending` could leave it stuck indefinitely because subsequent calls only retried pending/failed events. Each dispatcher now recovers `sending` events older than 30 minutes to `failed` before claiming new work.
+  2. Two notification payloads hard-coded the Test Worker URL. Removed those environment-specific links and hardened the service worker click handler to read the URL from either nested FCM message data or notification data, then navigate on the current origin.
+- Updated Main source files: `supabase/functions/dispatch-delivery-partner-push/index.ts`, `supabase/functions/dispatch-order-status-push/index.ts`, `supabase/functions/dispatch-order-workflow-push/index.ts`, and `firebase-messaging-sw.js`.
+- Deployed the three updated Edge Functions to Staging project `hagyetelvyadnuqtqxlr` (all ACTIVE; JWT verification remains enabled). Main Validation run `49527985796`: success. Test Worker deployment run `49527985444`: success.
+- Staging push queue snapshot at audit time: Partner push 4 sent; order-status push 10 sent; workflow push 24 sent and 1 pending. The pending event is a Shop Manager payout notification and its recipient currently has a registered token; it remains pending, so it was not falsely marked sent. It needs an authenticated Admin/Shop Manager dispatcher invocation to retry; no session was available to execute that action from this audit.
+- Staging token table currently has 4 account/device rows, one token per account in the snapshot; RLS permits only the active signed-in account to manage its own tokens. The token rows were not changed.
+- COD ledger snapshot: one Partner-collected COD entry is verified for the full due/collected/remitted amount; two older rows have legacy null collector_type but are also verified for their full amounts. Partner payout snapshot: three paid cash payouts; no pending Partner payouts at audit time.
+- No test notification, order, payout, or cash ledger record was created. No existing event was manually marked sent or retried. Production Supabase and Production Worker remain untouched.
+- Live notification receipt/click behavior still requires a real signed-in device acceptance test; code deployment and queue/database checks are not a substitute for that device-level test.
+
+
+## 17. Customer COD checkout and full order lifecycle correction (2026-12-15)
+- Audited Customer cart/checkout/order history, Manager COD order board, Admin COD order board, the `create_cod_order_with_location` RPC, both guarded decision RPCs, and the finalizer.
+- Found a critical mismatch: Customer checkout was creating orders directly as `accepted/confirmed`, setting a hard-coded ₹50 delivery fee, and therefore bypassing the intended Shop Manager + Admin two-party approval and Admin-set delivery fee workflow. Manager/Admin screens and `finalize_cod_order_decisions` were designed for `placed/pending` orders, so the checkout RPC was out of alignment.
+- Corrected Staging RPC `create_cod_order_with_location`: new orders now start as `placed`, `customer_confirmation_status='pending'`, delivery fee ₹0 pending Admin decision, and initial total equal to product subtotal. The existing stock reservation remains transactional at checkout and product price/approval/stock checks remain server-side. Function stays SECURITY DEFINER with empty search_path; anon cannot execute and authenticated can.
+- Corrected `finalize_cod_order_decisions`: when either party cancels or product/shop revalidation fails, reserved product stock is restored once within the same transaction. The finalizer is not executable by anon or authenticated directly; it remains called through guarded decision RPCs. When both parties approve and Admin has set the delivery fee, the order is confirmed without a second stock decrement.
+- Updated Customer cart to stop displaying a fixed ₹50 delivery charge or a false final COD total. Customer order history, Manager order board, and Admin order board now label the delivery fee as “Admin নির্ধারণ করবেন” while the Admin decision is pending. Customer/Manager views show the correct delivery method; Manager order status now labels `placed` as a new order.
+- Added Main migration `supabase/migrations/202612150004_correct_cod_checkout_two_party_flow.sql`; applied successfully to Staging as `correct_cod_checkout_two_party_flow` (recorded migration version `20261215112251`).
+- Staging verification: new-order RPC contains `placed`, pending confirmation, zero initial delivery fee, subtotal initial total; anon EXECUTE=false and authenticated EXECUTE=true. Finalizer contains stock restoration in both cancellation branches; anon/authenticated direct EXECUTE=false. Existing Staging orders and COD ledger were only read; no order, product stock, or financial record was modified by the audit.
+- Main source commits for this batch: migration `90cc1aa333571d5c7ab9ed936e8ae6d3bbcf9da6`; customer/manager UI `065c478d3feae91fb57e06e1f5c4ec887c673e6d`; Admin UI `4924fe38c43309af311152f21f6dbf5326c60d24`.
+- Final Main Validation run `49528888270`: success. Final Test Worker deployment run `49528888199`: success; the latest Main build is deployed to the Test Worker.
+- No live checkout/approval/cancellation was fabricated. Production Supabase and Production Worker remain untouched.
+
+
+## 18. User correction: immediate COD confirmation is intended (2026-12-15)
+- User explicitly corrected the prior audit conclusion: immediate order confirmation directly from Customer Checkout is the intended behavior and must be preserved. The earlier recommendation to make new orders `placed/pending` for two-party approval was an incorrect assistant assumption and has been reversed.
+- Restored `create_cod_order_with_location` on Staging and Main to create an immediately accepted/confirmed COD order, with COD payment still pending, the existing ₹50 delivery fee and subtotal+₹50 total. The return payload reports `status='accepted'` and `delivery_fee=50`. Existing server-side price/stock checks and atomic stock decrement at checkout are preserved.
+- Restored Customer cart display to ₹50 delivery fee and the correct total; restored Customer/Manager order fee display and Admin COD total label. Manager delivery method and accurate order status labels remain.
+- Forward corrective migrations added on Main and applied to Staging:
+  - `202612150005_restore_immediate_cod_confirmation.sql`
+  - `202612150006_keep_cod_payment_pending.sql`
+  - `202612150007_restore_customer_order_confirmation_status.sql`
+- Verified final Staging RPC: order_status `accepted`, payment_method `cod`, payment_status `pending`, delivery_fee ₹50, total subtotal+₹50, customer_confirmation_status `confirmed`; anon EXECUTE=false, authenticated EXECUTE=true.
+- The earlier two-party checkout migration remains in migration history but is superseded by the corrective forward migrations above. Do not reapply it or treat its intended behavior as the project requirement.
+- The stock-restoration addition in the COD finalizer remains present for guarded cancellation/revalidation paths; do not remove without a separate lifecycle audit. No live order or inventory was changed.
+
+
+## 19. Product image approval and complaint evidence access (2026-12-15)
+- Corrected a real workflow mismatch: Manager's approved-product image editor previously called `msh_manager_change_approved_product_images` and immediately changed public images without Admin review, despite the requested separate Admin product review workflow.
+- Added Staging/Main migration `20261215170000_product_image_admin_approval_and_complaint_photo_access.sql` (Staging applied as `product_image_admin_approval_and_complaint_photo_access`):
+  - Added private-RLS `product_image_change_requests` table, with one pending request per product.
+  - Added `manager_request_product_image_change`: validates active Shop Manager, ownership of approved shop/product, 1-5 uploaded image URLs scoped to that shop, and verifies Storage objects exist.
+  - Added Admin-only `admin_list_product_image_change_requests` and `admin_review_product_image_change`. Approval atomically replaces product images; rejection preserves current images.
+  - Removed the obsolete direct image-change RPC so managers cannot bypass Admin review.
+  - New request records are not directly selectable by anon/authenticated; access is through guarded RPCs. RLS enabled; anon EXECUTE denied; authenticated EXECUTE granted with role/ownership checks.
+- Updated Manager image UI: now submits an Admin approval request and clearly tells Manager that Customer Catalogue continues showing old images until approval.
+- Updated Admin Product tab: separate Product Image Change Approval queue shows old/new images, product/shop/manager context, and approve/reject actions. It loads at Admin sign-in and refresh.
+- Complaint image visibility: added a narrowly scoped SECURITY DEFINER predicate and Storage SELECT policy so a complaint's own Customer/Shop Manager/Delivery Partner can view images attached to that complaint's message thread, including Admin reply photos. Existing owner/Admin read policy remains. The helper checks `auth.uid()`, complaint ownership, participant role and exact message image path; anon EXECUTE denied.
+- Follow-up migration `20261215171000_secure_complaint_evidence_participant_access.sql` applied to Staging.
+- Verified Staging: request table exists with RLS enabled; Manager request/Admin list/Admin review/helper functions all have empty search_path; anon EXECUTE=false and authenticated EXECUTE=true; obsolete direct image RPC is removed; no pending image requests existed at audit time; public guest catalogue view filters both product and shop to `approval_status='approved'`.
+- Complaint backend and UI already supported Customer/Manager submissions, Admin review/replies, threaded messages and up to 3 JPG/PNG/WebP photos (5 MB each). This batch corrected participant photo read access and clarified Admin complaint scope to include Customer, Manager and Delivery Partner.
+- No product image request, complaint, product, order or other business record was fabricated. No live account/device acceptance test was possible without user sessions.
+
+
+## 20. Admin policy access, multi-device sessions and two-attempt lockout (2026-12-15)
+- Added a discreet “Admin Login” link at the very bottom of the shared role-policy renderer, after the policy body/footer. This applies to Customer, Shop Manager and Delivery Partner policy pages; it is not shown in the Customer Account menu.
+- Admin dashboard Supabase client now persists its own isolated session key and enables token refresh. Logout explicitly uses `scope: 'local'`, so signing out from one device does not revoke other devices.
+- Added private schema table `private.admin_login_attempts` and three server-only RPCs: `msh_admin_login_check`, `msh_admin_login_fail`, and `msh_admin_login_success`. The table is not exposed to anon/authenticated; only service_role can execute the RPCs. The SQL lockout sequence was tested transactionally: first failure no lock, second failure creates approximately 1-hour lock, lock check returns remaining seconds, and success clears the attempt row.
+- Added `admin-login` Supabase Edge Function (verify_jwt=false by design for the login entry point). It accepts only the configured Admin email, verifies the password through Supabase Auth, checks `is_admin()` with the resulting access token before returning a session, and never logs or persists the password. Lockout key is SHA-256 of normalized Admin email + request IP. This scopes the one-hour block to the source network and avoids allowing an arbitrary remote IP to lock out all Admin devices.
+- Updated `admin.html` to authenticate through the Edge Function and establish the returned independent session. Current-device logout is local only.
+- Main migration file: `supabase/migrations/20261215180000_admin_login_two_attempt_lockout.sql`; applied to Staging as `admin_login_two_attempt_lockout`.
+- Edge Function source is versioned at `supabase/functions/admin-login/index.ts`; Staging deployment active at version 2.
+- Verified Staging SQL privileges: anon/authenticated cannot execute the lockout RPCs or access the private schema/table; service_role can execute the RPCs. Transactional SQL behavior test passed. Main Validation and Test Worker deployment for commit `69e9fe34d48ff93e33246efbbfb7937d6d5456d9` both completed successfully.
+- Live Admin password entry and multi-device acceptance test have not been performed. Production Supabase and Production Worker remain untouched; these changes are in Main and Staging/Test only.
+
+
+## 21. Admin sign out all devices (2026-12-15)
+- Added a separate red “সব ডিভাইস থেকে লগআউট” control to the Admin dashboard, alongside the existing current-device-only logout.
+- The all-device control requires browser confirmation and calls Supabase JS Auth `signOut({scope:'global'})`. The existing local logout remains `signOut({scope:'local'})` and is unchanged.
+- Supabase Auth documentation confirms global scope revokes all refresh sessions; already-issued access JWTs remain usable until expiry, so the UI reports this limitation (normally up to the configured JWT lifetime, commonly 1 hour).
+- No real Admin session was globally revoked during verification. UI/source checks confirm both controls and the confirmation guard exist.
+- Main commit: `2fb35aba7a4a31c1e89a74104619429df03e09c0`. GitHub Actions validation and Test Worker deployment were triggered; final run status must be checked separately.
+- Production Supabase and Production Worker remain untouched.
+
+
+## 22. Email OTP confirmation for Admin global logout (2026-12-15)
+- Replaced the immediate all-device logout action with a two-step email reauthentication flow in `admin.html`: click global logout -> call `client.auth.reauthenticate()` -> enter email OTP -> call `verifyOtp({ email, token, type: 'reauthentication' })` -> only after successful verification call `signOut({ scope: 'global' })`.
+- Added OTP entry UI, numeric OTP validation, cancel control, loading/error states and explicit explanation. Current-device logout remains local and does not require OTP.
+- Source code check confirms the global signOut call is sequenced after successful reauthentication OTP verification; local signOut remains unchanged.
+- Important security boundary: this protects the Admin dashboard's normal global-logout flow. Supabase's Auth global logout endpoint itself is still a public authenticated Auth API; a person holding a valid Admin access token could potentially invoke that endpoint directly, bypassing this UI. Therefore this UI flow alone must not be represented as a hard server-side prohibition. A server-mediated, OTP-verified global logout endpoint and assessment of direct Auth API bypass are still required for stronger enforcement.
+- Supabase reauthentication email template must be configured to display `{{ .Token }}` (not only a confirmation link) for a readable numeric OTP. No Auth email-template configuration was changed here.
+- Main source commits: `9361d07951b6b00784598d9f9f586a762e370747` (OTP flow), `4ed089d542f95b706379dc6c8d7374973d3ea0fa` (digit validation fix). No real OTP was requested or tested; no Admin sessions were revoked.
+- Production Supabase and Production Worker remain untouched.
+
+
+## 23. Chat transfer and current state (2026-12-15, Asia/Kolkata)
+- This chat continues the existing Monisha Shopping Hub project; do not restart or ask the user to repeat prior work.
+- Current development branch is `main`, following the user's explicit Main takeover authorization recorded in the preceding section. Continue on Main. Do not deploy to Production without separate explicit confirmation.
+- Active Staging Supabase project: `hagyetelvyadnuqtqxlr` (ACTIVE_HEALTHY). Production Supabase: `ssmmwvzmrxmpvteamhgo` (ACTIVE_HEALTHY). Production database and Production Worker remain untouched.
+- Test Worker URL: https://monisha-shopping-hub-test.supercute5777.workers.dev/
+- Latest confirmed successful Main validation and Test Worker deployment before this chat's source edits: commit `19543e970436833b0ce16761a18386d4caa1b273`; runs 49526174054 (Validate app files, success) and 49526173966 (Test Worker deploy, success).
+- Current chat source commits on Main:
+  - `e8c36ab1466b66e530736638b455617e86f1a3e0`: remove Admin Login from Customer Home header; Admin link remains at the bottom of the role-policy page.
+  - `8db1e83488f5ecf1d0ac04e124612df19234fe29`: add migration file `supabase/migrations/20261215124500_complaint_evidence_owner_delete.sql`.
+  - `f3f68257343cb49d586a796c6cebe89d3748a2b0`: cleanup uploaded complaint evidence when customer/manager complaint upload or reply RPC fails.
+- The Staging migration `complaint_evidence_owner_delete` was successfully applied. It permits an authenticated user to delete only objects in the `complaint-evidence` bucket whose first path folder equals that user's auth UID. Verified the policy is present in Staging.
+- Frontend cleanup now covers partial multi-image upload failure and failed complaint submit/reply RPCs for Customer and Shop Manager. Existing Admin reply cleanup remains in place.
+- Supabase Staging schema contains complaint threads/messages, customer/manager/admin complaint RPCs, order push queues, partner push events, COD ledger, and shop payout tables. The complaint RPC inventory includes `admin_list_complaints`, `admin_reply_to_complaint`, `admin_review_complaint`, `customer_list_own_complaints`, `customer_reply_to_complaint`, `customer_submit_complaint`, `manager_list_own_complaints`, `manager_reply_to_complaint`, and `manager_submit_complaint`.
+- User's latest instruction supersedes older global-logout notes above: remove the all-devices/global logout feature entirely because the user does not want an OTP/manual process for it. Current `admin.html` has only current-device logout via `signOut({scope:'local'})`; no global logout or reauthentication OTP UI should be reintroduced. Previous sections describing global logout and its OTP flow are historical and superseded.
+- Current Admin Login UI requirement: no Admin Login link in Customer Home header or Account page; keep the small Admin Login link only at the bottom of the relevant role-policy page.
+- Latest Staging aggregate snapshot during this audit: 3 delivered orders, 1 processing order, 4 partner push events marked sent, and 1 shop payout marked paid. No order, payout, token, or customer/partner business record was modified by this audit.
+- Staging logs show two historical `claim_approved_shop_for_verified_user` failures on 2026-12-15 at 10:02 UTC with SQLSTATE P0002: no approved application matched the verified email. This is a legitimate eligibility mismatch response (no approved application for that email), not a schema failure; the Edge Function maps P0002 to HTTP 404. Do not change the claim workflow to bypass the approved-email check.
+- Staging HTTP error counts over the last 24h included 403/401/400 responses and two 500s; the two 500s above were the P0002 claim errors surfaced through a direct RPC call. A separate logged `resolution_note` missing-column error came from an ad-hoc management query, not the app runtime.
+- Workflows have not yet been confirmed for commits `e8c36ab`/`f3f6825`; do not claim these changes are deployed to the Test Worker until a successful validation and deployment run is observed. Trigger or verify both workflows, then inspect the Test Worker. No Production deployment.
+- User preference: finish source/backend work in a coherent batch before asking for a single consolidated app test. Avoid repetitive tiny progress updates or asking the user to paste SQL/code.
+
+
+## 24. Post-transfer validation and Test deployment (2026-12-15)
+- The workflow uncertainty noted in section 23 is now resolved for the source state recorded by handoff commit `3305f11d1ef93d01754862caeb22eec6eae4894f`.
+- GitHub Actions validation run `49542987356` (Validate app files, run 634) completed successfully. The inline JavaScript validation and Wrangler configuration validation steps both succeeded.
+- GitHub Actions Test Worker deployment run `49542987381` (Deploy Monisha Shopping Hub test Worker, run 560) completed successfully. The asset preparation and `wrangler deploy` steps both succeeded.
+- Current Main source checks: Customer Home has exactly one Admin Login link, in the role-policy footer; the top/header Admin Login entry is absent. Customer/Manager complaint cleanup helper is present with seven call sites. Admin uses local-only logout; there is no global logout scope or reauthentication OTP UI.
+- Staging Storage policy `complaint_evidence_owner_delete` was re-queried after deployment and remains present, scoped to authenticated users deleting only their own `complaint-evidence` UID folder.
+- Staging migration history confirms `complaint_evidence_owner_delete` is recorded as applied (migration version `20261215124243`).
+- The Test Worker deployment action succeeded, but an independent direct HTTP fetch of the Test Worker could not be completed from the current runtime due to DNS/network resolution failure. Do not claim browser-level smoke verification has been completed. The user should perform one consolidated real-device check when the remaining source/backend review is finished.
+- Production Supabase and Production Worker remain untouched.
+
+
+## 25. Additional Staging order/notification/complaint audit (2026-12-15)
+- Read-only audit found 4 Staging orders: 3 are delivered and paid COD; 1 older order remains `processing`, COD payment pending, Admin decision `confirm`, customer confirmation `pending`. It was created 2026-12-14 and updated 2026-12-15. Do not auto-deliver, cancel, or alter it; determine whether it is an intentional test record or a genuine order before any state change.
+- Workflow push events: 10 customer order-status events sent; 4 delivery-partner events sent; 24 workflow events sent; 1 workflow event remains pending. All events for the latest delivered order, including new-order, packed, partner-assigned, picked-up, out-for-delivery and delivered notifications, are marked sent.
+- The one pending workflow event is a `shop_payout_paid_...` notification to an active Shop Manager with one registered push device. The event remains pending with zero attempts; no dispatch-function request was logged after the event was created. The frontend already contains a dispatcher call after the Admin payout-paid RPC, but this particular event was not dispatched. Do not mark it sent manually or fabricate a notification. Revisit dispatch retry behavior in the Admin UI so pending payout-paid notifications can be retried safely.
+- Complaint status snapshot: 2 resolved, 1 open, 1 awaiting_response. Complaint RPCs exist for Admin, Customer and Manager, including image-path reply support. No complaint records were changed in this audit.
+- A prior ad-hoc query against `complaint_responses.resolution_note` failed because that column does not exist; this was not an app query. Use the actual current table schema before writing future audit SQL.
+- No order status, payment, payout, notification event, customer, shop, or delivery-partner record was modified during this audit.
+
+
+## 26. Admin payout notification retry, checkout role guard, and Manager workspace restoration (2026-12-15)
+- Admin payout notification dispatch now returns actionable errors instead of silently swallowing missing-session, HTTP, Edge Function, or failed-delivery responses. The Admin payout-paid flow still preserves the successful payout result and refreshes the payout list even if notification dispatch fails.
+- Paid shop payout rows now expose a scoped “পেমেন্ট নোটিফিকেশন পুনরায় পাঠান” action. It invokes the existing authenticated `dispatch-order-workflow-push` function for that order only; it does not change payout status or mark events sent manually. If no pending/failed event exists, the UI reports that no retryable notification remains.
+- Checkout frontend now blocks `delivery_partner_customer_mode` from attempting COD order submission and clearly asks the user to sign in with a separate active Customer account. This matches the Staging `create_cod_order_with_location` SECURITY DEFINER role check, which requires an active `customer` profile. The backend role restriction was intentionally not weakened.
+- The active final `render` override previously replaced the newer sectioned Manager workspace with an older single-page Manager dashboard. The renderer now routes authenticated Shop Manager sessions directly to `mshRenderManagerWorkspace()`, preserving the newer navigation sections: Overview, Profile, Shop, Products, Orders, Earnings, Payments, Complaints and Settings.
+- The Manager “Shop” section is now a shop-profile editor and product count view, while Pending/Approved product lists remain in the Products section. This removes duplicate `managerPendingProducts` / `managerApprovedProducts` element IDs and uses the existing manager-owned approved-shop RLS policy for shop profile updates.
+- Staging schema/RLS audit confirmed the `shops` table has the fields used by the profile editor and that the Manager UPDATE policy is restricted to the active `shop_manager` who owns an approved shop. No shop profile was changed.
+- The single older Staging order remains unchanged: it is still `processing`, with Admin decision `confirm`, shop availability decision unset, customer confirmation `pending`, and no delivery timeline events. Manager UI exposes the shop availability decision controls for this state. Do not mutate it until the user identifies whether it is a test order or a genuine order.
+- GitHub Actions validation run `49544457557` and Test Worker deployment run `49544457402`, for source commit `2a7988e42c5d8636b63fb66e99a81d3f5ecee835`, both completed successfully. Inline JavaScript and Wrangler configuration checks passed; Test Worker deploy step succeeded.
+- No Production Worker or Production Supabase project was changed. The successful deployment is not equivalent to a real-device browser smoke test; no Admin/Manager session is available in this environment to click through the protected UI or deliver the pending push event.
+- No Staging order status, payment, payout, complaint, profile, or notification event was changed during this work.

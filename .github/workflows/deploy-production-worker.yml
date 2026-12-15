@@ -1,6 +1,9 @@
 name: Deploy Monisha Shopping Hub Production Worker
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       confirm_production:
@@ -13,7 +16,7 @@ permissions:
 
 jobs:
   deploy-production:
-    if: ${{ inputs.confirm_production == 'DEPLOY' }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_production == 'DEPLOY' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out selected branch
@@ -24,8 +27,30 @@ jobs:
         with:
           node-version: 22
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate app before production deployment
+        run: python scripts/validate_html_scripts.py
+
       - name: Deploy isolated Production Worker
         run: npx wrangler@4 deploy --config production/wrangler.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke-test deployed Production pages
+        run: |
+          set -e
+          BASE_URL="https://monisha-shopping-hub-production.supercute5777.workers.dev"
+          for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js; do
+            echo "Checking $path"
+            status=$(curl --location --silent --show-error --retry 5 --retry-delay 2 -o /tmp/msh-response -w "%{http_code}" "$BASE_URL$path")
+            echo "$path returned HTTP $status"
+            test "$status" = "200"
+            test -s /tmp/msh-response
+          done
+          curl --location --fail --silent --show-error "$BASE_URL/" -o /tmp/msh-index
+          grep -q "ssmmwvzmrxmpvteamhgo.supabase.co" /tmp/msh-index
+          echo "Production static routes and Production Supabase configuration verified."
