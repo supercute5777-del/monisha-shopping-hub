@@ -48,6 +48,8 @@ jobs:
           cp delivery.html public/delivery.html
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
           cp manifest.json public/manifest.json
+          mkdir -p public/.well-known
+          cp .well-known/assetlinks.json public/.well-known/assetlinks.json
           mkdir -p public/icons
           cp icons/*.svg public/icons/
           rsvg-convert -w 192 -h 192 icons/icon-192.svg -o public/icons/icon-192.png
