@@ -580,3 +580,25 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Supabase reauthentication email template must be configured to display `{{ .Token }}` (not only a confirmation link) for a readable numeric OTP. No Auth email-template configuration was changed here.
 - Main source commits: `9361d07951b6b00784598d9f9f586a762e370747` (OTP flow), `4ed089d542f95b706379dc6c8d7374973d3ea0fa` (digit validation fix). No real OTP was requested or tested; no Admin sessions were revoked.
 - Production Supabase and Production Worker remain untouched.
+
+
+## 23. Chat transfer and current state (2026-12-15, Asia/Kolkata)
+- This chat continues the existing Monisha Shopping Hub project; do not restart or ask the user to repeat prior work.
+- Current development branch is `main`, following the user's explicit Main takeover authorization recorded in the preceding section. Continue on Main. Do not deploy to Production without separate explicit confirmation.
+- Active Staging Supabase project: `hagyetelvyadnuqtqxlr` (ACTIVE_HEALTHY). Production Supabase: `ssmmwvzmrxmpvteamhgo` (ACTIVE_HEALTHY). Production database and Production Worker remain untouched.
+- Test Worker URL: https://monisha-shopping-hub-test.supercute5777.workers.dev/
+- Latest confirmed successful Main validation and Test Worker deployment before this chat's source edits: commit `19543e970436833b0ce16761a18386d4caa1b273`; runs 49526174054 (Validate app files, success) and 49526173966 (Test Worker deploy, success).
+- Current chat source commits on Main:
+  - `e8c36ab1466b66e530736638b455617e86f1a3e0`: remove Admin Login from Customer Home header; Admin link remains at the bottom of the role-policy page.
+  - `8db1e83488f5ecf1d0ac04e124612df19234fe29`: add migration file `supabase/migrations/20261215124500_complaint_evidence_owner_delete.sql`.
+  - `f3f68257343cb49d586a796c6cebe89d3748a2b0`: cleanup uploaded complaint evidence when customer/manager complaint upload or reply RPC fails.
+- The Staging migration `complaint_evidence_owner_delete` was successfully applied. It permits an authenticated user to delete only objects in the `complaint-evidence` bucket whose first path folder equals that user's auth UID. Verified the policy is present in Staging.
+- Frontend cleanup now covers partial multi-image upload failure and failed complaint submit/reply RPCs for Customer and Shop Manager. Existing Admin reply cleanup remains in place.
+- Supabase Staging schema contains complaint threads/messages, customer/manager/admin complaint RPCs, order push queues, partner push events, COD ledger, and shop payout tables. The complaint RPC inventory includes `admin_list_complaints`, `admin_reply_to_complaint`, `admin_review_complaint`, `customer_list_own_complaints`, `customer_reply_to_complaint`, `customer_submit_complaint`, `manager_list_own_complaints`, `manager_reply_to_complaint`, and `manager_submit_complaint`.
+- User's latest instruction supersedes older global-logout notes above: remove the all-devices/global logout feature entirely because the user does not want an OTP/manual process for it. Current `admin.html` has only current-device logout via `signOut({scope:'local'})`; no global logout or reauthentication OTP UI should be reintroduced. Previous sections describing global logout and its OTP flow are historical and superseded.
+- Current Admin Login UI requirement: no Admin Login link in Customer Home header or Account page; keep the small Admin Login link only at the bottom of the relevant role-policy page.
+- Latest Staging aggregate snapshot during this audit: 3 delivered orders, 1 processing order, 4 partner push events marked sent, and 1 shop payout marked paid. No order, payout, token, or customer/partner business record was modified by this audit.
+- Staging logs show two historical `claim_approved_shop_for_verified_user` failures on 2026-12-15 at 10:02 UTC with SQLSTATE P0002: no approved application matched the verified email. This is a legitimate eligibility mismatch response (no approved application for that email), not a schema failure; the Edge Function maps P0002 to HTTP 404. Do not change the claim workflow to bypass the approved-email check.
+- Staging HTTP error counts over the last 24h included 403/401/400 responses and two 500s; the two 500s above were the P0002 claim errors surfaced through a direct RPC call. A separate logged `resolution_note` missing-column error came from an ad-hoc management query, not the app runtime.
+- Workflows have not yet been confirmed for commits `e8c36ab`/`f3f6825`; do not claim these changes are deployed to the Test Worker until a successful validation and deployment run is observed. Trigger or verify both workflows, then inspect the Test Worker. No Production deployment.
+- User preference: finish source/backend work in a coherent batch before asking for a single consolidated app test. Avoid repetitive tiny progress updates or asking the user to paste SQL/code.
