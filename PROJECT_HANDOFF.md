@@ -561,3 +561,12 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Edge Function source is versioned at `supabase/functions/admin-login/index.ts`; Staging deployment active at version 2.
 - Verified Staging SQL privileges: anon/authenticated cannot execute the lockout RPCs or access the private schema/table; service_role can execute the RPCs. Transactional SQL behavior test passed. Main Validation and Test Worker deployment for commit `69e9fe34d48ff93e33246efbbfb7937d6d5456d9` both completed successfully.
 - Live Admin password entry and multi-device acceptance test have not been performed. Production Supabase and Production Worker remain untouched; these changes are in Main and Staging/Test only.
+
+
+## 21. Admin sign out all devices (2026-12-15)
+- Added a separate red “সব ডিভাইস থেকে লগআউট” control to the Admin dashboard, alongside the existing current-device-only logout.
+- The all-device control requires browser confirmation and calls Supabase JS Auth `signOut({scope:'global'})`. The existing local logout remains `signOut({scope:'local'})` and is unchanged.
+- Supabase Auth documentation confirms global scope revokes all refresh sessions; already-issued access JWTs remain usable until expiry, so the UI reports this limitation (normally up to the configured JWT lifetime, commonly 1 hour).
+- No real Admin session was globally revoked during verification. UI/source checks confirm both controls and the confirmation guard exist.
+- Main commit: `2fb35aba7a4a31c1e89a74104619429df03e09c0`. GitHub Actions validation and Test Worker deployment were triggered; final run status must be checked separately.
+- Production Supabase and Production Worker remain untouched.
