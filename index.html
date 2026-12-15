@@ -465,7 +465,7 @@ async function mshEnablePushNotifications(){
   mshAttachForegroundPushListener();
   const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
   if(!token)throw new Error("Firebase Push Token পাওয়া যায়নি।");
-  await mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=fcm_token",{
+  await mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token",{
    method:"POST",
    headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
    body:JSON.stringify({customer_id:customerUser.id,fcm_token:token,device_label:(navigator.userAgent||"Android browser").slice(0,180),updated_at:new Date().toISOString()})
@@ -1468,7 +1468,7 @@ async function mshManagerEnablePushNotifications(){
   if(typeof messaging.isSupported==='function'&&!await messaging.isSupported())throw new Error('এই ডিভাইসে Firebase Web Push সমর্থিত নয়।');
   const token=await messaging.getToken({vapidKey:MSH_FIREBASE_VAPID_KEY,serviceWorkerRegistration:registration});
   if(!token)throw new Error('Firebase Push Token পাওয়া যায়নি।');
-  const response=await fetch(MSH_SUPABASE_URL+'/rest/v1/customer_push_tokens?on_conflict=fcm_token',{
+  const response=await fetch(MSH_SUPABASE_URL+'/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token',{
    method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
    body:JSON.stringify({customer_id:mshManagerSession.user.id,fcm_token:token,device_label:('Shop Manager · '+(navigator.userAgent||'Browser')).slice(0,180),updated_at:new Date().toISOString()})
   });
