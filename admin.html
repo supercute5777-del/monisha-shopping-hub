@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5b3cc4">
+<title>Monisha Shopping Hub — Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js" defer></script>
+<style>
+:root{--p:#5b3cc4;--ink:#201b2e;--muted:#716b7d;--bg:#f6f4fb;--line:#e9e4f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,'Noto Sans Bengali',sans-serif}
+main{max-width:760px;margin:auto;padding:18px 14px 48px}.head{background:linear-gradient(135deg,#5134b5,#8568e8);color:white;padding:20px;border-radius:18px}
+h1{font-size:21px;margin:0}.sub{opacity:.9;font-size:13px;margin-top:5px}
+.panel,.application{background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;margin:13px 0}
+input,button,textarea{font:inherit}input{width:100%;padding:12px;border:1px solid #ddd6eb;border-radius:10px;margin:6px 0 12px}
+button{border:0;border-radius:10px;padding:10px 13px;background:var(--p);color:white;font-weight:650}button.secondary{background:#fff;color:var(--p);border:1px solid #d8cef6}button.danger{background:#a52d3a}button:disabled{opacity:.55}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.muted{color:var(--muted);font-size:13px}.status{background:#f0ebfb;border-radius:9px;padding:10px;margin:10px 0;font-size:13px;white-space:pre-wrap}
+.hidden{display:none}.tag{font-size:12px;padding:4px 8px;border-radius:99px;background:#fff2d9;color:#895900}
+label{font-weight:650;font-size:14px}
+
+/* Premium compact visual system */
+:root{--p:#5636b5;--ink:#211b30;--muted:#777184;--bg:#f7f6fa;--line:#e9e5f0;--surface:#fff;--accent:#eee9fb}
+body{font-size:14px;line-height:1.48;letter-spacing:.005em;background:var(--bg);color:var(--ink)}
+h1{font-size:clamp(19px,4.8vw,23px);line-height:1.25}
+h2{font-size:17px;line-height:1.3;margin:16px 0 9px}
+h3{font-size:15px;line-height:1.35;margin:12px 0 8px}
+p{margin:7px 0}
+button{font-size:13px;min-height:36px;padding:8px 12px;border-radius:10px;box-shadow:0 1px 2px #24134a12}
+input,select,textarea{font-size:14px;min-height:42px;padding:9px 11px;border-radius:9px}
+.panel,.card,.shop,.tile{border-color:var(--line);border-radius:13px;box-shadow:0 2px 10px #24134a08}
+.panel{padding:12px;margin:9px 0}
+.card,.shop{padding:11px}
+.muted,.notice{font-size:12px}
+.notice,.statusline{border-radius:9px;padding:9px 10px}
+.section{font-size:16px;margin:17px 0 9px}
+.row{gap:7px}
+.tag{font-size:10px;padding:4px 7px}
+.grid,.tiles{gap:9px}
+.navin{padding-top:6px}
+.nav button{font-size:10px}
+.top,.head{padding:16px 14px;border-radius:0 0 18px 18px}
+.content,main{padding-left:13px;padding-right:13px}
+@media(min-width:600px){.panel{padding:15px}.content,main{padding-left:18px;padding-right:18px}}
+
+
+/* Premium compact refinement — consistent across customer, admin and delivery */
+:root{--p:#5636bd;--ink:#211b30;--muted:#756f82;--bg:#f7f6fb;--line:#e9e5f1;--surface:#fff;--soft:#f1edfa;--shadow:0 5px 18px rgba(38,24,82,.055)}
+body{background:var(--bg);color:var(--ink);font-size:14px;line-height:1.48;letter-spacing:.005em;-webkit-font-smoothing:antialiased}
+h1{font-size:clamp(19px,4vw,23px);letter-spacing:-.025em}h2,.section{font-size:16px;letter-spacing:-.015em}
+p{line-height:1.55}
+.panel,.application,.card,.shop,.tile{border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+button{min-height:38px;padding:9px 13px;border-radius:10px;font-size:13px;font-weight:650;letter-spacing:.005em;box-shadow:0 2px 5px rgba(54,34,115,.08);transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+button:active{transform:scale(.985)}button.secondary,button.alt,.outline{box-shadow:none}
+input,select,textarea{min-height:42px!important;padding:10px 12px!important;border-radius:10px!important;font-size:13px!important;border-color:#e2dced!important;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(86,54,189,.14)!important;border-color:var(--p)!important}
+label{font-size:13px;font-weight:650}
+.muted,.sub{font-size:12px;line-height:1.5}
+.tag,.chip{font-size:11px;font-weight:650}
+.head,.top{box-shadow:0 8px 24px rgba(54,34,115,.12)}
+@media(max-width:480px){main{padding:12px 11px 32px}.content{padding:12px}.top{padding:17px 14px 15px}.head{padding:17px;border-radius:0 0 18px 18px}.panel,.application,.card,.shop{padding:12px;margin:9px 0}.tiles,.grid{gap:9px}.tile{padding:12px;min-height:82px}.section{margin:17px 0 9px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Admin workspace refinement: compact navigation, clearer status and responsive cards */
+#dashboard>nav{display:flex;flex-wrap:wrap;gap:7px!important;align-items:center;position:sticky;top:0;z-index:5;padding:9px;background:rgba(247,246,251,.94);backdrop-filter:blur(12px);border:1px solid #e9e5f1;border-radius:13px}
+#dashboard>nav button{flex:1 1 135px;min-height:38px;padding:8px 10px;font-size:12px;white-space:normal}
+#dashboard>nav button[aria-current="page"]{background:#5636bd!important;color:#fff!important;border-color:#5636bd!important}
+.application,.panel,.card{transition:box-shadow .16s ease,border-color .16s ease}
+.application:focus-within,.panel:focus-within{border-color:#c9bbed}
+#applications,#reviewedApplications,#approvedShops,#products,#deliveryPartners,#codOrders,#partnerPayouts,#codRemittances,#adminComplaints{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;align-items:start}
+#applications>.application,#reviewedApplications>.application,#approvedShops>.application,#products>.application,#deliveryPartners>.application,#codOrders>.application,#partnerPayouts>.application,#codRemittances>.application,#adminComplaints>.application{margin:0;min-width:0}
+@media(max-width:520px){#dashboard>nav{position:static;padding:7px}#dashboard>nav button{flex:1 1 calc(50% - 7px);font-size:11px;padding:8px 6px}}
+</style>
+<style id="msh-modern-design-2026">
+:root{--p:#4658d8;--ink:#172238;--muted:#69758a;--bg:#f3f6fb;--line:#e3e9f3;--surface:#fff;--accent:#e9edff;--msh-teal:#10a99a;--msh-navy:#111d35;--shadow:0 8px 26px rgba(25,42,78,.065);color-scheme:light}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 8% 0%,rgba(79,105,220,.075),transparent 32%),radial-gradient(ellipse at 95% 18%,rgba(16,169,154,.055),transparent 28%),var(--bg)!important;color:var(--ink)!important}
+.top,.head{background:linear-gradient(118deg,#14213d 0%,#3048a8 58%,#087f89 125%)!important;color:#fff!important;box-shadow:0 14px 34px rgba(25,48,102,.18)!important}
+.brand,h1,h2,h3,.section{letter-spacing:-.025em}
+.panel,.application,.card,.shop,.tile,.account-tile,.stat{background:rgba(255,255,255,.94)!important;border:1px solid var(--line)!important;border-radius:17px!important;box-shadow:var(--shadow)!important}
+button{background:linear-gradient(120deg,#4658d8,#3446b4)!important;color:#fff!important;border:1px solid transparent!important;border-radius:11px!important;box-shadow:0 4px 12px rgba(65,83,201,.16)!important;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease!important}
+button:hover{filter:brightness(1.045);box-shadow:0 7px 17px rgba(65,83,201,.2)!important}
+button:active{transform:translateY(1px) scale(.99)!important}
+button.secondary,button.alt,button.outline,.outline{background:#fff!important;color:#4052c2!important;border:1px solid #d8e0f4!important;box-shadow:none!important}
+button.danger{background:linear-gradient(120deg,#d94b61,#b72e49)!important;color:#fff!important}
+input,select,textarea,.search{background:#fff!important;color:var(--ink)!important;border:1px solid #dce4f0!important;border-radius:11px!important;box-shadow:inset 0 1px 2px rgba(24,42,75,.025)}
+input:focus,select:focus,textarea:focus{outline:3px solid rgba(70,88,216,.13)!important;border-color:#7182e5!important}
+.price,.stat strong{color:#4054cb!important}
+.chip,.tag,.status,.notice,.statusline{background:#eaf0ff!important;color:#354cae!important;border:1px solid #dce5ff}
+.tile{transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.tile:active,.card:active{transform:scale(.993)}
+.pic{background:linear-gradient(135deg,#e5eaff,#e0f5f2)!important}
+.product-photo{background:#f0f4fa!important}
+#dashboard>nav,.nav,.navin{background:rgba(247,249,253,.94)!important;border-color:#e1e8f2!important;backdrop-filter:blur(16px)}
+#dashboard>nav button[aria-current="page"],.nav button.active{background:linear-gradient(120deg,#4658d8,#087f89)!important;color:#fff!important}
+.muted,.sub{color:var(--muted)!important}
+a{color:#4054cb}
+@media(max-width:520px){.top,.head{box-shadow:0 10px 25px rgba(25,48,102,.15)!important}.panel,.application,.card,.shop,.tile{border-radius:15px!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
+</style>
+<style id="msh-2050-aurora-interface">
+:root{--p:#5267f2;--ink:#14213b;--muted:#64748b;--bg:#eef3fb;--line:rgba(139,158,196,.22);--surface:rgba(255,255,255,.78);--accent:#e7edff;--shadow:0 16px 44px rgba(31,48,91,.09)}
+*{-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 0% 0%,rgba(90,116,255,.17),transparent 34%),radial-gradient(ellipse at 100% 12%,rgba(18,201,190,.13),transparent 30%),radial-gradient(ellipse at 52% 100%,rgba(164,112,255,.09),transparent 38%),#eef3fb!important;color:#14213b!important}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(120,145,190,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(120,145,190,.035) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(to bottom,black,transparent 82%)}
+.top,.head{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(116deg,#101b35 0%,#253b83 52%,#087f88 100%)!important;border:1px solid rgba(255,255,255,.17);box-shadow:0 22px 55px rgba(22,42,91,.25)!important}
+.top:after,.head:after{content:"";position:absolute;z-index:-1;width:240px;height:240px;right:-85px;top:-135px;border-radius:50%;background:radial-gradient(circle,rgba(104,236,226,.38),rgba(104,236,226,0) 68%);filter:blur(5px)}
+.top:before,.head:before{content:"";position:absolute;z-index:-1;width:210px;height:210px;right:35%;bottom:-175px;border-radius:50%;background:radial-gradient(circle,rgba(130,145,255,.42),transparent 70%)}
+.brand{font-size:clamp(21px,5vw,27px);font-weight:850;letter-spacing:-.045em}
+.sub{opacity:.82}
+.panel,.application,.card,.shop,.tile,.account-tile,.stat{background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(246,249,255,.78))!important;border:1px solid rgba(255,255,255,.95)!important;outline:1px solid rgba(135,157,199,.13);border-radius:21px!important;box-shadow:0 10px 30px rgba(31,49,92,.065),inset 0 1px 0 rgba(255,255,255,.95)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.tile{position:relative;overflow:hidden;min-height:90px}
+.tile:after{content:"";position:absolute;inset:auto -22px -38px auto;width:95px;height:95px;border-radius:50%;background:radial-gradient(circle,rgba(91,117,255,.11),transparent 70%);pointer-events:none}
+button{background:linear-gradient(115deg,#586df5,#4654cb 65%,#267eaa)!important;color:#fff!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:13px!important;min-height:40px;box-shadow:0 7px 17px rgba(69,88,207,.2),inset 0 1px 0 rgba(255,255,255,.22)!important;font-weight:700;letter-spacing:-.01em;transition:transform .2s ease,filter .2s ease,box-shadow .2s ease!important}
+button:hover{filter:saturate(1.16) brightness(1.04);box-shadow:0 10px 22px rgba(69,88,207,.25)!important}
+button:active{transform:scale(.975)!important}
+button.secondary,button.alt,button.outline,.outline{background:rgba(255,255,255,.84)!important;color:#4054b9!important;border:1px solid rgba(110,132,191,.28)!important;box-shadow:0 3px 10px rgba(35,55,100,.045)!important}
+button.danger{background:linear-gradient(115deg,#ed6479,#c93e61)!important}
+input,select,textarea,.search{background:rgba(255,255,255,.88)!important;color:#14213b!important;border:1px solid rgba(135,155,194,.3)!important;border-radius:13px!important;box-shadow:inset 0 2px 5px rgba(35,52,89,.035)!important}
+input:focus,select:focus,textarea:focus,.search:focus{outline:3px solid rgba(82,103,242,.14)!important;border-color:#7788f4!important}
+.price,.stat strong{color:#465bd7!important}
+.chip,.tag,.status,.notice,.statusline{background:linear-gradient(110deg,#e9efff,#e4f7f5)!important;color:#344baf!important;border:1px solid rgba(120,148,218,.2)!important;border-radius:999px}
+.pic{background:linear-gradient(135deg,#e5ebff,#dcf7f1)!important}
+.product-photo{background:linear-gradient(145deg,#f0f4fc,#eaf3f5)!important;border-radius:15px}
+.nav{background:rgba(246,249,255,.82)!important;border-top:1px solid rgba(140,158,195,.25)!important;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 -10px 34px rgba(30,48,89,.07)}
+.navin{background:transparent!important}
+.nav button{background:transparent!important;color:#64718c!important;box-shadow:none!important;border:0!important}
+.nav button.active{background:linear-gradient(125deg,rgba(83,105,241,.13),rgba(27,180,174,.1))!important;color:#4359d2!important}
+#dashboard>nav,.nav,.navin{backdrop-filter:blur(20px)}
+#dashboard>nav{background:rgba(245,248,255,.82)!important;border:1px solid rgba(135,155,194,.22)!important;border-radius:17px!important;box-shadow:0 8px 24px rgba(35,52,89,.055)}
+#dashboard>nav button[aria-current="page"],.nav button.active{background:linear-gradient(115deg,#586df5,#267eaa)!important;color:#fff!important}
+h1,h2,h3,.section{letter-spacing:-.035em}
+.section{font-weight:850}
+.row{gap:9px}
+a{color:#405bd3}
+@keyframes mshAuroraFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-5px,0)}}
+@media(min-width:700px){.tile:hover,.card:hover,.shop:hover{transform:translateY(-3px);transition:transform .2s ease,box-shadow .2s ease;box-shadow:0 18px 38px rgba(31,49,92,.11)!important}}
+@media(max-width:520px){.top,.head{border-radius:0 0 25px 25px!important}.panel,.application,.card,.shop,.tile{border-radius:18px!important}.content{padding-left:13px;padding-right:13px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+<style id="msh-accessibility-polish">
+:root{--msh-text:#14213b;--msh-muted:#607089;--msh-line:#dce5f1;--msh-primary:#465bd7;--msh-focus:rgba(70,91,215,.24)}
+body{color:var(--msh-text)!important}
+p,.muted,.sub,.notice{line-height:1.55}
+button,a,input,select,textarea{font:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--msh-focus)!important;outline-offset:2px}
+button:disabled{opacity:.58;cursor:not-allowed;filter:grayscale(.15)}
+input,select,textarea{max-width:100%;min-height:43px}
+textarea{resize:vertical}
+img{max-width:100%}
+.panel,.card,.shop,.application,.stat{overflow-wrap:anywhere}
+.tag,.chip{font-weight:650}
+@media(max-width:520px){
+ body{font-size:15px}
+ .content,main{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+ .nav{padding-bottom:env(safe-area-inset-bottom,0px)}
+ .nav button{min-height:54px}
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tiles>.tile,button.tile,button.account-tile{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;
+  min-width:0;height:auto!important;min-height:112px!important;padding:14px!important;text-align:left!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;color:#14213b!important;-webkit-text-fill-color:#14213b!important;
+  background:linear-gradient(145deg,#fff,#f0f5ff)!important;border:1px solid #dce5f1!important;
+  border-radius:18px!important;box-shadow:0 8px 22px rgba(30,48,90,.07),inset 0 1px #fff!important
+ }
+ .tiles>.tile b,button.tile b,button.account-tile b{display:block!important;color:#172744!important;-webkit-text-fill-color:#172744!important;font-size:14px!important;font-weight:800!important;line-height:1.4!important;margin:5px 0 0!important}
+ .tiles>.tile small,button.tile small,button.account-tile small{display:block!important;color:#607089!important;-webkit-text-fill-color:#607089!important;font-size:12px!important;line-height:1.45!important;opacity:1!important}
+ .tiles>.tile span,button.tile span{font-size:24px!important;line-height:1.15!important;color:#465bd7!important}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+</style>
+<style id="msh-world-class-design-v1">
+:root{
+ --msh-bg:#f4f6fb;--msh-surface:#ffffff;--msh-surface-soft:#f8f9fd;
+ --msh-ink:#172033;--msh-muted:#68748a;--msh-line:#e4e9f2;
+ --msh-brand:#5146d8;--msh-brand-dark:#3930a8;--msh-brand-soft:#eeedff;
+ --msh-success:#16845b;--msh-success-soft:#e8f7f0;
+ --msh-warning:#a66a12;--msh-warning-soft:#fff5df;
+ --msh-danger:#c13c52;--msh-danger-soft:#fff0f2;
+ --msh-radius:18px;--msh-shadow:0 8px 28px rgba(25,39,76,.065);
+ --msh-shadow-hover:0 14px 34px rgba(25,39,76,.11);
+}
+html{scroll-behavior:smooth;background:var(--msh-bg)}
+body{background:var(--msh-bg)!important;color:var(--msh-ink)!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Noto Sans Bengali",sans-serif!important;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,.section,.welcome{color:var(--msh-ink);letter-spacing:-.025em}
+h1{font-weight:850;line-height:1.2}
+h2{font-weight:800}
+p{line-height:1.6}
+.app,main,.content{max-width:920px}
+.panel,.application,.card,.shop,.tile,.msh-mgr-card,.stat{
+ background:var(--msh-surface)!important;border:1px solid var(--msh-line)!important;
+ border-radius:var(--msh-radius)!important;box-shadow:var(--msh-shadow)!important;
+}
+.panel,.application{padding:16px;margin:12px 0}
+.card,.shop{overflow:hidden}
+.tile,.account-tile{min-height:112px;border-radius:18px!important;padding:16px!important;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.tile b,.account-tile b{font-weight:800;line-height:1.35}
+.tile span{color:var(--msh-brand)}
+button{min-height:44px;border-radius:13px!important;font-weight:700;letter-spacing:-.01em;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+button:not(:disabled):active{transform:scale(.98)}
+button:disabled{opacity:.52;cursor:not-allowed}
+button.outline,button.secondary,button.alt{background:#fff!important;color:var(--msh-brand)!important;border:1px solid #d9dcf8!important;box-shadow:none!important}
+button.danger{background:var(--msh-danger)!important;color:#fff!important}
+input,select,textarea,.field{
+ width:100%;max-width:100%;min-height:46px;border:1px solid #dce2ed!important;
+ border-radius:12px!important;background:#fff!important;color:var(--msh-ink)!important;
+ padding:11px 13px!important;font:inherit!important;box-shadow:none!important;
+}
+textarea{min-height:96px;resize:vertical}
+input:focus,select:focus,textarea:focus,.field:focus{
+ outline:3px solid rgba(81,70,216,.13)!important;border-color:var(--msh-brand)!important;
+}
+label{display:block;line-height:1.45;font-weight:700;color:#354158;margin:10px 0 5px}
+.top,.head{
+ background:linear-gradient(135deg,#29266f 0%,#5146d8 58%,#8178f2 100%)!important;
+ color:#fff!important;box-shadow:0 12px 30px rgba(63,55,160,.18);
+}
+.top .brand,.head h1{color:#fff!important;font-weight:850}
+.search{border:1px solid rgba(255,255,255,.6)!important;box-shadow:0 5px 18px rgba(22,20,75,.12)!important}
+.section{font-size:17px;font-weight:850;margin:22px 0 11px}
+.welcome{font-size:22px;font-weight:850}
+.muted,.sub{color:var(--msh-muted)}
+.top .sub,.head .sub{color:rgba(255,255,255,.82)}
+.notice,.status,.statusline{
+ border:1px solid #e5e4ff!important;background:var(--msh-brand-soft)!important;
+ color:#46418b!important;border-radius:13px!important;padding:12px 14px!important;line-height:1.55
+}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:999px!important;padding:5px 10px!important;font-weight:750!important;background:var(--msh-warning-soft)!important;color:var(--msh-warning)!important}
+.chip{background:var(--msh-brand-soft)!important;color:var(--msh-brand-dark)!important;border-radius:999px!important;font-weight:700}
+.price{color:var(--msh-brand)!important;font-weight:850}
+.nav{background:rgba(255,255,255,.96)!important;border-top:1px solid var(--msh-line)!important;box-shadow:0 -8px 28px rgba(25,39,76,.07);backdrop-filter:blur(16px)}
+.nav button{min-height:52px!important;border-radius:12px!important;color:#788196!important}
+.nav button.active{color:var(--msh-brand)!important;background:var(--msh-brand-soft)!important}
+.grid,.tiles{gap:12px}
+.pic{background:linear-gradient(145deg,#f0f1ff,#f6f8fc)!important}
+.empty{background:var(--msh-surface);border:1px dashed #d8deea;border-radius:18px;margin:12px 0}
+.row{gap:10px}
+a{color:var(--msh-brand);text-underline-offset:3px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+ outline:3px solid rgba(81,70,216,.32)!important;outline-offset:2px!important
+}
+@media(hover:hover){
+ .tile:hover,.card:hover,.shop:hover{transform:translateY(-2px);box-shadow:var(--msh-shadow-hover)!important}
+ button:not(:disabled):hover{filter:brightness(1.035)}
+}
+@media(min-width:600px){
+ .content,main{padding-left:20px;padding-right:20px}
+ .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .panel,.application{padding:20px}
+}
+@media(max-width:420px){
+ .content,main{padding-left:12px;padding-right:12px}
+ .panel,.application{padding:13px}
+ .tiles,.grid{gap:9px}
+ .tile,.account-tile{padding:13px!important;min-height:104px}
+ .section{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+</style>
+<style id="msh-unified-interface-2026">
+/* Unified MSH admin interface */
+:root{--ui-bg:#f5f7fb;--ui-surface:#fff;--ui-ink:#182338;--ui-muted:#69758a;--ui-line:#e5eaf2;--ui-primary:#4056bd;--ui-shadow:0 4px 18px rgba(22,38,72,.055)}
+html,body{background:var(--ui-bg)!important;color:var(--ui-ink)!important;font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif!important;font-size:14px;line-height:1.55}
+main{max-width:900px!important;padding:18px 16px 48px!important}.head{background:#263b78!important;color:#fff!important;border-radius:16px!important;padding:20px!important;box-shadow:none!important}.head:before,.head:after{display:none!important}.head h1{font-size:22px!important;color:#fff!important}.sub{color:#e0e7ff!important;opacity:1!important}
+.panel,.application{background:#fff!important;border:1px solid var(--ui-line)!important;border-radius:14px!important;box-shadow:0 3px 14px rgba(22,38,72,.045)!important;padding:15px!important;margin:11px 0!important}
+input,select,textarea{width:100%;max-width:100%;min-height:44px!important;padding:10px 12px!important;border:1px solid #dce3ee!important;border-radius:10px!important;background:#fff!important;color:var(--ui-ink)!important;font:inherit!important;box-shadow:none!important}input:focus,select:focus,textarea:focus{outline:3px solid rgba(64,86,189,.13)!important;border-color:var(--ui-primary)!important}
+button{min-height:40px!important;padding:9px 13px!important;border-radius:10px!important;background:var(--ui-primary)!important;color:#fff!important;border:1px solid var(--ui-primary)!important;box-shadow:none!important;font:600 13px system-ui,"Noto Sans Bengali",sans-serif!important}button.secondary{background:#fff!important;color:var(--ui-primary)!important;border-color:#d7deef!important}button.danger{background:#bd4052!important;border-color:#bd4052!important}
+#dashboard>nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;position:sticky!important;top:6px!important;padding:8px!important;background:rgba(255,255,255,.97)!important;border:1px solid var(--ui-line)!important;border-radius:13px!important;box-shadow:0 4px 14px rgba(22,38,72,.06)!important;backdrop-filter:blur(12px)!important}#dashboard>nav button{min-width:0!important;white-space:normal!important;font-size:12px!important}#dashboard>nav button[aria-current="page"]{background:#263b78!important;border-color:#263b78!important}
+#applications,#reviewedApplications,#approvedShops,#products,#deliveryPartners,#codOrders,#partnerPayouts,#codRemittances,#adminComplaints{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))!important;gap:11px!important}#applications>.application,#reviewedApplications>.application,#approvedShops>.application,#products>.application,#deliveryPartners>.application,#codOrders>.application,#partnerPayouts>.application,#codRemittances>.application,#adminComplaints>.application{margin:0!important;min-width:0!important}
+label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:18px!important}h3{font-size:15px!important}.muted{color:var(--ui-muted)!important}
+@media(max-width:520px){main{padding:12px 11px 36px!important}#dashboard>nav{position:static!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.panel,.application{padding:12px!important}}
+
+.msh-admin-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.msh-admin-stat{min-width:0;padding:12px;border:1px solid #e3e9f2;border-radius:13px;background:#f8faff;display:flex;flex-direction:column;gap:5px}
+.msh-admin-stat span{font-size:12px;color:#607089;line-height:1.4}
+.msh-admin-stat b{font-size:19px;color:#354bb7;overflow-wrap:anywhere}
+@media(min-width:620px){.msh-admin-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body><main>
+<header class="head"><h1>🛡️ Monisha Shopping Hub — Admin</h1><div class="sub">দোকান, পণ্য ও ছবি পরিবর্তনের আবেদন যাচাই ও সিদ্ধান্ত</div></header>
+<div id="message" class="status">Supabase-এ নিরাপদে সংযোগের চেষ্টা করা হচ্ছে…</div>
+<section id="login" class="panel hidden">
+<h2>Admin লগইন</h2><p class="muted">শুধু Supabase Auth-এ আগে থেকে তৈরি Admin অ্যাকাউন্ট ব্যবহার করুন। এখানে নতুন Admin তৈরি করা যাবে না।</p>
+<form id="loginForm"><label>ইমেইল</label><input name="email" type="email" autocomplete="username" required><label>পাসওয়ার্ড</label><input name="password" type="password" autocomplete="current-password" required><button>নিরাপদে লগইন</button></form>
+<button type="button" class="secondary" id="forgotPassword">পাসওয়ার্ড ভুলে গেছেন? রিসেট লিংক পাঠান</button>
+</section>
+<section id="passwordReset" class="panel hidden">
+<h2>নতুন পাসওয়ার্ড সেট করুন</h2>
+<p class="muted">নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন এবং নিশ্চিত করুন।</p>
+<form id="passwordForm">
+<label>নতুন পাসওয়ার্ড</label><input name="password" type="password" autocomplete="new-password" minlength="8" required>
+<label>পাসওয়ার্ড নিশ্চিত করুন</label><input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+<button>পাসওয়ার্ড সংরক্ষণ</button>
+</form>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel row"><div><b id="who"></b><div class="muted">Admin session</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">লগআউট</button></div></div>
+<nav class="row" style="margin:14px 0">
+<button class="secondary" data-admin-tab="shops">🏪 দোকানের আবেদন</button>
+<button class="secondary" data-admin-tab="approvedShops">🏬 অনুমোদিত দোকান</button>
+<button class="secondary" data-admin-tab="products">🛍️ পণ্যের অনুমোদন</button>
+<button class="secondary" data-admin-tab="orders">📦 COD অর্ডার</button>
+<button class="secondary" data-admin-tab="delivery">🚴 Delivery Partner</button>
+<button class="secondary" data-admin-tab="payouts">💸 Partner Payouts</button>
+<button class="secondary" data-admin-tab="shopPayouts">🏪 দোকানদার পেমেন্ট</button>
+<button class="secondary" data-admin-tab="codRemit">💵 COD Cash জমা</button>
+<button class="secondary" data-admin-tab="complaints">🆘 অভিযোগ</button>
+</nav>
+<section class="panel" id="adminPushPanel">
+ <h2>🔔 Admin Notification</h2>
+ <p class="muted">এই ডিভাইসে নতুন অর্ডার ও অর্ডারের গুরুত্বপূর্ণ আপডেট পেতে Notification চালু করুন।</p>
+ <button type="button" id="adminEnablePush" class="secondary">এই ডিভাইসে Notification চালু করুন</button>
+ <div class="muted" id="adminPushStatus" role="status">Notification-এর অবস্থা যাচাই করা হচ্ছে…</div>
+</section>
+<section id="adminTabShops">
+<div class="row"><h2>⏳ নতুন দোকানের আবেদন</h2><span id="count" class="tag">০টি</span></div><div id="applications"></div>
+<div class="row"><h3>📁 পূর্বের সিদ্ধান্ত হওয়া আবেদন</h3><span id="reviewedCount" class="tag">০টি</span></div><div id="reviewedApplications"></div>
+</section>
+<section id="adminTabApprovedShops" class="hidden">
+<div class="row"><h2>🏬 অনুমোদিত দোকান পরিচালনা</h2><span id="approvedShopCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">দোকান Suspend করলে গ্রাহকের Catalogue থেকে লুকানো হবে। পরে চাইলে আবার চালু করতে পারবেন; পুরোনো তথ্য ও অর্ডার মুছবে না।</p>
+<div id="approvedShops"></div>
+</section>
+
+<section id="adminTabProducts" class="hidden">
+<div class="row"><h2>🛍️ নতুন পণ্যের অনুমোদন</h2><span id="productCount" class="tag">০টি</span></div>
+<p class="muted">শুধু Pending নতুন পণ্য এখানে আসবে। অনুমোদিত পণ্য এই তালিকায় থাকবে না।</p><div id="products"></div>
+</section>
+<section id="adminTabDelivery" class="hidden">
+<div class="row"><h2>🚴 Delivery Partner পরিচালনা</h2><span id="deliveryPartnerCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">নতুন আবেদন যাচাই করুন। অনুমোদিত ও Online Partner-কে eligible COD Order-এর Offer পাঠান।</p>
+<div id="deliveryPartners"></div>
+<div class="panel" id="adminDeliveryOfferInfo">
+<h3>📨 স্বয়ংক্রিয় Delivery Offer</h3>
+<p class="muted">Admin-কে হাতে Partner নির্বাচন বা Offer পাঠাতে হবে না। Shop Manager প্যাকিং সম্পন্ন করলে সিস্টেম Approved, Verified ও Online Delivery Partner-দের কাছে স্বয়ংক্রিয়ভাবে Offer তৈরি করে। প্রথম যে Partner গ্রহণ করবেন, অর্ডারটি তাঁর নামে বরাদ্দ হবে।</p>
+</div>
+</section>
+<section id="adminTabOrders" class="hidden">
+<div class="row"><h2>📦 COD অর্ডার পর্যবেক্ষণ</h2><span id="codOrderCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">Admin এখানে শুধু অর্ডার ও প্রতিটি স্ট্যাটাস পর্যবেক্ষণ করবেন। প্রতি অর্ডারে নির্দিষ্ট ₹৫০ ডেলিভারি চার্জ স্বয়ংক্রিয়ভাবে যোগ হয়; অর্ডার কনফার্ম করতে Admin-এর কোনো অনুমোদন লাগে না।</p>
+<div class="panel" id="adminOrderStats" aria-live="polite">
+ <div class="row"><b>📊 গত ২৮ দিনের হিসাব</b><span class="tag" id="adminStatsRange">লোড হচ্ছে</span></div>
+ <div class="msh-admin-stats">
+  <div class="msh-admin-stat"><span>মোট COD অর্ডার</span><b id="adminStatOrders">—</b></div>
+  <div class="msh-admin-stat"><span>বাতিল অর্ডার</span><b id="adminStatCancelled">—</b></div>
+  <div class="msh-admin-stat"><span>Delivered অর্ডার</span><b id="adminStatDelivered">—</b></div>
+  <div class="msh-admin-stat"><span>Delivered মোট বিক্রি</span><b id="adminStatSales">—</b></div>
+  <div class="msh-admin-stat"><span>Partner-কে Paid</span><b id="adminStatPartnerPaid">—</b></div>
+  <div class="msh-admin-stat"><span>Partner Payout বাকি</span><b id="adminStatPartnerPending">—</b></div>
+  <div class="msh-admin-stat"><span>দোকানদারকে Paid</span><b id="adminStatShopPaid">—</b></div>
+  <div class="msh-admin-stat"><span>দোকানদারের পাওনা বাকি</span><b id="adminStatShopPending">—</b></div>
+  <div class="msh-admin-stat"><span>Admin-এর কাছে COD জমা</span><b id="adminStatCodRemitted">—</b></div>
+  <div class="msh-admin-stat"><span>Admin-এর হাতে আনুমানিক নগদ (সর্বমোট)</span><b id="adminStatCashOnHand">—</b></div>
+  <div class="msh-admin-stat"><span>COD Cash জমা বাকি</span><b id="adminStatCodOutstanding">—</b></div>
+  <div class="msh-admin-stat"><span>Delivered পণ্যের ক্রয়মূল্য</span><b id="adminStatProductCost">—</b></div>
+  <div class="msh-admin-stat"><span>পণ্যের গ্রস মার্জিন</span><b id="adminStatProductMargin">—</b></div>
+  <div class="msh-admin-stat"><span>ক্রয়মূল্য অনুপস্থিত আইটেম</span><b id="adminStatCostMissing">—</b></div>
+ </div>
+ <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ), নিট লাভ নয়। পণ্যের গ্রস মার্জিন = পণ্যের বিক্রয়মূল্য − সংরক্ষিত ক্রয়মূল্য; এতে ডেলিভারি, Partner Payout, বিজ্ঞাপন বা অন্যান্য খরচ বাদ যায়নি। পুরোনো অর্ডারে ক্রয়মূল্য Snapshot না থাকলে তা অসম্পূর্ণ হিসেবে দেখানো হয়। Partner Paid ও COD জমার হিসাব আলাদা। সময়সীমা গত ২৮ দিন।</p>
+</div>
+<div id="codOrders"></div>
+</section>
+<section id="adminTabPayouts" class="hidden">
+<div class="row"><h2>💸 Delivery Partner Payouts</h2><span id="partnerPayoutCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">শুধু বাস্তবে টাকা পাঠানোর পর Payment Reference দিয়ে Paid নিশ্চিত করুন। Delivered অর্ডারের Pending / Approved payout এখানে দেখাবে।</p>
+<div id="partnerPayouts"></div>
+</section>
+<section id="adminTabShopPayouts" class="hidden">
+<div class="row"><h2>🏪 দোকানদার পেমেন্ট ও পাওনা</h2><span id="shopPayoutCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">যে দোকানের যে অর্ডার Delivered এবং গ্রাহকের পেমেন্ট Admin-এর কাছে বাস্তবে পাওয়া ও Verified হয়েছে, সেই অর্ডারের সংরক্ষিত Cost Price অনুযায়ী দোকানদারের পাওনা এখানে তৈরি হবে—Delivery Partner ডেলিভারি করুন বা দোকান নিজে করুক। প্রতিটি দোকানের মোট পাওনা, ইতিমধ্যে Paid, বর্তমানে বাকি এবং প্রতিটি অর্ডারের পেমেন্ট ইতিহাস আলাদা থাকবে। Partner-এর Delivery Fee আলাদা হিসাব; সেটি দোকানদারের পাওনার সঙ্গে মেশানো হবে না। পুরোনো অর্ডারে অর্ডারের সময়কার Cost Snapshot না থাকলে অনুমান করে পেমেন্ট তৈরি হবে না।</p>
+<div id="shopPayouts"></div>
+</section>
+<section id="adminTabCodRemit" class="hidden">
+<div class="row"><h2>💵 Delivery Partner COD Cash জমা</h2><span id="codRemitCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">Partner গ্রাহকের কাছ থেকে Cash পেয়েছেন বলে নিশ্চিত করলে এখানে দেখাবে। Main Admin বাস্তবে টাকা হাতে পাওয়ার পরই Received নিশ্চিত করবেন।</p><div id="codRemittances"></div>
+</section>
+<section id="adminTabComplaints" class="hidden">
+<div class="row"><h2>🆘 গ্রাহকের অভিযোগ পরিচালনা</h2><span id="complaintCount" class="tag">লোড হচ্ছে</span></div>
+<p class="muted">সার্ভারে জমা হওয়া অভিযোগ দেখুন, তদন্তাধীন রাখুন, অতিরিক্ত তথ্য চান অথবা সমাধান / প্রত্যাখ্যান করুন।</p>
+<div id="adminComplaints"></div>
+</section>
+
+</section>
+</main>
+<script>
+const SUPABASE_URL='https://hagyetelvyadnuqtqxlr.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_skz5Lfz44okOgoKzI3GCtQ_9MPyL6su';
+const ADMIN_RECOVERY_REDIRECT='https://monisha-shopping-hub-test.supercute5777.workers.dev/admin.html';
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:true,storageKey:'msh_admin_isolated_auth_v1'}});
+const MSH_ADMIN_FIREBASE_CONFIG={apiKey:"AIzaSyBuAWtuIvrn6pmPVbmR6vjMnbnsdhnSHnw",authDomain:"monisha-shopping-hub.firebaseapp.com",projectId:"monisha-shopping-hub",storageBucket:"monisha-shopping-hub.firebasestorage.app",messagingSenderId:"931076129636",appId:"1:931076129636:web:2364c9042956776602b071"};
+const MSH_ADMIN_VAPID_KEY="BJOOsX5K6gtXtznGXGGcDu2JEl-yobqxNOWuSuHerlzcb9Z2-skQYPm9Y-i3tPFRZSpmXvwhTkbZI6a5hafzUrw";
+let mshAdminForegroundPushAttached=false;
+function adminAttachForegroundPushListener(){
+ if(mshAdminForegroundPushAttached||!("Notification" in window)||Notification.permission!=="granted"||!window.firebase?.messaging)return false;
+ try{
+  if(!firebase.apps.length)firebase.initializeApp(MSH_ADMIN_FIREBASE_CONFIG);
+  firebase.messaging().onMessage(async payload=>{
+   try{
+    const data=payload.data||{};
+    const title=data.title||payload.notification?.title||"Monisha Shopping Hub";
+    const options={body:data.body||payload.notification?.body||"আপনার Admin Panel-এ নতুন আপডেট এসেছে।",icon:"/icons/icon-192.svg",badge:"/icons/icon-192.svg",data:{url:data.url||"/admin.html"},tag:data.order_id?"msh-admin-order-"+data.order_id:"msh-admin-update",renotify:false};
+    const registration=await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    await navigator.serviceWorker.ready;
+    await registration.showNotification(title,options);
+   }catch(error){console.warn("Admin foreground push display failed:",error);}
+  });
+  mshAdminForegroundPushAttached=true;
+  return true;
+ }catch(error){console.warn("Admin foreground push listener could not attach:",error);return false;}
+}
+async function adminCheckPushStatus(session){
+ const status=$('adminPushStatus');
+ if(!status)return;
+ if(!('Notification' in window)||!('serviceWorker' in navigator)){status.textContent='এই Browser-এ Web Push সমর্থিত নয়।';return;}
+ if(Notification.permission==='denied'){status.textContent='🔴 Chrome Site Settings-এ Notification Block করা আছে। Allow করে পেজ Refresh করুন।';return;}
+ if(Notification.permission!=='granted'){status.textContent='⚪ এই Browser-এ Notification এখনো চালু হয়নি। চালু করতে নিচের বোতাম চাপুন।';return;}
+ status.textContent='🟡 Browser অনুমতি আছে; Push Token যাচাই হচ্ছে…';
+ try{
+  if(!window.firebase?.messaging){status.textContent='🟡 Browser অনুমতি আছে, কিন্তু Firebase Messaging লোড হয়নি। পেজ Refresh করুন।';return;}
+  if(!firebase.apps.length)firebase.initializeApp(MSH_ADMIN_FIREBASE_CONFIG);
+  adminAttachForegroundPushListener();
+  const registration=await navigator.serviceWorker.getRegistration('/firebase-messaging-sw.js');
+  if(!registration){status.textContent='🟡 Browser অনুমতি আছে, কিন্তু Push Worker নিবন্ধিত নয়। নিচের বোতাম চাপুন।';return;}
+  const token=await firebase.messaging().getToken({vapidKey:MSH_ADMIN_VAPID_KEY,serviceWorkerRegistration:registration});
+  if(!token){status.textContent='🟡 Push Token পাওয়া যায়নি। নিচের বোতাম চাপুন।';return;}
+  const {data,error}=await client.from('customer_push_tokens').select('fcm_token').eq('customer_id',session.user.id).eq('fcm_token',token).limit(1);
+  if(error)throw error;
+  status.textContent=data?.length?'🟢 Admin Notification এই ডিভাইসে চালু আছে।':'🟡 Browser অনুমতি আছে, কিন্তু Push Token সংরক্ষিত নেই। নিচের বোতাম চাপুন।';
+ }catch(error){status.textContent='Notification-এর অবস্থা যাচাই করা যায়নি: '+(error.message||error)+'। চালু করতে নিচের বোতাম চাপুন.';}
+}
+async function adminEnablePush(){
+ const status=$('adminPushStatus'),button=$('adminEnablePush');
+ const say=m=>{if(status)status.textContent=m;};
+ const {data,error}=await client.auth.getSession();
+ const session=data?.session;
+ if(error||!session?.access_token){say('Admin সেশন পাওয়া যায়নি। আবার Sign In করুন।');return;}
+ if(!('Notification' in window)||!('serviceWorker' in navigator)){say('এই Browser-এ Web Push সমর্থিত নয়।');return;}
+ if(!window.firebase?.messaging){say('Firebase Messaging লোড হয়নি। পেজ Refresh করে আবার চেষ্টা করুন।');return;}
+ if(button)button.disabled=true;
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')throw new Error('Browser Notification অনুমতি দেওয়া হয়নি। Chrome Site Settings থেকে Allow করুন।');
+  const registration=await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  await navigator.serviceWorker.ready;
+  if(!firebase.apps.length)firebase.initializeApp(MSH_ADMIN_FIREBASE_CONFIG);
+  adminAttachForegroundPushListener();
+  const messaging=firebase.messaging();
+  if(typeof messaging.isSupported==='function'&&!await messaging.isSupported())throw new Error('এই ডিভাইসে Firebase Web Push সমর্থিত নয়।');
+  const token=await messaging.getToken({vapidKey:MSH_ADMIN_VAPID_KEY,serviceWorkerRegistration:registration});
+  if(!token)throw new Error('Firebase Push Token পাওয়া যায়নি।');
+  const response=await fetch(SUPABASE_URL+'/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token',{
+   method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},
+   body:JSON.stringify({customer_id:session.user.id,fcm_token:token,device_label:('Admin · '+(navigator.userAgent||'Browser')).slice(0,180),updated_at:new Date().toISOString()})
+  });
+  if(!response.ok){const d=await response.json().catch(()=>({}));throw new Error(d.message||d.details||'Push Token সংরক্ষণ হয়নি (HTTP '+response.status+')');}
+  say('🟢 Admin Notification এই ডিভাইসে চালু হয়েছে।');
+ }catch(err){say('Notification চালু হয়নি: '+(err.message||err));}
+ finally{if(button)button.disabled=false;}
+}
+const $=id=>document.getElementById(id);
+$('adminEnablePush')?.addEventListener('click',adminEnablePush);
+function say(s){$('message').textContent=s}
+function bn(n){return new Intl.NumberFormat('bn-IN').format(n)}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showRecovery(){ $('login').classList.add('hidden'); $('dashboard').classList.add('hidden'); $('passwordReset').classList.remove('hidden'); say('নতুন পাসওয়ার্ড দিন।'); }
+async function showSession(session){$('passwordReset').classList.add('hidden');if(!session){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');return;}$('login').classList.add('hidden');$('dashboard').classList.add('hidden');say('Admin অনুমতি যাচাই হচ্ছে…');try{const {data,isError}=await client.rpc('is_admin');if(isError||data!==true){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('এই অ্যাকাউন্টটি Admin নয়। Admin অনুমতি ছাড়া Admin Panel খোলা যাবে না।');return;}$('who').textContent=session.user.email||'Admin';$('dashboard').classList.remove('hidden');adminCheckPushStatus(session);loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();loadPartnerPayouts();loadShopPayouts();loadCodRemittances();}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Admin অনুমতি যাচাই করা যায়নি: '+(error.message||error));}}
+function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' ('+Math.round(ms/1000)+' সেকেন্ডে উত্তর আসেনি)')),ms)})]).finally(()=>clearTimeout(timer))}
+async function checkSession(){try{const {data,error}=await withTimeout(client.auth.getSession(),12000,'Supabase Session যাচাই');if(error)throw error;showSession(data.session);if(!data.session)say('Admin লগইন করুন।')}catch(error){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Supabase সংযোগে উত্তর পাওয়া যাচ্ছে না: '+(error.message||error)+'। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')}}
+$('passwordForm').addEventListener('submit',async e=>{
+ e.preventDefault();const f=new FormData(e.currentTarget);const password=String(f.get('password')||'');const confirmPassword=String(f.get('confirmPassword')||'');
+ if(password.length<8){say('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');return;}
+ if(password!==confirmPassword){say('দুটি পাসওয়ার্ড মিলছে না।');return;}
+ say('নতুন পাসওয়ার্ড সংরক্ষণ হচ্ছে…');
+ const {data,error}=await client.auth.updateUser({password});
+ if(error){say('পাসওয়ার্ড আপডেট হয়নি: '+error.message);return;}
+ e.currentTarget.reset();say('পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে। এখন Admin ড্যাশবোর্ড খুলছে।');
+ const {data:sessionData}=await client.auth.getSession();showSession(sessionData.session);
+});
+client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')showRecovery();});
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);say('লগইন যাচাই হচ্ছে…');try{const {data,error}=await withTimeout(client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')}),15000,'Admin লগইন');if(error)throw error;showSession(data.session);say('লগইন সফল। Admin অনুমতি যাচাই করে আবেদন লোড হচ্ছে…')}catch(error){say('লগইন সম্পন্ন হয়নি: '+(error.message||error)+'। পাসওয়ার্ড/সংযোগ যাচাই করুন।')}});
+$('forgotPassword').addEventListener('click',async()=>{const email=$('loginForm').elements.email.value.trim();if(!email){say('প্রথমে ইমেইল ঘরে Admin ইমেইল লিখুন।');$('loginForm').elements.email.focus();return;}say('পাসওয়ার্ড রিসেট ইমেইল পাঠানো হচ্ছে…');const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:ADMIN_RECOVERY_REDIRECT});if(error){say('রিসেট ইমেইল পাঠানো যায়নি: '+error.message+' — বারবার চেষ্টা না করে কিছুক্ষণ অপেক্ষা করুন।');return;}say('রিসেট লিংক পাঠানো হয়েছে। ইমেইল খুলে Reset password চাপুন; এই Admin পেজে নতুন পাসওয়ার্ডের ফর্ম আসবে।');});
+async function loadApplications(){
+ $('applications').innerHTML='<div class="panel">নতুন আবেদন লোড হচ্ছে…</div>';
+ $('reviewedApplications').innerHTML='<div class="panel">পূর্বের আবেদন লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('shop_applications').select('*').order('created_at',{ascending:false});
+ if(error){$('applications').innerHTML='<div class="panel">আবেদন দেখা যাচ্ছে না। '+escapeHtml(error.message)+'</div>';return;}
+ const pending=data.filter(a=>['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(String(a.application_status??'pending')));
+ const reviewed=data.filter(a=>!['pending','যাচাইয়ের অপেক্ষায়','যাচাইয়ের অপেক্ষায়'].includes(String(a.application_status??'pending')));
+ $('count').textContent=bn(pending.length)+'টি অপেক্ষমাণ';$('reviewedCount').textContent=bn(reviewed.length)+'টি';
+ const card=a=>{
+  const id=escapeHtml(a.id),status=String(a.application_status??'pending');
+  const details=[['আবেদনকারী',a.applicant_name],['ফোন',a.phone],['ইমেইল',a.email],['দোকান',a.shop_name],['বিবরণ',a.description],['ঠিকানা',a.address],['জমার সময়',a.created_at]];
+  return '<article class="application"><div class="row"><b>'+escapeHtml(a.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+escapeHtml(status)+'</span></div>'+details.filter(x=>x[1]).map(x=>'<p'+(x[0]==='বিবরণ'?' style="white-space:pre-wrap"':'')+'><span class="muted">'+x[0]+': </span>'+escapeHtml(x[0]==='বিবরণ'?String(x[1]).replace(/\\n/g,'\n'):x[1])+'</p>').join('')+
+  (pending.includes(a)?'<div class="row"><button data-id="'+id+'" data-status="approved">অনুমোদন</button><button class="danger" data-id="'+id+'" data-status="rejected">প্রত্যাখ্যান</button></div>':'')+'</article>';
+ };
+ $('applications').innerHTML=pending.length?pending.map(card).join(''):'<div class="panel">নতুন কোনো দোকানের আবেদন নেই।</div>';
+ $('reviewedApplications').innerHTML=reviewed.length?reviewed.map(card).join(''):'<div class="panel">এখনও কোনো আবেদনের সিদ্ধান্ত হয়নি।</div>';
+ $('applications').querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click',()=>review(b.dataset.id,b.dataset.status)));
+ say('দোকানের আবেদন আলাদা তালিকায় সাজানো হয়েছে।');
+}
+function showAdminTab(name){
+ ['shops','approvedShops','products','orders','delivery','payouts','shopPayouts','codRemit','complaints'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
+ document.querySelectorAll('[data-admin-tab]').forEach(button=>button.classList.toggle('secondary',button.dataset.adminTab!==name));
+}
+async function loadApprovedShops(){
+ const box=$('approvedShops');if(!box)return;
+ box.innerHTML='<div class="panel">অনুমোদিত দোকান লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('shops').select('id,shop_name,description,phone,address,approval_status,created_at').in('approval_status',['approved','suspended']).order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="panel">দোকানের তালিকা লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('approvedShopCount').textContent='ত্রুটি';return;}
+ $('approvedShopCount').textContent=bn(data.length)+'টি দোকান';
+ box.innerHTML=data.length?data.map(shop=>{
+  const id=escapeHtml(shop.id),suspended=shop.approval_status==='suspended';
+  const details=[['ফোন',shop.phone],['ঠিকানা',shop.address],['বিবরণ',shop.description]];
+  return '<article class="application"><div class="row"><b>'+escapeHtml(shop.shop_name||'নামহীন দোকান')+'</b><span class="tag">'+(suspended?'Suspended':'Approved')+'</span></div>'+
+   details.filter(x=>x[1]).map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+
+   '<div class="row"><button class="'+(suspended?'':'danger')+'" data-shop-id="'+id+'" data-shop-action="'+(suspended?'approved':'suspended')+'">'+(suspended?'দোকান আবার চালু করুন':'দোকান Suspend করুন')+'</button></div></article>';
+ }).join(''):'<div class="panel">এখন কোনো Approved বা Suspended দোকান নেই।</div>';
+ box.querySelectorAll('button[data-shop-id]').forEach(b=>b.addEventListener('click',()=>setShopStatus(b.dataset.shopId,b.dataset.shopAction)));
+}
+async function setShopStatus(id,status){
+ const suspend=status==='suspended';
+ const note=suspend?prompt('দোকান Suspend করার কারণ লিখুন (ঐচ্ছিক):'):null;
+ if(suspend&&note===null)return;
+ const verb=suspend?'Suspend':'আবার চালু';
+ if(!confirm('এই দোকানটি '+verb+' করবেন?'))return;
+ say('দোকানের অবস্থা পরিবর্তন হচ্ছে…');
+ const {data,error}=await client.rpc('admin_set_shop_approval_status',{p_shop_id:id,p_status:status,p_admin_note:note||null});
+ if(error){say('দোকানের অবস্থা পরিবর্তন হয়নি: '+error.message+'। Staging migration প্রয়োগ হয়েছে কি না যাচাই করুন।');return;}
+ say('দোকানের অবস্থা পরিবর্তন সফল।');await loadApprovedShops();
+}
+
+document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>showAdminTab(button.dataset.adminTab)));
+async function loadPendingProducts(){
+ $('products').innerHTML='<div class="panel">Pending পণ্য লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('products').select('*').eq('approval_status','pending').order('created_at',{ascending:false});
+ if(error){$('products').innerHTML='<div class="panel">পণ্যের তালিকা দেখা যাচ্ছে না। '+escapeHtml(error.message)+'</div>';say('Product SELECT/RLS যাচাই প্রয়োজন।');return;}
+ $('productCount').textContent=bn(data.length)+'টি অপেক্ষমাণ';
+ if(!data.length){$('products').innerHTML='<div class="panel">অনুমোদনের অপেক্ষায় কোনো পণ্য নেই।</div>';return;}
+ $('products').innerHTML=data.map(p=>{
+   const id=escapeHtml(p.id);
+   const cost=Number(p.cost_price),price=Number(p.selling_price);const margin=Number.isFinite(cost)&&Number.isFinite(price)?(price-cost):null;
+   const details=[['বিভাগ',p.category],['বিবরণ',p.description],['ক্রয়মূল্য',p.cost_price],['বিক্রয়মূল্য',p.selling_price],['প্রতি পণ্যে সম্ভাব্য মার্জিন',margin===null?'—':'₹'+margin.toFixed(2)],['স্টক',p.stock_quantity],['দোকান ID',p.shop_id]];
+   const image=Array.isArray(p.image_urls)?p.image_urls[0]:(typeof p.image_urls==='string'?p.image_urls:'');
+   const safeImage=String(image||'');
+   const imageHtml=/^https:\/\//i.test(safeImage)?'<img src="'+escapeHtml(safeImage)+'" alt="পণ্যের ছবি" style="width:100%;max-height:190px;object-fit:contain;border-radius:10px;margin:8px 0">':'';
+   return '<article class="application"><div class="row"><b>'+escapeHtml(p.name||'নামহীন পণ্য')+'</b><span class="tag">pending</span></div>'+imageHtml+details.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('')+'<div class="row"><button data-product-id="'+id+'" data-product-status="approved">অনুমোদন</button><button class="danger" data-product-id="'+id+'" data-product-status="rejected">প্রত্যাখ্যান</button></div></article>';
+ }).join('');
+ $('products').querySelectorAll('button[data-product-id]').forEach(b=>b.addEventListener('click',()=>reviewProduct(b.dataset.productId,b.dataset.productStatus)));
+}
+async function reviewProduct(id,status){
+ const label=status==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('এই পণ্যটি '+label+' করবেন?'))return;
+ let note=null;
+ if(status==='rejected'){
+   note=prompt('প্রত্যাখ্যানের কারণ লিখুন (ঐচ্ছিক):');
+   if(note===null)return;
+ }
+ say('পণ্যের সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {error}=await client.rpc('admin_review_product',{p_product_id:id,p_decision:status,p_admin_note:note});
+ if(error){say('পণ্যের সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ say('পণ্যের সিদ্ধান্ত সংরক্ষিত হয়েছে।');
+ await loadPendingProducts();
+}
+async function review(id,status){
+ const label=status==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('এই আবেদনটি '+label+' করবেন?'))return;
+ // Status update is protected by Supabase RLS; the browser has no service-role key.
+ const {error}=await client.rpc('admin_review_shop_application',{p_application_id:id,p_decision:status,p_admin_note:null});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ say('সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadApplications();
+}
+$('refresh').addEventListener('click',()=>{loadApplications();loadApprovedShops();loadPendingProducts();loadCodOrders();loadDeliveryPartners();loadAdminComplaints();loadPartnerPayouts();loadShopPayouts();loadCodRemittances();});
+$('logout').addEventListener('click',async()=>{await client.auth.signOut();showSession(null);say('লগআউট সম্পন্ন।')});
+
+async function loadDeliveryPartners(){
+ const box=$('deliveryPartners');if(!box)return;
+ box.innerHTML='<div class="panel">Delivery Partner তালিকা লোড হচ্ছে…</div>';
+ const {data,error}=await client.from('delivery_partner_profiles')
+  .select('user_id,vehicle_type,vehicle_registration,preferred_delivery_area,identity_verification_status,availability,approved,created_at,profiles(full_name,phone,app_role,account_status)')
+  .order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="panel">Delivery Partner তালিকা লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('deliveryPartnerCount').textContent='ত্রুটি';return;}
+ $('deliveryPartnerCount').textContent=bn(data.length)+'টি';
+ const pending=data.filter(p=>!p.approved&&p.identity_verification_status==='pending');
+ const others=data.filter(p=>p.approved||p.identity_verification_status!=='pending');
+ const renderPartner=p=>{
+  const profile=Array.isArray(p.profiles)?p.profiles[0]:p.profiles||{};
+  const id=escapeHtml(p.user_id);
+  return '<article class="application"><div class="row"><b>'+escapeHtml(profile.full_name||'নাম দেওয়া নেই')+'</b><span class="tag">'+escapeHtml(p.identity_verification_status)+'</span></div>'+
+   '<p>ফোন: '+escapeHtml(profile.phone||'—')+' · Role: '+escapeHtml(profile.app_role||'—')+'</p>'+
+   '<p>যানবাহন: '+escapeHtml(p.vehicle_type||'—')+' · রেজিস্ট্রেশন: '+escapeHtml(p.vehicle_registration||'—')+'</p>'+
+   '<p>পছন্দের ডেলিভারি এলাকা: <b>'+escapeHtml(p.preferred_delivery_area||'—')+'</b></p>'+
+   '<p>Availability: '+escapeHtml(p.availability)+' · Account: '+escapeHtml(profile.account_status||'—')+'</p>'+
+   (!p.approved&&p.identity_verification_status==='pending'?'<div class="row"><button data-partner-id="'+id+'" data-partner-decision="approved">যাচাই করে অনুমোদন</button><button class="danger" data-partner-id="'+id+'" data-partner-decision="rejected">প্রত্যাখ্যান</button></div>':'')+
+   '</article>';
+ };
+ box.innerHTML='<h3>⏳ Pending Applications ('+pending.length+')</h3>'+(pending.length?pending.map(renderPartner).join(''):'<div class="panel">নতুন Partner আবেদন নেই।</div>')+
+  '<h3>📋 পূর্বের সিদ্ধান্ত / Approved ('+others.length+')</h3>'+(others.length?others.map(renderPartner).join(''):'<div class="panel">পূর্বের আবেদন নেই।</div>');
+ box.querySelectorAll('button[data-partner-id]').forEach(b=>b.addEventListener('click',()=>reviewDeliveryPartner(b.dataset.partnerId,b.dataset.partnerDecision)));
+ }
+async function reviewDeliveryPartner(id,decision){
+ const label=decision==='approved'?'অনুমোদন':'প্রত্যাখ্যান';
+ if(!confirm('তথ্য ও পরিচয়পত্র যাচাই করেছেন তো? এই আবেদন '+label+' করবেন?'))return;
+ say('Delivery Partner সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {error}=await client.rpc('admin_review_delivery_partner',{p_partner_id:id,p_decision:decision});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message+'। Delivery Phase 1 Staging SQL Apply হয়েছে কি না যাচাই করুন।');return;}
+ say('Delivery Partner সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadDeliveryPartners();
+}
+function adminOrderEventLabel(type){
+ const labels={order_confirmed:'অর্ডার কনফার্ম',packed:'প্যাকিং সম্পন্ন',partner_offer_accepted:'ডেলিভারি পার্টনার অর্ডার গ্রহণ করেছেন',partner_offer_declined:'একজন পার্টনার অফার প্রত্যাখ্যান করেছেন',picked_up:'পণ্য সংগ্রহ করেছেন',out_for_delivery:'ডেলিভারির জন্য বেরিয়েছেন',delivered:'ডেলিভারি সম্পন্ন'};
+ return labels[type]||String(type||'স্ট্যাটাস আপডেট').replaceAll('_',' ');
+}
+async function loadAdminOrderStats(){
+ const range=$('adminStatsRange');if(range)range.textContent='গত ২৮ দিন';
+ const since=new Date(Date.now()-28*24*60*60*1000).toISOString();
+ const money=value=>'₹'+bn(Math.round(Number(value||0)*100)/100);
+ const ids=['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales','adminStatPartnerPaid','adminStatPartnerPending','adminStatShopPaid','adminStatShopPending','adminStatCodRemitted','adminStatCashOnHand','adminStatCodOutstanding','adminStatProductCost','adminStatProductMargin','adminStatCostMissing'];
+ try{
+  const [orderResult,payoutResult,codResult,shopPayoutResult,financeResult]=await Promise.all([
+   (async()=>{const rows=[];let offset=0;const pageSize=500;while(true){const {data,error}=await client.from('orders').select('id,order_status,total_amount').eq('payment_method','cod').gte('created_at',since).order('created_at',{ascending:false}).range(offset,offset+pageSize-1);if(error)throw error;const page=data||[];rows.push(...page);if(page.length<pageSize)break;offset+=pageSize;}return rows;})(),
+   client.rpc('admin_get_partner_payouts'),
+   client.rpc('admin_get_cod_remittances'),
+   client.rpc('admin_get_shop_payouts'),
+   client.rpc('admin_get_finance_summary')
+  ]);
+  if(payoutResult.error)throw new Error('Partner Payout: '+payoutResult.error.message);
+  if(codResult.error)throw new Error('COD Ledger: '+codResult.error.message);
+  if(shopPayoutResult.error)throw new Error('Shop Payout: '+shopPayoutResult.error.message);
+  if(financeResult.error)throw new Error('Admin Cash Summary: '+financeResult.error.message);
+  const orders=orderResult;
+  const cancelled=orders.filter(o=>o.order_status==='cancelled').length;
+  const delivered=orders.filter(o=>o.order_status==='delivered');
+  const sales=delivered.reduce((sum,o)=>sum+Number(o.total_amount||0),0);
+  const deliveredIds=delivered.map(o=>o.id);
+  let deliveredItems=[];
+  if(deliveredIds.length){
+   const {data,error}=await client.from('order_items').select('order_id,quantity,unit_price,unit_cost_snapshot').in('order_id',deliveredIds);
+   if(error)throw new Error('পণ্যের Cost Snapshot: '+error.message);
+   deliveredItems=data||[];
+  }
+  const productSales=deliveredItems.reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_price||0),0);
+  const knownCost=deliveredItems.filter(x=>x.unit_cost_snapshot!==null&&x.unit_cost_snapshot!==undefined).reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_cost_snapshot),0);
+  const missingCost=deliveredItems.filter(x=>x.unit_cost_snapshot===null||x.unit_cost_snapshot===undefined).length;
+  const productMargin=productSales-knownCost;
+  const payouts=Array.isArray(payoutResult.data)?payoutResult.data:[];
+  const inRange=d=>d&&new Date(d)>=new Date(since);
+  const paid=payouts.filter(x=>x.payout_status==='paid'&&inRange(x.paid_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const pending=payouts.filter(x=>['pending','approved'].includes(x.payout_status)&&inRange(x.created_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const shopPayouts=Array.isArray(shopPayoutResult.data)?shopPayoutResult.data:[];
+  const shopPaid=shopPayouts.filter(x=>x.payout_status==='paid'&&inRange(x.paid_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const shopPending=shopPayouts.filter(x=>x.payout_status==='pending'&&inRange(x.created_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const ledgers=Array.isArray(codResult.data)?codResult.data:[];
+  const remitted=ledgers.filter(x=>x.verification_status==='verified'&&inRange(x.remitted_at)).reduce((sum,x)=>sum+Number(x.amount_remitted||0),0);
+  const outstanding=ledgers.filter(x=>inRange(x.collected_at)).reduce((sum,x)=>sum+Math.max(0,Number(x.amount_collected||0)-Number(x.amount_remitted||0)),0);
+  const finance=financeResult.data||{};
+  $('adminStatOrders').textContent=bn(orders.length);
+  $('adminStatCancelled').textContent=bn(cancelled);
+  $('adminStatDelivered').textContent=bn(delivered.length);
+  $('adminStatSales').textContent=money(sales);
+  $('adminStatPartnerPaid').textContent=money(paid);
+  $('adminStatPartnerPending').textContent=money(pending);
+  $('adminStatShopPaid').textContent=money(shopPaid);
+  $('adminStatShopPending').textContent=money(shopPending);
+  $('adminStatCodRemitted').textContent=money(remitted);
+  $('adminStatCashOnHand').textContent=money(finance.admin_cash_on_hand_estimate);
+  $('adminStatCodOutstanding').textContent=money(outstanding);
+  $('adminStatProductCost').textContent=missingCost?money(knownCost)+' + অসম্পূর্ণ':money(knownCost);
+  $('adminStatProductMargin').textContent=missingCost?money(productMargin)+'*':money(productMargin);
+  $('adminStatCostMissing').textContent=bn(missingCost);
+ }catch(error){
+  ids.forEach(id=>{const el=$(id);if(el)el.textContent='—';});
+  if(range)range.textContent='লোড হয়নি';
+  const note=$('adminOrderStats')?.querySelector('p.muted');
+  if(note)note.textContent='২৮ দিনের আর্থিক হিসাব সম্পূর্ণ লোড হয়নি: '+(error.message||error);
+ }
+}
+async function loadCodOrders(){
+ const box=$('codOrders');if(!box)return;
+ loadAdminOrderStats();
+ box.innerHTML='<div class="panel">অর্ডার লোড হচ্ছে…</div>';
+ const fields='id,customer_id,shop_id,order_status,payment_method,payment_status,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_name_snapshot,customer_phone_snapshot,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,assigned_partner_id';
+ const {data,error}=await client.from('orders').select(fields).eq('payment_method','cod').order('created_at',{ascending:false}).limit(100);
+ if(error){box.innerHTML='<div class="panel">অর্ডার লোড হয়নি: '+escapeHtml(error.message)+'</div>';return;}
+ $('codOrderCount').textContent=bn(data.length)+'টি';
+ if(!data.length){box.innerHTML='<div class="panel">এখনও কোনো COD অর্ডার নেই।</div>';return;}
+ const ids=data.map(o=>o.id);
+ const {data:events,error:eventError}=await client.from('delivery_events').select('order_id,event_type,created_at,note').in('order_id',ids).order('created_at',{ascending:true});
+ const {data:itemRows,error:itemError}=await client.from('order_items').select('order_id,product_name_snapshot,quantity,unit_price,unit_cost_snapshot').in('order_id',ids);
+ const grouped={};(events||[]).forEach(e=>(grouped[e.order_id]??=[]).push(e));
+ const groupedItems={};(itemRows||[]).forEach(item=>(groupedItems[item.order_id]??=[]).push(item));
+ box.innerHTML=data.map(o=>{
+  const id=escapeHtml(o.id),lat=Number(o.delivery_latitude),lng=Number(o.delivery_longitude),hasGps=Number.isFinite(lat)&&Number.isFinite(lng);
+  const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)+'">📍 গ্রাহকের লোকেশন</a>':'<span class="muted">GPS নেই — লিখিত ঠিকানা দেওয়া আছে</span>';
+  const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+escapeHtml(adminOrderEventLabel(e.event_type))+' · '+escapeHtml(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||'<div class="muted">অর্ডার কনফার্ম হয়েছে</div>';
+  const items=groupedItems[o.id]||[];
+  const itemSales=items.reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_price||0),0);
+  const missing=items.filter(x=>x.unit_cost_snapshot===null||x.unit_cost_snapshot===undefined).length;
+  const itemCost=items.filter(x=>x.unit_cost_snapshot!==null&&x.unit_cost_snapshot!==undefined).reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_cost_snapshot),0);
+  const itemMargin=itemSales-itemCost;
+  const codActions=o.customer_confirmation_status==='pending'&&!o.admin_order_decision?'<div class="row" style="margin-top:10px"><button type="button" data-admin-cod-decision="confirm" data-order-id="'+id+'">Admin Confirm</button><button type="button" class="danger" data-admin-cod-decision="cancel" data-order-id="'+id+'">Admin Cancel</button></div>':'<div class="muted">দোকানের সিদ্ধান্ত: '+escapeHtml(o.shop_availability_decision||'অপেক্ষমাণ')+' · Admin সিদ্ধান্ত: '+escapeHtml(o.admin_order_decision||'অপেক্ষমাণ')+'</div>';
+  const itemHtml=itemError?'<div class="muted">পণ্যের হিসাব লোড হয়নি: '+escapeHtml(itemError.message)+'</div>':items.length?'<div class="panel"><b>অর্ডারের পণ্য ও মার্জিন</b>'+items.map(x=>'<div class="statusline">'+escapeHtml(x.product_name_snapshot)+' · '+bn(x.quantity)+' × ₹'+bn(Number(x.unit_price||0))+' · বিক্রয় ₹'+bn(Number(x.quantity||0)*Number(x.unit_price||0))+' · ক্রয়মূল্য '+(x.unit_cost_snapshot===null||x.unit_cost_snapshot===undefined?'পুরোনো অর্ডার: নেই':'₹'+bn(Number(x.quantity||0)*Number(x.unit_cost_snapshot)))+'</div>').join('')+'<p>পণ্যের বিক্রয়: ₹'+bn(itemSales)+' · জানা ক্রয়মূল্য: ₹'+bn(itemCost)+' · <b>গ্রস মার্জিন: '+(missing?'অসম্পূর্ণ — ₹'+bn(itemMargin)+' (আংশিক)':'₹'+bn(itemMargin))+'</b></p></div>':'<div class="muted">এই অর্ডারের পণ্যের লাইন পাওয়া যায়নি।</div>';
+  return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(o.order_status||'accepted')+'</span></div>'+
+   '<p>গ্রাহক: '+escapeHtml(o.customer_name_snapshot||'')+' · '+escapeHtml(o.customer_phone_snapshot||'')+'</p>'+
+   '<p>ঠিকানা: '+escapeHtml(o.delivery_address||'')+'</p><p>'+gps+'</p>'+
+   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · নির্দিষ্ট ডেলিভারি চার্জ: ₹'+bn(Number(o.delivery_fee||50))+' · <b>মোট: ₹'+bn(Number(o.total_amount||0))+'</b></p>'+
+   '<p>Delivery Partner: <b>'+(o.assigned_partner_id?'নির্ধারিত':'এখনও গ্রহণ করেননি')+'</b></p>'+
+   '<div class="statusline">বর্তমান স্ট্যাটাস: '+escapeHtml(o.order_status||'accepted')+' · COD · '+escapeHtml(o.payment_status||'pending')+'</div>'+
+   itemHtml+codActions+
+   '<div class="panel"><b>সম্পূর্ণ অর্ডার টাইমলাইন</b>'+timeline+(eventError?'<div class="muted">টাইমলাইন লোড হয়নি: '+escapeHtml(eventError.message)+'</div>':'')+'</div>'+
+   '</article>';
+ }).join('');
+ box.querySelectorAll('[data-admin-cod-decision]').forEach(button=>button.addEventListener('click',async()=>{
+  button.disabled=true;
+  try{await adminDecideCodOrder(button.dataset.orderId,button.dataset.adminCodDecision);}
+  finally{button.disabled=false;}
+ }));
+}
+
+async function adminRetryCodPush(id){
+ if(!confirm('এই অর্ডারের চূড়ান্ত Push Notification আবার পাঠানোর চেষ্টা করবেন?'))return;
+ say('Push Notification আবার পাঠানো হচ্ছে…');
+ const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',action:'retry_push',order_id:id}});
+ if(error){say('Push retry অনুরোধ ব্যর্থ: '+error.message);return;}
+ if(data?.error){say('Push retry অনুরোধ ব্যর্থ: '+data.error);return;}
+ say('Push retry ফলাফল: '+(data?.push||'অপেক্ষমাণ')+'.');
+}
+async function adminDecideCodOrder(id,decision){
+ let fee=null;
+ if(decision==='confirm'){
+  const raw=prompt('গ্রাহকের লোকেশন ও দূরত্ব দেখে ডেলিভারি চার্জ (₹) লিখুন:');
+  if(raw===null)return;
+  fee=Number(raw);
+  if(!Number.isFinite(fee)||fee<0||fee>100000){say('সঠিক ডেলিভারি চার্জ লিখুন।');return;}
+ }
+ if(!confirm(decision==='confirm'?'Admin Confirm ও ডেলিভারি চার্জ সংরক্ষণ করবেন?':'এই অর্ডার Cancel করবেন?'))return;
+ say('Admin সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {data,error}=await client.functions.invoke('decide-cod-order',{body:{actor:'admin',order_id:id,decision,delivery_fee:fee}});
+ if(error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+error.message);return;}
+ if(data?.error){say('সিদ্ধান্ত সংরক্ষণ হয়নি: '+data.error);return;}
+ const pushState=data?.push||'অবস্থা পাওয়া যায়নি';
+ const pushMessage=pushState==='sent'?'গ্রাহকের Push Notification Firebase-এ পাঠানো হয়েছে।':pushState==='waiting_for_second_decision'?'সিদ্ধান্ত সংরক্ষিত। অন্য পক্ষের সিদ্ধান্তের অপেক্ষায়; এখনো গ্রাহক Notification পাঠানো হয়নি।':pushState==='pending_no_registered_device'?'সিদ্ধান্ত সংরক্ষিত, কিন্তু গ্রাহকের কোনো নিবন্ধিত Push ডিভাইস পাওয়া যায়নি।':pushState==='queued_but_not_dispatched'?'সিদ্ধান্ত সংরক্ষিত; Notification Queue তৈরি হয়েছে, পাঠানো সম্পূর্ণ হয়নি।':'Notification অবস্থা: '+pushState+'.';
+ say('Admin সিদ্ধান্ত সংরক্ষিত। '+pushMessage);
+ await loadCodOrders();
+}
+
+async function renderAdminComplaintPhotos(root){
+ const {data}=await client.auth.getSession(),token=data.session?.access_token;if(!token)return;
+ for(const holder of root.querySelectorAll('[data-admin-complaint-images]')){
+  let paths=[];try{paths=JSON.parse(holder.dataset.adminComplaintImages||'[]')}catch(e){}
+  const urls=await Promise.all(paths.map(async path=>{
+   const r=await fetch(SUPABASE_URL+'/storage/v1/object/sign/complaint-evidence/'+path,{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
+   if(!r.ok)return null;const d=await r.json();return SUPABASE_URL+'/storage/v1'+d.signedURL;
+  }));
+  holder.innerHTML=urls.filter(Boolean).map(url=>'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener"><img src="'+escapeHtml(url)+'" alt="Customer complaint photo" style="width:96px;height:96px;object-fit:cover;border-radius:8px;margin:5px"></a>').join('');
+ }
+}
+function openPayoutPaymentDialog(item,sourceButton){
+ const old=document.getElementById('payoutPaymentDialog');if(old)old.remove();
+ const overlay=document.createElement('div');overlay.id='payoutPaymentDialog';
+ overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(10,20,30,.62);display:grid;place-items:center;padding:18px;';
+ overlay.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="payoutDialogTitle" style="width:min(100%,430px);background:var(--card,#fff);color:var(--text,#17202a);border:1px solid var(--border,#dce3e8);border-radius:18px;padding:20px;box-shadow:0 22px 70px rgba(0,0,0,.28)">'+
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3 id="payoutDialogTitle" style="margin:0">Partner Payout</h3><button type="button" data-dialog-close aria-label="বন্ধ করুন" style="min-width:38px;padding:7px">✕</button></div>'+
+  '<p style="margin:14px 0 4px">পরিশোধযোগ্য টাকা</p><div style="font-size:27px;font-weight:800;margin-bottom:16px">₹'+bn(Number(item.amount||0))+'</div>'+
+  '<label for="payoutMethod">Payment Method</label><select id="payoutMethod" style="width:100%;margin:7px 0 14px;padding:12px;border:1px solid var(--border,#ccd5dc);border-radius:10px;background:var(--input,#fff);color:inherit"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select>'+
+  '<label for="payoutReference">Payment Reference / Note</label><input id="payoutReference" type="text" maxlength="120" placeholder="Cash হলে নোট ঐচ্ছিক" style="width:100%;box-sizing:border-box;margin:7px 0 5px;padding:12px;border:1px solid var(--border,#ccd5dc);border-radius:10px;background:var(--input,#fff);color:inherit">'+
+  '<p style="font-size:12px;opacity:.75;margin:3px 0 16px">Cash হলে নোট ঐচ্ছিক। UPI/Bank Transfer হলে Transaction Reference আবশ্যক।</p>'+
+  '<div style="display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap"><button type="button" data-dialog-close class="secondary">বাতিল</button><button type="button" id="savePayoutPayment">Paid সংরক্ষণ করুন</button></div></section>';
+ document.body.appendChild(overlay);
+ const method=overlay.querySelector('#payoutMethod'),reference=overlay.querySelector('#payoutReference'),save=overlay.querySelector('#savePayoutPayment');
+ const close=()=>overlay.remove();
+ overlay.querySelectorAll('[data-dialog-close]').forEach(x=>x.addEventListener('click',close));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ method.addEventListener('change',()=>{reference.required=method.value!=='cash';reference.placeholder=method.value==='cash'?'Cash handover note (ঐচ্ছিক)':'Transaction Reference আবশ্যক';});
+ save.addEventListener('click',async()=>{
+  const paymentMethod=method.value,ref=reference.value.trim();
+  if(paymentMethod!=='cash'&&!ref){reference.focus();say('UPI/Bank Transfer-এর Transaction Reference লিখুন।');return;}
+  if(!confirm('বাস্তবে ₹'+bn(Number(item.amount||0))+' Partner-কে '+(paymentMethod==='cash'?'নগদে':paymentMethod==='upi'?'UPI-তে':'Bank Transfer-এ')+' পরিশোধ করেছেন? পরিশোধ সম্পন্ন হলেই Paid সংরক্ষণ করুন।'))return;
+  save.disabled=true;save.textContent='সংরক্ষণ হচ্ছে…';
+  const {error}=await client.rpc('admin_mark_partner_payout_paid',{p_payout_id:item.id,p_payment_method:paymentMethod,p_payment_reference:ref||null});
+  if(error){say('Payout Paid করা যায়নি: '+error.message);save.disabled=false;save.textContent='আবার চেষ্টা করুন';return;}
+  close();say('Payout Paid হিসেবে সংরক্ষিত হয়েছে।');await loadPartnerPayouts();
+ });
+ method.focus();
+}
+async function loadPartnerPayouts(){
+ const box=$('partnerPayouts');if(!box)return;
+ box.innerHTML='<div class="panel">Payout তালিকা লোড হচ্ছে…</div>';
+ const {data,error}=await client.rpc('admin_get_partner_payouts');
+ if(error){box.innerHTML='<div class="panel">Payout লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('partnerPayoutCount').textContent='ত্রুটি';return;}
+ const rows=Array.isArray(data)?data:[];
+ $('partnerPayoutCount').textContent=bn(rows.length)+'টি';
+ if(!rows.length){box.innerHTML='<div class="panel">এখনও কোনো Delivery Partner payout নেই।</div>';return;}
+ box.innerHTML=rows.map(x=>{
+  const id=escapeHtml(x.id),isPending=['pending','approved'].includes(x.payout_status);
+  return '<article class="application"><div class="row"><b>₹'+bn(Number(x.amount||0))+'</b><span class="tag">'+escapeHtml(x.payout_status)+'</span></div>'+
+   '<p><b>Partner:</b> '+escapeHtml(x.partner_name||'—')+' · '+escapeHtml(x.partner_phone||'—')+'</p>'+
+   '<p><b>Order:</b> #'+escapeHtml(String(x.order_id||'').slice(0,8))+' · '+escapeHtml(x.order_status||'—')+'</p>'+
+   '<p><b>ঠিকানা:</b> '+escapeHtml(x.delivery_address||'—')+'</p>'+
+   '<p><b>তৈরি:</b> '+escapeHtml(x.created_at?new Date(x.created_at).toLocaleString('bn-IN'):'—')+'</p>'+
+   (x.payment_method?'<p><b>Payment Method:</b> '+escapeHtml(x.payment_method)+'</p>':'')+(x.payment_reference?'<p><b>Payment Reference:</b> '+escapeHtml(x.payment_reference)+'</p>':'')+
+   (x.paid_at?'<p><b>পরিশোধের সময়:</b> '+escapeHtml(new Date(x.paid_at).toLocaleString('bn-IN'))+'</p>':'')+
+   (isPending&&x.order_status==='delivered'?'<button data-payout-paid="'+id+'">Payment করে Paid চিহ্নিত করুন</button>':'')+
+   '</article>';
+ }).join('');
+ box.querySelectorAll('[data-payout-paid]').forEach(b=>b.addEventListener('click',()=>{
+  const item=rows.find(x=>x.id===b.dataset.payoutPaid);
+  if(item)openPayoutPaymentDialog(item,b);
+ }));
+}
+
+async function mshAdminDispatchShopPayoutPush(orderId){
+ try{
+  const {data}=await client.auth.getSession();const token=data?.session?.access_token;
+  if(!token)return;
+  const response=await fetch(SUPABASE_URL+'/functions/v1/dispatch-order-workflow-push',{
+   method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({order_id:orderId})
+  });
+  const result=await response.json().catch(()=>({}));if(!response.ok||result.error||result.success===false||Number(result.failed||0)>0)console.warn('Shop payout notification dispatch deferred:',result.error||result.message||response.status);
+ }catch(error){console.warn('Shop payout notification dispatch deferred:',error);}
+}
+async function loadShopPayouts(){
+ const box=$('shopPayouts');if(!box)return;
+ box.innerHTML='<div class="panel">দোকানদারের পাওনা হিসাব লোড হচ্ছে…</div>';
+ const {data,error}=await client.rpc('admin_get_shop_payouts');
+ if(error){box.innerHTML='<div class="panel">দোকানদারের হিসাব লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('shopPayoutCount').textContent='ত্রুটি';return;}
+ const rows=Array.isArray(data)?data:[];
+ $('shopPayoutCount').textContent=bn(rows.length)+'টি অর্ডার';
+ if(!rows.length){
+  const {data:candidates,error:candidateError}=await client.rpc('admin_get_legacy_shop_payout_candidates');
+  if(candidateError){box.innerHTML='<div class="panel">পুরোনো অর্ডারের পাওনা লোড হয়নি: '+escapeHtml(candidateError.message)+'</div>';return;}
+  const legacy=Array.isArray(candidates)?candidates:[];
+  if(!legacy.length){box.innerHTML='<div class="panel">এখনও কোনো Delivered ও COD যাচাইকৃত অর্ডারের দোকানদার পেমেন্ট বাকি নেই।</div>';return;}
+  $('shopPayoutCount').textContent=bn(legacy.length)+'টি পুরোনো অর্ডার';
+  box.innerHTML=legacy.map(o=>{
+   const id=escapeHtml(o.id),paid=o.manual_status==='paid';
+   return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+(paid?'Admin Paid':'পাওনা নির্ধারণ বাকি')+'</span></div>'+
+    '<p><b>দোকান:</b> '+escapeHtml(o.shop_name||'—')+'</p><p>পণ্যের বিক্রয়: ₹'+bn(o.subtotal)+' · COD মোট: ₹'+bn(o.total_amount)+'</p>'+
+    (Array.isArray(o.items)?o.items.map(i=>'<p>'+escapeHtml(i.product_name_snapshot||'পণ্য')+' · '+bn(i.quantity)+'টি · ক্রয়মূল্য ₹'+bn(i.current_cost_price??i.unit_cost_snapshot??0)+' × '+bn(i.quantity)+' = ₹'+bn(Number(i.quantity)*Number(i.current_cost_price??i.unit_cost_snapshot??0))+' · বিক্রয় ₹'+bn(Number(i.quantity)*Number(i.unit_price))+'</p>').join(''):'')+
+    (paid?'<div class="statusline">Admin Paid: ₹'+bn(o.manual_amount)+' · '+escapeHtml(o.payment_method||'—')+' · রেফারেন্স: '+escapeHtml(o.payment_reference||'—')+'<br>কারণ: '+escapeHtml(o.manual_reason||'—')+'<br>সময়: '+escapeHtml(o.paid_at?new Date(o.paid_at).toLocaleString('bn-IN'):'—')+'<br>'+(o.shop_confirmed_at?'✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(o.shop_confirmed_at).toLocaleString('bn-IN')):'🕒 দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ')+'</div>':
+    '<p><b>দোকানদারের পাওনা (সংরক্ষিত ক্রয়মূল্য অনুযায়ী): ₹'+bn(o.calculated_shop_due||0)+'</b></p><p><b>Monisha-র গ্রস মার্জিন:</b> ₹'+bn(Number(o.subtotal||0)-Number(o.calculated_shop_due||0))+'</p><p class="muted">পাওনা = পণ্যের ক্রয়মূল্য × বিক্রিত পরিমাণ।</p><div class="field"><label>পরিশোধের পদ্ধ</label><select data-legacy-method="'+id+'"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select></div><button data-legacy-payout="'+id+'">₹'+bn(o.calculated_shop_due||0)+' পেমেন্ট Confirm করুন</button>')+
+    '</article>';
+  }).join('');
+  box.querySelectorAll('[data-legacy-payout]').forEach(btn=>btn.addEventListener('click',async()=>{
+   const order=legacy.find(x=>x.id===btn.dataset.legacyPayout);if(!order)return;
+   if(!order.calculation_complete){say('পণ্যের সংরক্ষিত ক্রয়মূল্য নেই; পেমেন্ট করা যাবে না।');return;}
+   const amount=Number(order.calculated_shop_due||0);
+   const method=box.querySelector('[data-legacy-method="'+order.id+'"]')?.value;if(!method)return;
+   if(!confirm(order.shop_name+'-কে ₹'+bn(amount)+' '+(method==='cash'?'নগদে':method==='upi'?'UPI-তে':'Bank Transfer-এ')+' বাস্তবে পরিশোধ করেছেন—নিশ্চিত?'))return;
+   btn.disabled=true;btn.textContent='সংরক্ষণ হচ্ছে…';
+   const {error}=await client.rpc('admin_record_legacy_shop_payout',{p_order_id:order.id,p_payment_method:method,p_payment_reference:null});
+   if(error){say('পেমেন্ট সংরক্ষিত হয়নি: '+error.message);btn.disabled=false;btn.textContent='আবার চেষ্টা করুন';return;}
+   say('Admin Payment Confirm হয়েছে। দোকানদারকে নোটিফিকেশন পাঠানো হচ্ছে…');
+   await mshAdminDispatchShopPayoutPush(order.id);
+   await loadShopPayouts();
+  }));
+  return;
+ }
+ const groups=new Map();
+ rows.forEach(x=>{const key=x.shop_id;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);});
+ box.innerHTML=[...groups.entries()].map(([shopId,items])=>{
+  const pending=items.filter(x=>x.payout_status==='pending').reduce((s,x)=>s+Number(x.amount||0),0);
+  const paid=items.filter(x=>x.payout_status==='paid').reduce((s,x)=>s+Number(x.amount||0),0);
+  const margin=items.reduce((s,x)=>s+Number(x.platform_margin||0),0);
+  const detail=items.map(x=>{
+   const id=escapeHtml(x.id);
+   return '<div class="statusline"><b>অর্ডার #'+escapeHtml(String(x.order_id||'').slice(0,8))+'</b> · '+escapeHtml(x.payout_status)+'<br>Admin-এর কাছে COD জমা: ₹'+bn(Number(x.admin_received_amount||0))+' · পণ্যের বিক্রয়: ₹'+bn(Number(x.product_sales||0))+' · দোকানদারের পাওনা: ₹'+bn(Number(x.amount||0))+' · Monisha-র গ্রস মার্জিন: ₹'+bn(Number(x.platform_margin||0))+
+    (x.paid_at?'<br>পেমেন্টের সময়: '+escapeHtml(new Date(x.paid_at).toLocaleString('bn-IN')):'')+
+    (x.payment_method?'<br>পদ্ধতি: '+escapeHtml(x.payment_method):'')+
+    (x.payment_reference?'<br>রেফারেন্স: '+escapeHtml(x.payment_reference):'')+
+    (x.payout_status==='pending'?'<br><label>পরিশোধের পদ্ধতি</label><select data-shop-payout-method="'+id+'"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select><button data-shop-payout-paid="'+id+'">₹'+bn(Number(x.amount||0))+' পেমেন্ট Confirm করুন</button>':(x.shop_confirmed_at?'<br>✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(x.shop_confirmed_at).toLocaleString('bn-IN')):'<br>🕒 Admin Paid করেছেন; দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ'))+'</div>';
+  }).join('');
+  return '<article class="application"><div class="row"><b>'+escapeHtml(items[0].shop_name||'দোকান')+'</b><span class="tag">'+bn(items.length)+'টি অর্ডার</span></div>'+
+   '<p>দোকানদার: '+escapeHtml(items[0].owner_name||'—')+' · '+escapeHtml(items[0].owner_phone||'—')+'</p>'+
+   '<p>মোট প্রাপ্য (সব Delivered ও Verified অর্ডার): <b>₹'+bn(items.reduce((s,x)=>s+Number(x.amount||0),0))+'</b></p>'+
+   '<p>ইতিমধ্যে পরিশোধ: <b>₹'+bn(paid)+'</b> · এখনও দিতে হবে: <b>₹'+bn(pending)+'</b></p>'+
+   '<p>Monisha-র পণ্যের গ্রস মার্জিন: ₹'+bn(margin)+'</p><h3>অর্ডারভিত্তিক পেমেন্ট ইতিহাস</h3>'+detail+'</article>';
+ }).join('');
+ box.querySelectorAll('[data-shop-payout-paid]').forEach(b=>b.addEventListener('click',async()=>{
+  const item=rows.find(x=>x.id===b.dataset.shopPayoutPaid);if(!item)return;
+  const method=box.querySelector('[data-shop-payout-method="'+item.id+'"]')?.value;if(!method)return;
+  if(!confirm('বাস্তবে '+escapeHtml(item.shop_name)+'-কে ₹'+bn(Number(item.amount||0))+' '+(method==='cash'?'নগদে':method==='upi'?'UPI-তে':'Bank Transfer-এ')+' পরিশোধ করেছেন?'))return;
+  b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
+  const {error}=await client.rpc('admin_mark_shop_payout_paid',{p_payout_id:item.id,p_payment_method:method,p_payment_reference:null});
+  if(error){say('দোকানদারের পেমেন্ট Paid হয়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
+  say('দোকানদারের পেমেন্ট Paid হয়েছে। নোটিফিকেশন পাঠানো হচ্ছে…');await mshAdminDispatchShopPayoutPush(item.order_id);await loadShopPayouts();
+ }));
+}
+
+async function loadCodRemittances(){
+ const box=$('codRemittances');if(!box)return;
+ box.innerHTML='<div class="panel">COD Cash জমার তালিকা লোড হচ্ছে…</div>';
+ const {data,error}=await client.rpc('admin_get_cod_remittances');
+ if(error){box.innerHTML='<div class="panel">COD Cash তালিকা লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('codRemitCount').textContent='ত্রুটি';return;}
+ const rows=Array.isArray(data)?data:[];
+ $('codRemitCount').textContent=bn(rows.length)+'টি';
+ if(!rows.length){box.innerHTML='<div class="panel">এখনও কোনো COD Cash জমার রেকর্ড নেই।</div>';return;}
+ box.innerHTML=rows.map(x=>{
+  const id=escapeHtml(x.id),ready=x.collected_at&&Number(x.amount_collected)===Number(x.amount_due)&&x.verification_status!=='verified';
+  return '<article class="application"><div class="row"><b>Order #'+escapeHtml(String(x.order_id).slice(0,8))+'</b><span class="tag">'+escapeHtml(x.verification_status)+'</span></div>'+
+   '<p><b>'+(x.collector_type==='shop'?'Shop Collector:':'Delivery Partner:')+'</b> '+escapeHtml(x.collector_name||x.partner_name||'—')+' · '+escapeHtml(x.collector_phone||x.partner_phone||'—')+'</p>'+
+   '<p>COD পাওয়ার কথা: ₹'+bn(x.amount_due)+' · '+(x.collector_type==='shop'?'দোকান থেকে সংগৃহীত: ':'Partner Cash পেয়েছেন: ')+'₹'+bn(x.amount_collected)+' · Admin-কে জমা: ₹'+bn(x.amount_remitted)+'</p>'+
+   (x.remitted_at?'<p>জমার সময়: '+escapeHtml(new Date(x.remitted_at).toLocaleString('bn-IN'))+'</p>':'')+
+   (ready?'<button data-cod-received="'+id+'">Cash হাতে পেয়েছি — Received নিশ্চিত করুন</button>':'')+
+   (x.verification_status==='verified'?'<p>✅ Main Admin Cash Received নিশ্চিত করেছেন।</p>':'<p class="muted">'+(x.collector_type==='shop'?'দোকানের Cash Collection':'Partner-এর Cash Collection')+' ও Admin-এর বাস্তব গ্রহণ—দুটি আলাদা ধাপ।</p>')+
+   '</article>';
+ }).join('');
+ box.querySelectorAll('[data-cod-received]').forEach(b=>b.onclick=async()=>{
+  const item=rows.find(x=>x.id===b.dataset.codReceived);
+  if(!confirm('আপনি কি বাস্তবে '+(item.collector_type==='shop'?'দোকানদারের':'Delivery Partner-এর')+' কাছ থেকে সম্পূর্ণ ₹'+bn(item.amount_due)+' নগদ হাতে পেয়েছেন?'))return;
+  b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
+  const {error}=await client.rpc('admin_confirm_cod_cash_received',{p_ledger_id:b.dataset.codReceived,p_amount:item.amount_due,p_reference:'Cash received by Main Admin'});
+  if(error){say('Cash Received নিশ্চিত হয়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
+  say('COD Cash Main Admin Received হিসেবে যাচাই হয়েছে।');await loadCodRemittances();
+ });
+}
+async function loadAdminComplaints(){
+ const box=$('adminComplaints');if(!box)return;
+ box.innerHTML='<div class="panel">অভিযোগ লোড হচ্ছে…</div>';
+ const {data,error}=await client.rpc('admin_list_complaints',{p_limit:150});
+ if(error){box.innerHTML='<div class="panel">অভিযোগ লোড হয়নি: '+escapeHtml(error.message)+'<br><span class="muted">Staging-এ Admin Complaint Review SQL migration প্রয়োগ ও Admin RPC permission যাচাই করুন।</span></div>';$('complaintCount').textContent='ত্রুটি';return;}
+ const rows=Array.isArray(data)?data:[];
+ $('complaintCount').textContent=bn(rows.length)+'টি';
+ if(!rows.length){box.innerHTML='<div class="panel">এখনও কোনো সার্ভার অভিযোগ নেই।</div>';return;}
+ const labels={open:'নতুন',under_review:'তদন্তাধীন',awaiting_response:'অতিরিক্ত তথ্য অপেক্ষমাণ',resolved:'সমাধান',rejected:'প্রত্যাখ্যাত',appealed:'আপিল'};
+ box.innerHTML=rows.map(c=>{
+  const id=escapeHtml(c.id),status=String(c.status||'open');
+  const detail=[['অভিযোগকারী',c.reporter_name],['ফোন',c.reporter_phone],['অ্যাকাউন্টের ধরন',c.subject_role],['Order ID',c.order_id],['ধরন',c.complaint_type],['বিবরণ',c.description],['জমার সময়',c.created_at],['Admin নোট',c.admin_decision]];
+  const initialPhotos='<div data-admin-complaint-images="'+escapeHtml(JSON.stringify(c.evidence_urls||[]))+'"></div>';
+  const messages=Array.isArray(c.messages)?c.messages:[];
+  const thread=messages.map(m=>'<p style="padding:8px;background:#f4f1fb;border-radius:8px"><b>'+(m.sender_role==='admin'?'Admin':m.sender_role==='shop_manager'?'Shop Manager':m.sender_role==='delivery_partner'?'Delivery Partner':'Customer')+':</b> '+escapeHtml(m.message||'')+'<br><span class="muted">'+escapeHtml(m.created_at||'')+'</span><div data-admin-complaint-images="'+escapeHtml(JSON.stringify(m.image_paths||[]))+'"></div></p>').join('');
+  const actions=status==='resolved'||status==='rejected'?'':'<div class="row"><button class="secondary" data-complaint-id="'+id+'" data-complaint-decision="under_review">তদন্তাধীন</button><button class="secondary" data-complaint-id="'+id+'" data-complaint-decision="awaiting_response">তথ্য চাই</button><button data-complaint-id="'+id+'" data-complaint-decision="resolved">সমাধান</button><button class="danger" data-complaint-id="'+id+'" data-complaint-decision="rejected">প্রত্যাখ্যান</button></div>';
+  const replyForm='<form class="panel" data-admin-reply-form="'+id+'" style="margin-top:10px"><b>Admin-এর উত্তর পাঠান</b><textarea class="field" name="message" maxlength="3000" required placeholder="গ্রাহক / দোকান ম্যানেজারকে উত্তর লিখুন"></textarea><label>ছবি (ঐচ্ছিক · সর্বোচ্চ ৩টি, ৫ MB করে)</label><input class="field" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><button class="small" type="submit">উত্তর পাঠান</button><div class="muted" role="status"></div></form>';
+  return '<article class="application"><div class="row"><b>অভিযোগ #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(labels[status]||status)+'</span></div>'+detail.filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=='').map(x=>'<p><span class="muted">'+x[0]+': </span>'+escapeHtml(x[1])+'</p>').join('') +initialPhotos+(thread?'<h3>বার্তার ইতিহাস</h3>'+thread:'')+actions+replyForm+'</article>';
+ }).join('');
+ await renderAdminComplaintPhotos(box);
+ box.querySelectorAll('button[data-complaint-id]').forEach(b=>b.addEventListener('click',()=>reviewComplaint(b.dataset.complaintId,b.dataset.complaintDecision)));
+ box.querySelectorAll('form[data-admin-reply-form]').forEach(form=>form.addEventListener('submit',async ev=>{
+  ev.preventDefault();const button=form.querySelector('button'),status=form.querySelector('[role="status"]'),message=String(new FormData(form).get('message')||'').trim(),files=Array.from(form.querySelector('[name="photos"]').files||[]);
+  if(!message||files.length>3||files.some(x=>!['image/jpeg','image/png','image/webp'].includes(x.type)||x.size>5*1024*1024)){status.textContent='উত্তর লিখুন; সর্বোচ্চ ৩টি JPG/PNG/WebP ছবি, প্রতিটি ৫ MB।';return;}
+  button.disabled=true;status.textContent='পাঠানো হচ্ছে…';
+  try{
+   const {data:{session}}=await client.auth.getSession();if(!session?.access_token)throw new Error('Admin session নেই');
+   const paths=[];for(const file of files){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg',path=session.user.id+'/'+form.dataset.adminReplyForm+'/'+crypto.randomUUID()+'.'+ext;const up=await fetch(SUPABASE_URL+'/storage/v1/object/complaint-evidence/'+path,{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':file.type,'x-upsert':'false'},body:file});if(!up.ok)throw new Error('ছবি আপলোড হয়নি');paths.push(path);}
+   const {error}=await client.rpc('admin_reply_to_complaint',{p_complaint_id:form.dataset.adminReplyForm,p_message:message,p_image_paths:paths});if(error)throw error;
+   say('Admin-এর উত্তর পাঠানো হয়েছে।');await loadAdminComplaints();
+  }catch(err){status.textContent='উত্তর পাঠানো যায়নি: '+err.message;button.disabled=false;}
+ }));
+}
+async function reviewComplaint(id,decision){
+ const labels={under_review:'তদন্তাধীন',awaiting_response:'অতিরিক্ত তথ্য অপেক্ষমাণ',resolved:'সমাধান',rejected:'প্রত্যাখ্যান'};
+ const note=prompt('Admin নোট / সিদ্ধান্তের কারণ লিখুন (ঐচ্ছিক):');
+ if(note===null)return;
+ if(!confirm('এই অভিযোগের অবস্থা "'+labels[decision]+'" করবেন?'))return;
+ say('অভিযোগের সিদ্ধান্ত সংরক্ষণ হচ্ছে…');
+ const {data,error}=await client.rpc('admin_review_complaint',{p_complaint_id:id,p_decision:decision,p_admin_note:note||null});
+ if(error){say('অভিযোগের সিদ্ধান্ত সংরক্ষিত হয়নি: '+error.message);return;}
+ say('অভিযোগের সিদ্ধান্ত সংরক্ষিত হয়েছে।');await loadAdminComplaints();
+}
+
+async function boot(){
+ const hashParams=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);
+ const queryParams=new URLSearchParams(location.search);
+ const isRecovery=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery'||queryParams.has('code');
+ if(isRecovery){
+   // Supabase JS detects the recovery tokens in the URL and establishes a temporary session.
+   // Supabase may return either implicit recovery tokens in the URL hash or a PKCE ?code=.
+   // Let the v2 client finish processing the callback, then read the resulting session.
+   const {data,error}=await withTimeout(client.auth.getSession(),15000,'Recovery session যাচাই');
+   if(error){say('Recovery session যাচাই হয়নি: '+error.message+'। নতুন recovery link প্রয়োজন হতে পারে।');return;}
+   if(data.session){showRecovery();return;}
+   $('login').classList.add('hidden');$('dashboard').classList.add('hidden');$('passwordReset').classList.add('hidden');
+   say('পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ/অসম্পূর্ণ, অথবা এই পেজে সঠিকভাবে ফেরেনি। Supabase Auth-এর Site URL-এ এই admin.html ঠিকানা দিন, তারপর নতুন recovery email পাঠান।');
+   return;
+ }
+ await checkSession();
+}
+boot();
+</script></body></html>

@@ -1,0 +1,10 @@
+{
+  "name": "monisha-shopping-hub-test",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  }
+}
