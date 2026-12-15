@@ -525,7 +525,7 @@ async function loadCustomerOrders(){
     '<div class="muted">তারিখ: '+mshEscape(new Date(o.created_at).toLocaleString('bn-IN'))+'</div>'+
     '<div style="margin:8px 0;padding:8px;background:#f8f7fb;border-radius:9px"><b>অর্ডার করা পণ্য</b>'+items+'</div>'+
     '<div class="row"><span>পণ্যের মোট</span><b>₹'+mshEscape(o.subtotal)+'</b></div>'+
-    '<div class="row"><span>ডেলিভারি চার্জ</span><b>₹'+(o.customer_confirmation_status==='pending'&&!o.admin_order_decision?'Admin নির্ধারণ করবেন':'₹'+mshEscape(o.delivery_fee))+'</b></div>'+
+    '<div class="row"><span>ডেলিভারি চার্জ</span><b>'+(o.customer_confirmation_status==='pending'&&!o.admin_order_decision?'Admin নির্ধারণ করবেন':'₹'+mshEscape(o.delivery_fee))+'</b></div>'+
     '<div class="row"><b>'+(o.customer_confirmation_status==='pending'?'পণ্যের মোট (চূড়ান্ত COD পরে)':'মোট COD')+'</b><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
     '<div class="muted" style="margin-top:8px">ডেলিভারি ঠিকানা: '+mshEscape(o.delivery_address||'')+'</div>'+gps+
     '<div class="panel"><b>অর্ডার ট্র্যাকিং</b>'+decisionSummary+timeline+'</div>'+
@@ -1303,7 +1303,7 @@ async function mshLoadManagerCodOrders(){
    return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+status+'</span></div>'+
     '<div class="muted">'+mshEscape(o.customer_name_snapshot||'গ্রাহক')+' · '+mshEscape(o.customer_phone_snapshot||'')+'<br>'+mshEscape(o.delivery_address||'ঠিকানা দেওয়া নেই')+'<br>'+gps+'</div>'+
     '<div class="muted" style="margin-top:8px">'+items+'</div>'+
-    '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি ₹'+(o.customer_confirmation_status==='pending'&&!o.admin_order_decision?'Admin নির্ধারণ করবেন':'₹'+mshEscape(o.delivery_fee))+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
+    '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি '+(o.customer_confirmation_status==='pending'&&!o.admin_order_decision?'Admin নির্ধারণ করবেন':'₹'+mshEscape(o.delivery_fee))+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
     '<div class="statusline">COD · '+status+' · '+(o.delivery_method==='shop_self_delivery'?'দোকানের নিজস্ব ডেলিভারি':'Delivery Partner')+'</div>'+decisionControls+pack+'</article>';
   }).join('');
   box.querySelectorAll('[data-shop-cod-decision]').forEach(button=>button.addEventListener('click',async()=>{
