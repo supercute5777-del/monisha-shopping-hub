@@ -36,6 +36,9 @@ jobs:
           cp admin.html public/admin.html
           cp delivery.html public/delivery.html
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
+          cp manifest.json public/manifest.json
+          mkdir -p public/icons
+          cp icons/* public/icons/
 
       - name: Deploy test Worker
         run: npx wrangler@4 deploy
