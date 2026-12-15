@@ -1405,7 +1405,19 @@ async function mshLoadManagerCodOrders(loadMore=false){
 }
 async function mshLoadManagerProducts(){
  const pendingBox=document.getElementById('managerPendingProducts'),approvedBox=document.getElementById('managerApprovedProducts');
- if(!pendingBox||!approvedBox||!managerUser?.shopId)return;
+ if(!pendingBox||!approvedBox)return;
+ if(!mshManagerSession?.accessToken){
+  const message='Manager লগইন সেশন পাওয়া যায়নি। নিরাপদ Manager Sign In থেকে আবার লগইন করুন।';
+  pendingBox.innerHTML='<div class="notice">'+mshEscape(message)+'</div><button type="button" class="small outline" onclick="renderManagerAuth()">Manager Sign In</button>';
+  approvedBox.textContent='সেশন যাচাইয়ের অপেক্ষায়।';
+  return;
+ }
+ if(!managerUser?.shopId){
+  const message='এই Manager Account-এর সঙ্গে অনুমোদিত Shop যুক্ত পাওয়া যায়নি। Sign Out করে আবার Sign In ও Shop Claim করুন।';
+  pendingBox.innerHTML='<div class="notice">'+mshEscape(message)+'</div><button type="button" class="small outline" onclick="mshManagerSignOut()">Sign Out</button>';
+  approvedBox.textContent='Shop সংযোগ যাচাই প্রয়োজন।';
+  return;
+ }
  pendingBox.textContent='Pending পণ্য লোড হচ্ছে…';approvedBox.textContent='অনুমোদিত পণ্য লোড হচ্ছে…';
  try{
   const rows=await mshManagerApi('/rest/v1/products?select=id,name,category,description,cost_price,selling_price,stock_quantity,image_urls,approval_status,created_at&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
