@@ -519,3 +519,16 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Main source commits for this batch: migration `90cc1aa333571d5c7ab9ed936e8ae6d3bbcf9da6`; customer/manager UI `065c478d3feae91fb57e06e1f5c4ec887c673e6d`; Admin UI `4924fe38c43309af311152f21f6dbf5326c60d24`.
 - Final Main Validation run `49528888270`: success. Final Test Worker deployment run `49528888199`: success; the latest Main build is deployed to the Test Worker.
 - No live checkout/approval/cancellation was fabricated. Production Supabase and Production Worker remain untouched.
+
+
+## 18. User correction: immediate COD confirmation is intended (2026-12-15)
+- User explicitly corrected the prior audit conclusion: immediate order confirmation directly from Customer Checkout is the intended behavior and must be preserved. The earlier recommendation to make new orders `placed/pending` for two-party approval was an incorrect assistant assumption and has been reversed.
+- Restored `create_cod_order_with_location` on Staging and Main to create an immediately accepted/confirmed COD order, with COD payment still pending, the existing ₹50 delivery fee and subtotal+₹50 total. The return payload reports `status='accepted'` and `delivery_fee=50`. Existing server-side price/stock checks and atomic stock decrement at checkout are preserved.
+- Restored Customer cart display to ₹50 delivery fee and the correct total; restored Customer/Manager order fee display and Admin COD total label. Manager delivery method and accurate order status labels remain.
+- Forward corrective migrations added on Main and applied to Staging:
+  - `202612150005_restore_immediate_cod_confirmation.sql`
+  - `202612150006_keep_cod_payment_pending.sql`
+  - `202612150007_restore_customer_order_confirmation_status.sql`
+- Verified final Staging RPC: order_status `accepted`, payment_method `cod`, payment_status `pending`, delivery_fee ₹50, total subtotal+₹50, customer_confirmation_status `confirmed`; anon EXECUTE=false, authenticated EXECUTE=true.
+- The earlier two-party checkout migration remains in migration history but is superseded by the corrective forward migrations above. Do not reapply it or treat its intended behavior as the project requirement.
+- The stock-restoration addition in the COD finalizer remains present for guarded cancellation/revalidation paths; do not remove without a separate lifecycle audit. No live order or inventory was changed.
