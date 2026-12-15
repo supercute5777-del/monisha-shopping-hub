@@ -1142,8 +1142,9 @@ function renderBackendManagerDashboard(){
  '<label>পণ্যের বিবরণ</label><textarea class="field" name="details" maxlength="2000" rows="3"></textarea>'+
  '<label><input type="checkbox" name="quality" required> পণ্যের ছবি, গুণমান, বিবরণ ও মূল্য সঠিক; নিষিদ্ধ বা নকল পণ্য নয়—আমি নিশ্চিত করছি।</label>'+
  '<button type="submit" style="width:100%;margin-top:12px">Admin অনুমোদনের জন্য পণ্য জমা দিন</button><div id="mshProductSubmitStatus" class="muted" role="status" style="margin-top:10px"></div></form>'+
- '<div class="section" id="mshRealProductList">আমার পণ্য</div><div id="mshRealProductRows" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>';
+ '<div class="section" id="mshRealProductList">আমার পণ্য</div><div id="mshRealProductRows" class="panel">পণ্যের তালিকা লোড হচ্ছে…</div>'+'<div class="section">💰 দোকানদারের পেমেন্ট ও হিসাব</div><div id="mshManagerShopPayouts" class="panel">পেমেন্টের হিসাব লোড হচ্ছে…</div>';
  mshLoadRealManagerProducts();
+ mshLoadManagerShopPayouts();
 }
 async function mshLoadRealManagerProducts(){
  const box=document.getElementById('mshRealProductRows');if(!box||!managerUser?.shopId||!mshManagerSession?.accessToken)return;
@@ -1179,6 +1180,18 @@ function mshOrderEventLabel(type){
  const labels={order_confirmed:'অর্ডার কনফার্ম',packed:'প্যাকিং সম্পন্ন',partner_offer_accepted:'ডেলিভারি পার্টনার অর্ডার গ্রহণ করেছেন',partner_offer_declined:'একজন পার্টনার অফার প্রত্যাখ্যান করেছেন',picked_up:'পণ্য দোকান থেকে সংগ্রহ',out_for_delivery:'ডেলিভারির জন্য বেরিয়েছেন',delivered:'ডেলিভারি সম্পন্ন'};
  return labels[type]||String(type||'স্ট্যাটাস আপডেট').replaceAll('_',' ');
 }
+
+async function mshLoadManagerShopPayouts(){
+ const box=document.getElementById('mshManagerShopPayouts');if(!box||!mshManagerSession?.accessToken)return;
+ box.textContent='দোকানদারের পেমেন্টের হিসাব লোড হচ্ছে…';
+ try{
+  const rows=await mshManagerApi('/rest/v1/rpc/manager_get_shop_payouts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const total=rows.reduce((s,x)=>s+Number(x.amount||0),0),paid=rows.filter(x=>x.payout_status==='paid').reduce((s,x)=>s+Number(x.amount||0),0),pending=rows.filter(x=>x.payout_status==='pending').reduce((s,x)=>s+Number(x.amount||0),0),unconfirmed=rows.filter(x=>x.payout_status==='paid'&&!x.shop_confirmed_at).reduce((s,x)=>s+Number(x.amount||0),0);
+  box.innerHTML='<div class="tiles"><div class="tile"><b>মোট প্রাপ্য</b><strong>₹'+total.toFixed(2)+'</strong></div><div class="tile"><b>Admin দিয়েছেন</b><strong>₹'+paid.toFixed(2)+'</strong></div><div class="tile"><b>এখনও বাকি</b><strong>₹'+pending.toFixed(2)+'</strong></div><div class="tile"><b>প্রাপ্তি নিশ্চিত বাকি</b><strong>₹'+unconfirmed.toFixed(2)+'</strong></div></div>'+(rows.length?rows.map(x=>'<article class="panel"><b>অর্ডার #'+mshEscape(String(x.order_id).slice(0,8))+'</b><p>আপনার প্রাপ্য: ₹'+Number(x.amount||0).toFixed(2)+' · অবস্থা: '+(x.payout_status==='paid'?'Admin Paid':'পেমেন্ট বাকি')+'</p>'+(x.payout_status==='paid'?'<p>পদ্ধতি: '+mshEscape(x.payment_method||'—')+' · রেফারেন্স: '+mshEscape(x.payment_reference||'—')+'</p>': '')+(x.shop_confirmed_at?'<div class="notice">✅ আপনি টাকা পাওয়া নিশ্চিত করেছেন · '+mshEscape(new Date(x.shop_confirmed_at).toLocaleString('bn-IN'))+'</div>':(x.payout_status==='paid'?'<button type="button" class="small" data-shop-receipt="'+mshEscape(x.id)+'">✅ এই ডেলিভারির টাকা আমি পেয়েছি</button>':'<div class="muted">Admin পেমেন্ট করলে এখানে নিশ্চিত করার বোতাম আসবে।</div>'))+'</article>').join(''):'<div class="notice">এখনও কোনো Verified ডেলিভারির পাওনা তৈরি হয়নি।</div>');
+  box.querySelectorAll('[data-shop-receipt]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('আপনি কি সত্যিই এই অর্ডারের টাকা হাতে/ব্যাংক/UPI-তে পেয়েছেন?'))return;b.disabled=true;b.textContent='নিশ্চিত করা হচ্ছে…';try{await mshManagerApi('/rest/v1/rpc/manager_confirm_shop_payout_received',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_payout_id:b.dataset.shopReceipt})});alert('আপনার টাকা পাওয়ার নিশ্চিতকরণ সংরক্ষিত হয়েছে।');await mshLoadManagerShopPayouts();}catch(e){alert('নিশ্চিত করা যায়নি: '+e.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';}}));
+ }catch(e){box.textContent='পেমেন্টের হিসাব লোড হয়নি: '+e.message;}
+}
+
 async function mshLoadManagerCodOrders(){
  const box=document.querySelector('[data-msh-manager-section="orders"] #managerCodOrders')||document.getElementById('managerCodOrders')||document.getElementById('managerCodOrdersLegacy');
  if(!box)return;
