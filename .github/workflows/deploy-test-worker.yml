@@ -39,6 +39,8 @@ jobs:
           cp manifest.json public/manifest.json
           mkdir -p public/icons
           cp icons/* public/icons/
+          mkdir -p public/.well-known
+          cp .well-known/assetlinks.json public/.well-known/assetlinks.json
 
       - name: Deploy test Worker
         run: npx wrangler@4 deploy
