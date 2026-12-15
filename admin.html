@@ -635,7 +635,7 @@ $('cancelGlobalLogoutOtp').addEventListener('click',()=>{
 });
 $('verifyGlobalLogoutOtp').addEventListener('click',async()=>{
  const token=$('globalLogoutOtp').value.trim(),status=$('globalLogoutOtpStatus'),button=$('verifyGlobalLogoutOtp');
- if(!/^\\d{6,8}$/.test(token)){status.textContent='সঠিক OTP লিখুন (৬–৮ সংখ্যা)।';return;}
+ if(!/^\d{6,8}$/.test(token)){status.textContent='সঠিক OTP লিখুন (৬–৮ সংখ্যা)।';return;}
  const {data:sessionData,error:sessionError}=await client.auth.getSession();
  if(sessionError||!sessionData.session?.user?.email){status.textContent='Admin session পাওয়া যাচ্ছে না। আবার লগইন করুন।';return;}
  button.disabled=true;button.textContent='OTP যাচাই হচ্ছে…';
