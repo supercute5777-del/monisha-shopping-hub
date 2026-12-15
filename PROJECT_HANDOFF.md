@@ -359,3 +359,12 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Workflow deployment asset preparation was inspected: it copies root index.html, admin.html, delivery.html, and firebase-messaging-sw.js into public/ before deploying, so the current root app files are what the Test Worker serves.
 - No live order was created/packed, no partner offer was created, no real push was sent, and no complaint/product/user data was altered during this final verification. Existing Staging order count remains 4 with 0 shop_self_delivery rows. Production Supabase, Production Worker and Main remain untouched.
 - Remaining true external/manual gates: enable leaked-password protection in Staging Auth settings; perform authenticated four-role browser and end-to-end test with a disposable order/product; dispatch the one pending shop-payout notification through a real signed-in Admin/Manager session; resolve any handset-side FCM delivery issues only after those tests. Do not mark these complete until observed.
+
+
+## 2026-12-15 follow-up: deployment validation and delivery push feedback
+- Extended `scripts/validate_html_scripts.py` to validate `manifest.json`, every declared manifest icon path, PWA manifest linkage in `index.html`, and JavaScript syntax in `firebase-messaging-sw.js`, in addition to inline JavaScript syntax in root HTML files.
+- Validation commit: `578dfb8423b33c55a7d07d0a7167c62562a9aa7f`.
+- GitHub Actions Validate app files run #556 succeeded. Test Worker deployment run #483 started for the same commit; check the run status before describing deployment as complete.
+- Follow-up frontend fix: `mshDispatchDeliveryPartnerPush` now returns a structured success/failure result. After Manager marks an order packed, the UI distinguishes successful push dispatch from a queued/failed notification. The database-created Partner offers remain available in the Delivery Partner dashboard even if push dispatch is unavailable.
+- Follow-up commit: `691bc0c77c8f263d85bb84c6effeebcfbcead677`.
+- No production deployment, production DB migration, test order, or live notification was triggered by this follow-up.
