@@ -3,10 +3,12 @@ name: Validate app files
 on:
   push:
     branches:
+      - main
       - feature/supabase-admin-approval
       - design/world-class-mobile-v1
   pull_request:
     branches:
+      - main
       - feature/supabase-admin-approval
 
 jobs:
