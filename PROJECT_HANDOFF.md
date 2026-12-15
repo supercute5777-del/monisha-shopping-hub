@@ -635,3 +635,20 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - GitHub Actions validation run `49544457557` and Test Worker deployment run `49544457402`, for source commit `2a7988e42c5d8636b63fb66e99a81d3f5ecee835`, both completed successfully. Inline JavaScript and Wrangler configuration checks passed; Test Worker deploy step succeeded.
 - No Production Worker or Production Supabase project was changed. The successful deployment is not equivalent to a real-device browser smoke test; no Admin/Manager session is available in this environment to click through the protected UI or deliver the pending push event.
 - No Staging order status, payment, payout, complaint, profile, or notification event was changed during this work.
+
+
+## 14. Main Customer App blank-page fix and deployment verification (2026-12-15)
+- User asked to complete the Main Customer App audit and proceed with the fixes.
+- Confirmed root cause of the blank customer content: the second inline JavaScript block in root `index.html` contained malformed string concatenation/quotation in `deliveryApplyForm()`. The entire script block failed to parse, preventing the main customer app renderer and its event handlers from running.
+- Fixed `deliveryApplyForm()` using a template literal and escaped customer email/name values with `mshEscape()`. The form still requires a signed-in Customer account and retains the full name, vehicle type, optional registration and delivery area fields.
+- Updated the Local Shops page to identify server-loaded approved shops accurately and removed misleading Demo-shop wording.
+- Confirmed Staging Guest Catalogue contains one approved shop and one approved product; the corresponding public views each return one row. Staging orders count was four at audit time. No customer/order/product records were changed.
+- GitHub Actions HTML/inline-JavaScript validation passed after the fix (Main run `49572215743`; final Test Worker validation run `49572215636`). The validator checks all root HTML files, inline JS, service worker syntax, manifest and icon files.
+- Deployment smoke test initially exposed a separate packaging defect: Test Worker did not copy `manifest.json` or `icons/` into `public/`, so `/manifest.json` returned HTTP 404. Fixed the Test deployment workflow to copy the manifest and icon assets. This was verified by a later full smoke test.
+- Test Worker smoke test passed for `/`, `/admin.html`, `/delivery.html`, `/manifest.json`, and `/firebase-messaging-sw.js`; each returned HTTP 200. The root page was also checked to contain the Staging Supabase URL.
+- Final Main integration commit: `2952e469b24a964a62bb3b6b25aa83ae4d95bed1`.
+- Final Test Worker deployment run: `49572215636` — success. Cloudflare Test Worker version: `f3b28d00-d191-486a-9338-09424c65b268`. Test URL: https://monisha-shopping-hub-test.supercute5777.workers.dev/
+- Production workflow run `49572215766` was skipped by its new guard. Production deployment now requires a manual `workflow_dispatch` with the exact confirmation `DEPLOY`; ordinary Main pushes cannot deploy Production.
+- Production Worker and Production Supabase were not changed. The working source changes are on Main.
+- Remaining verification: real-device browser interaction is still required to confirm the visual Home Page, live shop/product cards, search, customer sign-in, cart, COD checkout and order history. CI smoke tests verify static routes and configuration, not authenticated UI interactions. Do not claim those user journeys have passed until tested with a real browser session.
+- No Staging customer/order/product/payout/complaint/profile records were changed during this fix.
