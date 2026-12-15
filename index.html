@@ -1335,7 +1335,7 @@ async function mshReplaceManagerProductImages(e){
  try{
   const urls=[];
   for(const file of files){
-   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp':'avif'}[file.type];
+   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
    const path=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
    const response=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+path,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':file.type,'x-upsert':'false'},body:file});
    const data=await response.json().catch(()=>({}));
@@ -1399,7 +1399,7 @@ async function mshSubmitManagerProduct(e){
  try{
   const uploadedPaths=[],imageUrls=[];
   for(const imageFile of imageFiles){
-   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp':'avif'}[imageFile.type];
+   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[imageFile.type];
    const uploadedPath=managerUser.shopId+'/'+crypto.randomUUID()+'.'+ext;
    const uploadResponse=await fetch(MSH_SUPABASE_URL+'/storage/v1/object/product-images/'+uploadedPath,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshManagerSession.accessToken,'Content-Type':imageFile.type,'x-upsert':'false'},body:imageFile});
    const uploadData=await uploadResponse.json().catch(()=>({}));
