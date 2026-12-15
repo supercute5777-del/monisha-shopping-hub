@@ -696,7 +696,7 @@ async function loadCodOrders(){
  box.innerHTML=data.map(o=>{
   const id=escapeHtml(o.id),lat=Number(o.delivery_latitude),lng=Number(o.delivery_longitude),hasGps=Number.isFinite(lat)&&Number.isFinite(lng);
   const gps=hasGps?'<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng)+'">📍 গ্রাহকের লোকেশন</a>':'<span class="muted">GPS নেই — লিখিত ঠিকানা দেওয়া আছে</span>';
-  const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+escapeHtml(adminOrderEventLabel(e.event_type))+' · '+escapeHtml(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||'<div class="muted">অর্ডার কনফার্ম হয়েছে</div>';
+  const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+escapeHtml(adminOrderEventLabel(e.event_type))+' · '+escapeHtml(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||'<div class="muted">এখনও কোনো ট্র্যাকিং আপডেট নেই।</div>';
   const items=groupedItems[o.id]||[];
   const itemSales=items.reduce((sum,x)=>sum+Number(x.quantity||0)*Number(x.unit_price||0),0);
   const missing=items.filter(x=>x.unit_cost_snapshot===null||x.unit_cost_snapshot===undefined).length;
@@ -707,7 +707,7 @@ async function loadCodOrders(){
   return '<article class="application"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+escapeHtml(o.order_status||'accepted')+'</span></div>'+
    '<p>গ্রাহক: '+escapeHtml(o.customer_name_snapshot||'')+' · '+escapeHtml(o.customer_phone_snapshot||'')+'</p>'+
    '<p>ঠিকানা: '+escapeHtml(o.delivery_address||'')+'</p><p>'+gps+'</p>'+
-   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · নির্দিষ্ট ডেলিভারি চার্জ: ₹'+bn(Number(o.delivery_fee||50))+' · <b>মোট: ₹'+bn(Number(o.total_amount||0))+'</b></p>'+
+   '<p>পণ্যের মোট: ₹'+bn(Number(o.subtotal||0))+' · ডেলিভারি চার্জ: '+(o.delivery_fee===null||o.delivery_fee===undefined?'Admin নির্ধারণ করবেন':'₹'+bn(Number(o.delivery_fee)))+' · <b>মোট: ₹'+bn(Number(o.total_amount||0))+'</b></p>'+
    '<p>Delivery Partner: <b>'+(o.assigned_partner_id?'নির্ধারিত':'এখনও গ্রহণ করেননি')+'</b></p>'+
    '<div class="statusline">বর্তমান স্ট্যাটাস: '+escapeHtml(o.order_status||'accepted')+' · COD · '+escapeHtml(o.payment_status||'pending')+'</div>'+
    itemHtml+codActions+
@@ -944,12 +944,16 @@ async function loadAdminComplaints(){
   ev.preventDefault();const button=form.querySelector('button'),status=form.querySelector('[role="status"]'),message=String(new FormData(form).get('message')||'').trim(),files=Array.from(form.querySelector('[name="photos"]').files||[]);
   if(!message||files.length>3||files.some(x=>!['image/jpeg','image/png','image/webp'].includes(x.type)||x.size>5*1024*1024)){status.textContent='উত্তর লিখুন; সর্বোচ্চ ৩টি JPG/PNG/WebP ছবি, প্রতিটি ৫ MB।';return;}
   button.disabled=true;status.textContent='পাঠানো হচ্ছে…';
+  let uploadSession=null;const uploadedPaths=[];
   try{
-   const {data:{session}}=await client.auth.getSession();if(!session?.access_token)throw new Error('Admin session নেই');
-   const paths=[];for(const file of files){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg',path=session.user.id+'/'+form.dataset.adminReplyForm+'/'+crypto.randomUUID()+'.'+ext;const up=await fetch(SUPABASE_URL+'/storage/v1/object/complaint-evidence/'+path,{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':file.type,'x-upsert':'false'},body:file});if(!up.ok)throw new Error('ছবি আপলোড হয়নি');paths.push(path);}
+   const {data:{session}}=await client.auth.getSession();if(!session?.access_token)throw new Error('Admin session নেই');uploadSession=session;
+   const paths=[];for(const file of files){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg',path=session.user.id+'/'+form.dataset.adminReplyForm+'/'+crypto.randomUUID()+'.'+ext;const up=await fetch(SUPABASE_URL+'/storage/v1/object/complaint-evidence/'+path,{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':file.type,'x-upsert':'false'},body:file});if(!up.ok)throw new Error('ছবি আপলোড হয়নি');paths.push(path);uploadedPaths.push(path);}
    const {error}=await client.rpc('admin_reply_to_complaint',{p_complaint_id:form.dataset.adminReplyForm,p_message:message,p_image_paths:paths});if(error)throw error;
    say('Admin-এর উত্তর পাঠানো হয়েছে।');await loadAdminComplaints();
-  }catch(err){status.textContent='উত্তর পাঠানো যায়নি: '+err.message;button.disabled=false;}
+  }catch(err){
+   if(uploadSession?.access_token){for(const path of uploadedPaths){try{await fetch(SUPABASE_URL+'/storage/v1/object/complaint-evidence/'+path,{method:'DELETE',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+uploadSession.access_token}});}catch(cleanupError){console.warn('Admin complaint image cleanup failed',cleanupError);}}}
+   status.textContent='উত্তর পাঠানো যায়নি: '+err.message;button.disabled=false;
+  }
  }));
 }
 async function reviewComplaint(id,decision){
