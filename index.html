@@ -302,6 +302,16 @@ const searchAliases={
 };
 function searchMatch(text,q){let hay=String(text||'').toLowerCase();if(hay.includes(q))return true;let expanded=searchAliases[q];if(expanded&&expanded.split(' ').some(w=>hay.includes(w)))return true;for(const [key,vals] of Object.entries(searchAliases)){if(key.includes(q)||q.includes(key)){if(hay.includes(key)||vals.split(' ').some(w=>hay.includes(w)))return true;}}return false}
 let mshCustomerSession=null;
+function loginRoleChooser(){
+ tab='auth';document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='account'));
+ const v=document.getElementById('view');
+ v.innerHTML='<div class="section">আপনার অ্যাকাউন্টে সাইন ইন করুন</div>' +
+ '<div class="notice">আপনার অ্যাকাউন্টের ধরন বেছে নিন। প্রতিটি আইডি নিজস্ব লগইন ও অনুমতি অনুযায়ী কাজ করবে।</div>' +
+ '<div class="panel"><button type="button" style="width:100%;text-align:left" onclick="authScreen(\'signin\',\'account\')">🛍️ Customer ID Sign In</button></div>' +
+ '<div class="panel"><button type="button" class="secondary" style="width:100%;text-align:left" onclick="deliveryLogin()">🚴 Delivery Partner ID Sign In</button></div>' +
+ '<div class="panel"><button type="button" class="secondary" style="width:100%;text-align:left" onclick="renderManagerAuth()">🏪 Shop / দোকান ID Sign In</button></div>' +
+ '<button class="small outline" onclick="go(\'account\')">← ফিরে যান</button>';
+}
 function authScreen(mode='signin',next='cart'){
  tab='auth';document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='account'));
  const v=document.getElementById('view');
@@ -618,7 +628,7 @@ else if(tab==='account'){
  } else if(deliveryUser?.id){
   body=`<div class="panel"><div class="row"><div><b>স্বাগতম, ${mshEscape(deliveryUser.name||'Delivery Partner')}</b><div class="muted">${mshEscape(deliveryUser.email||'')}</div></div><span class="tag">ডেলিভারি পার্টনার</span></div><p class="muted">আপনার জন্য দুটি আলাদা Mode আছে। Customer Mode-এ নিজের কেনাকাটা ও অর্ডার করতে পারবেন। Delivery Mode-এ ডেলিভারির কাজ করবেন।</p><div class="tiles"><button class="tile" onclick="mshSwitchDeliveryMode('customer')"><span>🛍️</span><b>Customer Mode</b><small>পণ্য দেখুন ও নিজের অর্ডার দিন</small></button><button class="tile" onclick="mshSwitchDeliveryMode('delivery')"><span>🚴</span><b>Delivery Partner Mode</b><small>ডেলিভারি অফার ও Assigned Order</small></button><button class="tile" onclick="setCustomerAccountSection('notifications')"><span>🔔</span><b>নোটিফিকেশন</b><small>এই ডিভাইসে Push চালু / বন্ধ করুন</small></button></div><button class="small outline" onclick="customerLogout()">সাইন আউট</button></div>`;
  } else if(!customerUser){
-  body=`<div class="section">অ্যাকাউন্টে প্রবেশ করুন</div><div class="notice">আপনার অ্যাকাউন্টের ধরন অনুযায়ী নিচের তিনটি অপশনের একটি বেছে নিন। প্রতিটি অ্যাকাউন্ট তার নিজস্ব অনুমতি ও ড্যাশবোর্ড পাবে।</div><div class="panel"><button type="button" style="width:100%;text-align:left" onclick="authScreen('signin','account')">🛍️ Customer ID Login</button><p class="muted">গ্রাহক হিসেবে অর্ডার ও কেনাকাটা করুন। নতুন গ্রাহক হলে Sign In পেজ থেকে Sign Up করতে পারবেন।</p></div><div class="panel"><button type="button" class="secondary" style="width:100%;text-align:left" onclick="deliveryLogin()">🚴 Delivery Partner ID Login</button><p class="muted">অনুমোদিত ডেলিভারি পার্টনারের নিজস্ব ইমেল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।</p></div><div class="panel"><button type="button" class="secondary" style="width:100%;text-align:left" onclick="renderManagerAuth()">🏪 Shop / দোকান ID Login</button><p class="muted">Admin অনুমোদিত দোকানের Manager Account দিয়ে প্রবেশ করুন অথবা নতুন Manager Account তৈরি করুন।</p></div>`;
+  body=`<div class="panel"><div class="section">গ্রাহক অ্যাকাউন্ট</div><p class="muted">অর্ডার করার সময় সাইন ইন করতে হবে। আগে থেকে অ্যাকাউন্ট থাকলে Sign In করুন; নতুন অ্যাকাউন্ট না থাকলেই শুধু Sign Up করুন।</p><button onclick="loginRoleChooser()">সাইন ইন</button> <button class="outline" onclick="authScreen('signup','account')">সাইন আপ</button></div>`;
  } else if(customerAccountSection==='overview'){
   body=`<div class="panel"><div class="row"><div><b>স্বাগতম, ${mshEscape(customerUser.name||'গ্রাহক')}</b><div class="muted">${mshEscape(customerUser.phone||'')}</div></div><span class="tag">গ্রাহক</span></div><div class="notice">আপনার প্রয়োজনীয় পরিষেবা আলাদা বিভাগে সাজানো হয়েছে। যে বিভাগটি দেখতে চান সেটি খুলুন।</div></div>
   <div class="section">আমার পরিষেবা</div><div class="tiles">
@@ -907,7 +917,7 @@ async function submitDeliveryPartnerLogin(e){
 function mshSwitchDeliveryMode(mode){if(!deliveryUser?.id)return;mshDeliveryMode=mode==='customer'?'customer':'delivery';localStorage.setItem('msh_delivery_mode',mshDeliveryMode);if(mshDeliveryMode==='customer'){customerUser={...deliveryUser,role:'delivery_partner_customer_mode'};localStorage.setItem('msh_customer',JSON.stringify(customerUser));go('home');}else{customerUser=null;localStorage.removeItem('msh_customer');go('delivery');}}
 function mshShowManagerPreview(){if(!managerUser?.backend)return;go('home');let bar=document.getElementById('mshManagerPreviewBar');if(!bar){bar=document.createElement('div');bar.id='mshManagerPreviewBar';bar.style.cssText='position:fixed;z-index:9998;left:12px;right:12px;bottom:86px;background:#2f205f;color:#fff;padding:10px 12px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 4px 18px #0003';bar.innerHTML='<span style="font-size:13px">👁️ Customer Preview · অর্ডার বন্ধ</span><button onclick="mshCloseManagerPreview()" style="background:#fff;color:#35216f;padding:8px 12px;border-radius:9px">ড্যাশবোর্ডে ফিরুন</button>';document.body.appendChild(bar);}}
 function mshCloseManagerPreview(){const bar=document.getElementById('mshManagerPreviewBar');if(bar)bar.remove();go('manager');}
-async function deliveryLogout(){stopDeliveryTracking();await customerLogout();}
+function deliveryLogout(){stopDeliveryTracking();deliveryUser=null;localStorage.removeItem('msh_delivery_user');go('account');}
 async function mshDeliveryRpc(name,args={}){
  if(!mshCustomerSession?.accessToken)throw new Error('Supabase Sign In প্রয়োজন।');
  const response=await fetch(MSH_SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)});
@@ -1287,7 +1297,7 @@ function renderBackendManagerDashboard(){
  v.innerHTML='<button class="small outline" onclick="go(\'account\')">← প্রোফাইলে ফিরুন</button>'+
  '<div class="section">🏪 Shop Manager Dashboard</div>'+
  '<div class="panel" id="mshManagerPayoutTop"><div class="row"><b>💰 দোকানের পেমেন্ট ও হিসাব</b><span class="tag">Admin Payment</span></div><p class="muted">Admin টাকা পাঠালে এখানে দেখা যাবে। টাকা হাতে পেলে প্রাপ্তি নিশ্চিত করুন—তারপর Admin-ও নিশ্চিতকরণ দেখতে পাবেন।</p><button type="button" class="small" onclick="mshEnableManagerPayoutPush()">🔔 পেমেন্ট Notification চালু করুন</button><div id="mshManagerPayoutPushStatus" class="muted" role="status" style="margin-top:8px"></div><div id="mshManagerShopPayouts" class="panel">পেমেন্টের হিসাব লোড হচ্ছে…</div></div>'+ '<div class="panel"><b>Customer Preview</b><p class="muted">গ্রাহকের অ্যাপে আপনার অনুমোদিত দোকান ও পণ্য যেভাবে দেখা যায়, এখানে শুধু তা দেখতে পারবেন। কোনো অর্ডার করা যাবে না।</p><button class="small" onclick="mshShowManagerPreview()">🛍️ Customer View দেখুন</button></div>'+
- '<div class="panel"><b>'+mshEscape(mshManagerShop?.name||managerUser.shopName||'আমার দোকান')+'</b><div class="muted">অনুমোদিত দোকান · '+mshEscape(managerUser.email||'')+'</div><button class="small outline" style="margin-top:12px" onclick="mshManagerSignOut()">ম্যানেজার সাইন আউট</button></div>'+
+ '<div class="panel"><b>'+mshEscape(mshManagerShop?.name||managerUser.shopName||'আমার দোকান')+'</b><div class="muted">অনুমোদিত দোকান · '+mshEscape(managerUser.email||'')+'</div><button class="small outline" style="margin-top:12px" onclick="localStorage.removeItem('msh_manager_auth');mshManagerSession=null;mshManagerShop=null;managerUser=null;go('account')">ম্যানেজার সাইন আউট</button></div>'+
  '<div class="notice">নতুন পণ্য জমা দিলে Admin অনুমোদনের পরেই Customer App-এ প্রকাশ হবে।</div>'+
  '<div class="tiles"><button class="tile" onclick="document.getElementById(\'mshRealProductForm\').scrollIntoView({behavior:\'smooth\'})"><span>➕</span><b>নতুন পণ্য যোগ</b><small>ছবি, দাম ও স্টক দিন</small></button><button class="tile" onclick="mshLoadRealManagerProducts()"><span>📋</span><b>আমার পণ্য</b><small>অনুমোদনের অবস্থা</small></button></div>'+
  '<form class="panel" id="mshRealProductForm" onsubmit="mshSubmitRealProduct(event)"><div class="section">নতুন পণ্য যোগ করুন</div>'+
@@ -1627,7 +1637,7 @@ async function mshManagerUpdateProfile(event){
  }catch(error){if(status)status.textContent='নাম সংরক্ষণ হয়নি: '+error.message;}
  finally{if(button){button.disabled=false;button.textContent='নাম সংরক্ষণ করুন';}}
 }
-async function mshManagerSignOut(){const accessToken=mshManagerSession?.accessToken;try{if(accessToken)await fetch(MSH_SUPABASE_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken}});}catch(error){console.warn('Manager sign-out request failed:',error);}mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');go('account');}
+function mshManagerSignOut(){mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');go('account');}
 managerSetup=function(){renderManagerAuth();};
 managerLogin=function(){renderManagerAuth();};
 const mshRenderWithManager=render;
