@@ -77,6 +77,12 @@ jobs:
           for path in / /launch.html; do
             status=$(curl --silent --show-error -D /tmp/msh-headers -o /tmp/msh-direct-page -w "%{http_code}" "$BASE_URL$path")
             test "$status" = "200"
+            if ! grep -qi "<html" /tmp/msh-direct-page; then
+              echo "Non-HTML direct response for $path:"
+              cat /tmp/msh-headers
+              head -c 1200 /tmp/msh-direct-page
+              exit 1
+            fi
             grep -qi "<html" /tmp/msh-direct-page
             if ! grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-direct-page; then
               echo "Unexpected direct response for $path:"
