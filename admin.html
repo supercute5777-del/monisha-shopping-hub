@@ -958,19 +958,27 @@ async function loadCodRemittances(){
   const id=escapeHtml(x.id),ready=x.collected_at&&Number(x.amount_collected)===Number(x.amount_due)&&x.verification_status!=='verified';
   return '<article class="application"><div class="row"><b>Order #'+escapeHtml(String(x.order_id).slice(0,8))+'</b><span class="tag">'+escapeHtml(x.verification_status)+'</span></div>'+
    '<p><b>'+(x.collector_type==='shop'?'Shop Collector:':'Delivery Partner:')+'</b> '+escapeHtml(x.collector_name||x.partner_name||'—')+' · '+escapeHtml(x.collector_phone||x.partner_phone||'—')+'</p>'+
-   '<p>COD পাওয়ার কথা: ₹'+bn(x.amount_due)+' · '+(x.collector_type==='shop'?'দোকান থেকে সংগৃহীত: ':'Partner Cash পেয়েছেন: ')+'₹'+bn(x.amount_collected)+' · Admin-কে জমা: ₹'+bn(x.amount_remitted)+'</p>'+
-   (x.remitted_at?'<p>জমার সময়: '+escapeHtml(new Date(x.remitted_at).toLocaleString('bn-IN'))+'</p>':'')+
-   (ready?'<button data-cod-received="'+id+'">Cash হাতে পেয়েছি — Received নিশ্চিত করুন</button>':'')+
+   '<p>COD পাওয়ার কথা: ₹'+bn(x.amount_due)+' · '+(x.collector_type==='shop'?'দোকান থেকে সংগৃহীত: ':'Partner সংগ্রহ করেছেন: ')+'₹'+bn(x.amount_collected)+' · Admin-কে জমা: ₹'+bn(x.amount_remitted)+'</p>'+
+   '<p>Customer-এর কাছ থেকে পেমেন্ট: '+escapeHtml(x.collection_method==='upi'?'UPI':x.collection_method==='cash'?'Cash':'পদ্ধতি অনির্দিষ্ট')+(x.collection_reference?' · Reference: '+escapeHtml(x.collection_reference):'')+'</p>'+
+   (x.remitted_at?'<p>Admin গ্রহণ: '+escapeHtml(x.remittance_method||'cash')+' · '+escapeHtml(new Date(x.remitted_at).toLocaleString('bn-IN'))+' · '+escapeHtml(x.remittance_reference||'')+'</p>':'')+
+   (ready?'<label>Admin টাকা পেয়েছেন কোন মাধ্যমে?</label><select data-cod-method="'+id+'"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select><label>Transaction Reference (Cash হলে ঐচ্ছিক)</label><input class="field" data-cod-reference="'+id+'" maxlength="120" placeholder="UPI/Bank Reference"><button data-cod-received="'+id+'">বাস্তবে টাকা পেয়েছি — Received নিশ্চিত করুন</button>':'')+
    (x.verification_status==='verified'?'<p>✅ Main Admin Cash Received নিশ্চিত করেছেন।</p>':'<p class="muted">'+(x.collector_type==='shop'?'দোকানের Cash Collection':'Partner-এর Cash Collection')+' ও Admin-এর বাস্তব গ্রহণ—দুটি আলাদা ধাপ।</p>')+
    '</article>';
  }).join('');
  box.querySelectorAll('[data-cod-received]').forEach(b=>b.onclick=async()=>{
-  const item=rows.find(x=>x.id===b.dataset.codReceived);
-  if(!confirm('আপনি কি বাস্তবে '+(item.collector_type==='shop'?'দোকানদারের':'Delivery Partner-এর')+' কাছ থেকে সম্পূর্ণ ₹'+bn(item.amount_due)+' নগদ হাতে পেয়েছেন?'))return;
+  const item=rows.find(x=>x.id===b.dataset.codReceived);if(!item)return;
+  const method=box.querySelector('[data-cod-method="'+item.id+'"]')?.value||'cash';
+  const reference=box.querySelector('[data-cod-reference="'+item.id+'"]')?.value.trim()||'';
+  if(method!=='cash'&&!reference){say('UPI/Bank Transfer Reference লিখুন।');box.querySelector('[data-cod-reference="'+item.id+'"]')?.focus();return;}
+  const methodLabel=method==='cash'?'Cash':method==='upi'?'UPI':'Bank Transfer';
+  if(!confirm('আপনি কি বাস্তবে '+(item.collector_type==='shop'?'দোকানদারের':'Delivery Partner-এর')+' কাছ থেকে সম্পূর্ণ ₹'+bn(item.amount_due)+' '+methodLabel+' পেয়েছেন?'))return;
   b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
-  const {error}=await client.rpc('admin_confirm_cod_cash_received',{p_ledger_id:b.dataset.codReceived,p_amount:item.amount_due,p_reference:'Cash received by Main Admin'});
+  const encodedReference=(method==='cash'?'CASH':method.toUpperCase())+'|'+(reference||'Received by Main Admin');
+  const {error}=await client.rpc('admin_confirm_cod_cash_received',{p_ledger_id:b.dataset.codReceived,p_amount:item.amount_due,p_reference:encodedReference});
   if(error){say('Cash Received নিশ্চিত হয়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
-  say('COD Cash Main Admin Received হিসেবে যাচাই হয়েছে।');await loadCodRemittances();
+  say('COD Received যাচাই হয়েছে। Shop Payout তৈরি/আপডেট হচ্ছে।');
+  await Promise.all([loadCodRemittances(),loadShopPayouts(),loadAdminOrderStats()]);
+  try{await mshAdminDispatchShopPayoutPush(item.order_id);}catch(pushError){say('COD Verified হয়েছে, তবে payout notification পাঠানো যায়নি: '+(pushError.message||pushError));}
  });
 }
 async function loadAdminComplaints(){
