@@ -36,22 +36,29 @@ export default {
       });
     }
 
-    // Serve the app shell at the launch URL itself. Keep the browser/TWA
-    // URL at "/" so reopening the installed app never navigates to a
-    // separate /index.html URL that can be served inconsistently.
+    // Keep the Android launch URL at "/" and serve a verified local app shell.
+    // If the primary static asset is missing at an edge, retry once and then
+    // fall back to the separately deployed launch.html copy.
     if (url.pathname === "/" || url.pathname === "" || url.pathname === "/index.html") {
-      const assetUrl = new URL("/index.html", url);
-      const assetRequest = new Request(assetUrl, request);
-      const response = await env.ASSETS.fetch(assetRequest);
-      const headers = new Headers(response.headers);
-      headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-      headers.set("Pragma", "no-cache");
-      headers.set("Expires", "0");
-      headers.set("X-Content-Type-Options", "nosniff");
+      const headersFor = (response) => {
+        const headers = new Headers(response.headers);
+        headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+        headers.set("Pragma", "no-cache");
+        headers.set("Expires", "0");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return headers;
+      };
+      let response = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+      if (!response.ok) {
+        response = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
+      }
+      if (!response.ok) {
+        response = await env.ASSETS.fetch(new Request(new URL("/launch.html", url), request));
+      }
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
-        headers
+        headers: headersFor(response)
       });
     }
 
