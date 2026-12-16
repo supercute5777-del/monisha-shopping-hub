@@ -356,6 +356,8 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
   <div class="msh-admin-stat"><span>Partner Payout বাকি</span><b id="adminStatPartnerPending">—</b></div>
   <div class="msh-admin-stat"><span>দোকানদারকে Paid</span><b id="adminStatShopPaid">—</b></div>
   <div class="msh-admin-stat"><span>দোকানদারের পাওনা বাকি</span><b id="adminStatShopPending">—</b></div>
+  <div class="msh-admin-stat"><span>দোকানদারের Receipt Confirmation বাকি</span><b id="adminStatShopUnconfirmed">—</b></div>
+  <div class="msh-admin-stat"><span>দোকানদারের টাকা নিয়ে Dispute</span><b id="adminStatShopDisputed">—</b></div>
   <div class="msh-admin-stat"><span>Admin-এর কাছে COD জমা</span><b id="adminStatCodRemitted">—</b></div>
   <div class="msh-admin-stat"><span>Admin-এর হাতে আনুমানিক নগদ (সর্বমোট)</span><b id="adminStatCashOnHand">—</b></div>
   <div class="msh-admin-stat"><span>COD Cash জমা বাকি</span><b id="adminStatCodOutstanding">—</b></div>
@@ -652,7 +654,7 @@ async function loadAdminOrderStats(){
  const startDate=new Date(Date.UTC(Number(kolkataToday.year),Number(kolkataToday.month)-1,Number(kolkataToday.day)-27));
  const since=startDate.toISOString().slice(0,10)+'T00:00:00+05:30';
  const money=value=>'₹'+bn(Math.round(Number(value||0)*100)/100);
- const ids=['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales','adminStatPartnerPaid','adminStatPartnerPending','adminStatShopPaid','adminStatShopPending','adminStatCodRemitted','adminStatCashOnHand','adminStatCodOutstanding','adminStatProductCost','adminStatProductMargin','adminStatCostMissing'];
+ const ids=['adminStatOrders','adminStatCancelled','adminStatDelivered','adminStatSales','adminStatPartnerPaid','adminStatPartnerPending','adminStatShopPaid','adminStatShopPending','adminStatShopUnconfirmed','adminStatShopDisputed','adminStatCodRemitted','adminStatCashOnHand','adminStatCodOutstanding','adminStatProductCost','adminStatProductMargin','adminStatCostMissing'];
  try{
   const [orderResult,payoutResult,codResult,shopPayoutResult,financeResult]=await Promise.all([
    (async()=>{const rows=[];let offset=0;const pageSize=500;while(true){const {data,error}=await client.from('orders').select('id,order_status,total_amount').eq('payment_method','cod').gte('created_at',since).order('created_at',{ascending:false}).range(offset,offset+pageSize-1);if(error)throw error;const page=data||[];rows.push(...page);if(page.length<pageSize)break;offset+=pageSize;}return rows;})(),
@@ -687,6 +689,8 @@ async function loadAdminOrderStats(){
   const shopPayouts=Array.isArray(shopPayoutResult.data)?shopPayoutResult.data:[];
   const shopPaid=shopPayouts.filter(x=>x.payout_status==='paid'&&inRange(x.paid_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
   const shopPending=shopPayouts.filter(x=>x.payout_status==='pending'&&inRange(x.created_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const shopUnconfirmed=shopPayouts.filter(x=>x.payout_status==='paid'&&x.shop_receipt_status==='awaiting_shop_confirmation'&&inRange(x.paid_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
+  const shopDisputed=shopPayouts.filter(x=>x.shop_receipt_status==='disputed'&&inRange(x.shop_confirmed_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
   const ledgers=Array.isArray(codResult.data)?codResult.data:[];
   const remitted=ledgers.filter(x=>x.verification_status==='verified'&&inRange(x.remitted_at)).reduce((sum,x)=>sum+Number(x.amount_remitted||0),0);
   const outstanding=ledgers.filter(x=>inRange(x.collected_at)).reduce((sum,x)=>sum+Math.max(0,Number(x.amount_collected||0)-Number(x.amount_remitted||0)),0);
@@ -699,6 +703,8 @@ async function loadAdminOrderStats(){
   $('adminStatPartnerPending').textContent=money(pending);
   $('adminStatShopPaid').textContent=money(shopPaid);
   $('adminStatShopPending').textContent=money(shopPending);
+  $('adminStatShopUnconfirmed').textContent=money(shopUnconfirmed);
+  $('adminStatShopDisputed').textContent=money(shopDisputed);
   $('adminStatCodRemitted').textContent=money(remitted);
   $('adminStatCashOnHand').textContent=money(finance.admin_cash_on_hand_estimate);
   $('adminStatCodOutstanding').textContent=money(outstanding);
