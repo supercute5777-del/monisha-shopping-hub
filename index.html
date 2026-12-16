@@ -306,8 +306,10 @@ async function customerAuth(e,mode,next){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.msg||data.message||data.error_description||data.error||('Auth HTTP '+response.status));
   if(mode==='signup'&&!data.access_token){status.textContent='অ্যাকাউন্ট তৈরি হয়েছে। ইমেলে Verification Link খুলে Email Verify করুন, তারপর Sign In করুন।';return;}
+  if(next==='delivery')localStorage.setItem('msh_delivery_mode','delivery');
   await mshSetCustomerSession(data);
-  go(next);
+  if(next==='delivery'&&deliveryUser){mshDeliveryMode='delivery';customerUser=null;localStorage.removeItem('msh_customer');go('delivery');}
+  else go(next);
  }catch(err){status.textContent='অ্যাকাউন্টে প্রবেশ হয়নি: '+err.message;}
  finally{button.disabled=false;button.textContent=mode==='signup'?'সাইন আপ':'সাইন ইন';}
 }
@@ -859,7 +861,13 @@ function deliveryLogin(){
 function mshSwitchDeliveryMode(mode){if(!deliveryUser?.id)return;mshDeliveryMode=mode==='customer'?'customer':'delivery';localStorage.setItem('msh_delivery_mode',mshDeliveryMode);if(mshDeliveryMode==='customer'){customerUser={...deliveryUser,role:'delivery_partner_customer_mode'};localStorage.setItem('msh_customer',JSON.stringify(customerUser));go('home');}else{customerUser=null;localStorage.removeItem('msh_customer');go('delivery');}}
 function mshShowManagerPreview(){if(!managerUser?.backend)return;go('home');let bar=document.getElementById('mshManagerPreviewBar');if(!bar){bar=document.createElement('div');bar.id='mshManagerPreviewBar';bar.style.cssText='position:fixed;z-index:9998;left:12px;right:12px;bottom:86px;background:#2f205f;color:#fff;padding:10px 12px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 4px 18px #0003';bar.innerHTML='<span style="font-size:13px">👁️ Customer Preview · অর্ডার বন্ধ</span><button onclick="mshCloseManagerPreview()" style="background:#fff;color:#35216f;padding:8px 12px;border-radius:9px">ড্যাশবোর্ডে ফিরুন</button>';document.body.appendChild(bar);}}
 function mshCloseManagerPreview(){const bar=document.getElementById('mshManagerPreviewBar');if(bar)bar.remove();go('manager');}
-function deliveryLogout(){stopDeliveryTracking();deliveryUser=null;localStorage.removeItem('msh_delivery_user');go('account');}
+async function deliveryLogout(){
+ stopDeliveryTracking();
+ try{if(mshCustomerSession?.accessToken)await fetch(MSH_SUPABASE_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken}});}catch(error){console.warn('Delivery sign-out request deferred:',error);}
+ mshCustomerSession=null;customerUser=null;deliveryUser=null;mshDeliveryMode='delivery';
+ localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');localStorage.removeItem('msh_delivery_mode');localStorage.removeItem('msh_active_role');
+ go('account');
+}
 async function mshDeliveryRpc(name,args={}){
  if(!mshCustomerSession?.accessToken)throw new Error('Supabase Sign In প্রয়োজন।');
  const response=await fetch(MSH_SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)});
