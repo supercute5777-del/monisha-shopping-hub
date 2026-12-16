@@ -37,3 +37,10 @@
 - No Production Worker or Production Supabase changes.
 - No release keystore or password in repository.
 - No claim that a successful CI build equals Google Play approval or a complete security certification.
+
+## CI preflight result — 2026-12-16
+- Final preflight run `49787566241` passed all steps, including Android lint, debug APK build, release AAB build, package/target checks, and manifest checks for backup disabled and cleartext disabled.
+- Artifact `Monisha-Play-Store-Preflight`, ID `16994023112`, expires 2026-12-30. It contains a debug APK and an unsigned release AAB.
+- Inspected the downloaded AAB with `jarsigner`: it is unsigned, as intended for this preflight. It is not uploadable to Play Console until signed with a separately protected upload key.
+- Inspected the debug APK manifest: package `com.monisha.shoppinghub.debug`, versionCode 2, targetSdk 36, minSdk 24, `allowBackup=false`, `fullBackupContent=false`, `usesCleartextTraffic=false`. It is intentionally a debuggable test build, not a store release.
+- Build is still pointed at the Test Worker. No Play Console upload or Production release has occurred.
