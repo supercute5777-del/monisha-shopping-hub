@@ -35,6 +35,7 @@ jobs:
           cp index.html public/index.html
           cp admin.html public/admin.html
           cp delivery.html public/delivery.html
+          cp manifest.json public/manifest.json
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
 
       - name: Deploy test Worker
