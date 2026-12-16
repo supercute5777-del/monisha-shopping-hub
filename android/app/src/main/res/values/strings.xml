@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Monisha Shopping Hub</string>
+    <string name="host_name">monisha-shopping-hub-test.supercute5777.workers.dev</string>
+    <string name="default_url">https://monisha-shopping-hub-test.supercute5777.workers.dev/</string>
+    <string name="web_manifest_url">https://monisha-shopping-hub-test.supercute5777.workers.dev/manifest.json</string>
+    <string name="provider_authority">com.monisha.shoppinghub.fileprovider</string>
+    <string name="asset_statements" translatable="false">[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "web", "site": "https://monisha-shopping-hub-test.supercute5777.workers.dev" } }]</string>
+</resources>
