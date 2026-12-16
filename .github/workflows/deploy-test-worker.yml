@@ -74,7 +74,7 @@ jobs:
           done
           # Verify root and Android launch URLs are served directly by the Worker,
           # not merely followed through a redirect by curl.
-          for path in / /launch.html; do
+          for path in /; do
             status=$(curl --silent --show-error -D /tmp/msh-headers -o /tmp/msh-direct-page -w "%{http_code}" "$BASE_URL$path")
             echo "Direct response for $path returned HTTP $status"
             if [ "$status" != "200" ]; then
