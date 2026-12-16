@@ -424,14 +424,14 @@ async function load(){
   return '<article class="card"><div class="row"><b>Order #'+esc(String(l.order_id).slice(0,8))+'</b><span class="tag">'+esc(l.verification_status)+'</span></div><p>গ্রাহকের কাছ থেকে পাওয়ার কথা: <b>₹'+bn(due)+'</b></p><p>আপনার ঘোষিত Collection: ₹'+bn(collected)+' · পদ্ধতি: '+esc(l.collection_method||'—')+'</p>'+(l.collection_reference?'<p>Customer UPI Ref: '+esc(l.collection_reference)+'</p>':'')+(l.collected_at?'<p class="muted">গ্রাহক পেমেন্ট নিশ্চিত: '+esc(fmtTime(l.collected_at))+'</p>':'')+collectedForm+'<p>Admin-কে জমা ঘোষণা: ₹'+bn(l.amount_remitted)+' · পদ্ধতি: '+esc(l.remittance_method||'—')+'</p>'+(l.remitted_at?'<p class="muted">জমার ঘোষণা: '+esc(fmtTime(l.remitted_at))+'</p>':'')+remittanceForm+(l.remittance_submitted_by&&!l.admin_received_at?'<div class="notice">আপনার জমার ঘোষণা সংরক্ষিত। Admin-এর টাকা গ্রহণ নিশ্চিতকরণের অপেক্ষায়।</div>':'')+adminReceipt+'</article>';
  }).join(''):'<div class="panel">এখনও কোনো COD হিসাব নেই।</div>';
  $('codCashLedger').querySelectorAll('[data-cod-collected]').forEach(b=>b.onclick=async()=>{
-  const l=ledger.find(x=>x.id===b.dataset.codCollected),method=$('[data-collect-method="'+b.dataset.codCollected+'"]').value,reference=$('[data-collect-reference="'+b.dataset.codCollected+'"]').value.trim();
+  const l=ledger.find(x=>x.id===b.dataset.codCollected),method=document.querySelector('[data-collect-method="'+b.dataset.codCollected+'"]').value,reference=document.querySelector('[data-collect-reference="'+b.dataset.codCollected+'"]').value.trim();
   if(method==='upi'&&!reference){say('গ্রাহকের UPI Transaction ID লিখুন।');return;}
   if(!confirm('আপনি কি গ্রাহকের কাছ থেকে ₹'+bn(l.amount_due)+' '+(method==='upi'?'UPI-তে':'Cash-এ') পেয়েছেন?'))return;
   b.disabled=true;const {error}=await client.rpc('partner_confirm_cod_cash_collected',{p_ledger_id:l.id,p_method:method,p_reference:reference||null});
   if(error){say('Customer Collection নিশ্চিত হয়নি: '+error.message);b.disabled=false;return;}say('গ্রাহকের পেমেন্টের পদ্ধতি ও Reference সংরক্ষিত হয়েছে।');await load();
  });
  $('codCashLedger').querySelectorAll('[data-cod-remit]').forEach(b=>b.onclick=async()=>{
-  const l=ledger.find(x=>x.id===b.dataset.codRemit),method=$('[data-remit-method="'+b.dataset.codRemit+'"]').value,reference=$('[data-remit-reference="'+b.dataset.codRemit+'"]').value.trim();
+  const l=ledger.find(x=>x.id===b.dataset.codRemit),method=document.querySelector('[data-remit-method="'+b.dataset.codRemit+'"]').value,reference=document.querySelector('[data-remit-reference="'+b.dataset.codRemit+'"]').value.trim();
   if(method==='upi'&&!reference){say('Admin-কে পাঠানো UPI Transaction ID লিখুন।');return;}
   if(!confirm('আপনি কি Main Admin-কে ₹'+bn(l.amount_collected)+' '+(method==='upi'?'UPI-তে':'Cash-এ') সত্যিই জমা দিয়েছেন?'))return;
   b.disabled=true;const {error}=await client.rpc('partner_submit_cod_remittance',{p_ledger_id:l.id,p_amount:l.amount_collected,p_method:method,p_reference:reference||null});
