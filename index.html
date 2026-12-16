@@ -338,14 +338,26 @@ async function mshSetCustomerSession(auth){
  }
 }
 async function mshRestoreCustomerSession(){
+ const saved=(()=>{try{return JSON.parse(localStorage.getItem('msh_customer_auth')||'null');}catch(e){return null;}})();
+ if(localStorage.getItem('msh_active_role')==='manager'||!saved?.refresh_token)return {ok:false,skipped:true};
  try{
-  if(localStorage.getItem('msh_active_role')==='manager')return;
-  const saved=JSON.parse(localStorage.getItem('msh_customer_auth')||'null');if(!saved?.refresh_token)return;
   const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
-  const auth=await response.json().catch(()=>({}));if(!response.ok)throw new Error(auth.message||'Session expired');
-  if(localStorage.getItem('msh_active_role')==='manager')return;
-  await mshSetCustomerSession(auth);if(tab==='orders')loadCustomerOrders();if(tab==='account')render();if(tab==='delivery')renderDelivery();
- }catch(err){localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');customerUser=null;deliveryUser=null;cart={};save();console.warn('Customer session restore:',err.message);}
+  const auth=await response.json().catch(()=>({}));
+  if(!response.ok||!auth.access_token) {
+   const invalid=response.status===400||response.status===401;
+   if(invalid){localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');}
+   throw Object.assign(new Error(auth.message||auth.msg||'Session restore temporarily failed'),{status:response.status,invalid});
+  }
+  if(localStorage.getItem('msh_active_role')==='manager')return {ok:false,skipped:true};
+  await mshSetCustomerSession(auth);
+  if(tab==='orders')loadCustomerOrders();if(tab==='account')render();if(tab==='delivery')renderDelivery();
+  return {ok:true};
+ }catch(err){
+  // Keep refresh token and cached identity on network/server failures; never turn a temporary outage into logout.
+  if(err.invalid){customerUser=null;deliveryUser=null;}
+  console.warn('Customer session restore deferred:',err.message);
+  return {ok:false,temporary:!err.invalid,error:err.message};
+ }
 }
 
 // Firebase Web Push configuration. Replace these placeholders only after creating the Firebase Web App.
@@ -1158,26 +1170,31 @@ async function managerAuthSubmit(e,mode){
  }
 }
 async function mshRestoreManagerSession(){
- // Never resurrect a manager session over an explicitly selected customer session.
- if(localStorage.getItem('msh_active_role')==='customer'||(!localStorage.getItem('msh_active_role')&&localStorage.getItem('msh_customer_auth')))return;
- let saved;
- try{saved=JSON.parse(localStorage.getItem('msh_manager_auth')||'null');}catch(e){localStorage.removeItem('msh_manager_auth');return;}
- if(!saved?.refresh_token)return;
+ if(localStorage.getItem('msh_active_role')==='customer'||(!localStorage.getItem('msh_active_role')&&localStorage.getItem('msh_customer_auth')))return {ok:false,skipped:true};
+ let saved;try{saved=JSON.parse(localStorage.getItem('msh_manager_auth')||'null');}catch(e){return {ok:false,error:'Saved Manager session data is unreadable'};}
+ if(!saved?.refresh_token)return {ok:false,skipped:true};
  try{
   const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
   const auth=await response.json().catch(()=>({}));
-  if(!response.ok||!auth.access_token||!auth.refresh_token||!auth.user?.email_confirmed_at)throw new Error('Saved session expired');
+  if(!response.ok||!auth.access_token||!auth.refresh_token||!auth.user?.email_confirmed_at){
+   const invalid=response.status===400||response.status===401;
+   if(invalid)localStorage.removeItem('msh_manager_auth');
+   throw Object.assign(new Error(auth.message||auth.msg||'Saved Manager session could not be refreshed'),{invalid});
+  }
   const claimResponse=await fetch(MSH_SUPABASE_URL+'/functions/v1/'+MSH_CLAIM_FUNCTION_SLUG,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+auth.access_token,'Content-Type':'application/json'},body:'{}'});
   const claim=await claimResponse.json().catch(()=>({}));
-  if(localStorage.getItem('msh_active_role')==='customer')return;
-  if(!claimResponse.ok||!claim.success||!claim.shop?.id)throw new Error(claim.error||'Approved Shop session could not be restored');
+  if(localStorage.getItem('msh_active_role')==='customer')return {ok:false,skipped:true};
+  if(!claimResponse.ok||!claim.success||!claim.shop?.id){
+   // Claim API/network failures are not proof that the saved login is invalid.
+   throw new Error(claim.error||'Approved Shop verification is temporarily unavailable');
+  }
   localStorage.setItem('msh_active_role','manager');localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');
   localStorage.setItem('msh_manager_auth',JSON.stringify({refresh_token:auth.refresh_token}));
   mshManagerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
-  mshManagerShop=claim.shop;
-  managerUser={backend:true,shopId:claim.shop.id,shopName:claim.shop.name,email:auth.user.email};
-  if(tab==='account'||tab==='home')go('manager');else if(tab==='manager'){render();}
- }catch(err){localStorage.removeItem('msh_manager_auth');console.warn('Manager session restore:',err.message);}
+  mshManagerShop=claim.shop;managerUser={backend:true,shopId:claim.shop.id,shopName:claim.shop.name,email:auth.user.email};
+  if(tab==='account'||tab==='home')go('manager');else if(tab==='manager')render();
+  return {ok:true};
+ }catch(err){console.warn('Manager session restore deferred:',err.message);return {ok:false,temporary:!err.invalid,error:err.message};}
 }
 async function mshManagerApi(path,options={}){
  if(!mshManagerSession?.accessToken)throw new Error('Manager session নেই। আবার Sign In করুন।');
