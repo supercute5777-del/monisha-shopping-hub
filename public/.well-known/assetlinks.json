@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.monisha.shoppinghub",
+      "sha256_cert_fingerprints": [
+        "7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30"
+      ]
+    }
+  }
+]
