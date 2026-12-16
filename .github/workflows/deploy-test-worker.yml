@@ -8,6 +8,7 @@ on:
       - design/world-class-mobile-v1
       - fix/main-customer-app-rendering-20261215
       - feature/order-to-delivery-partner-20261216
+      - feature/customer-delivery-partner-login-20261216
   workflow_dispatch:
 
 jobs:

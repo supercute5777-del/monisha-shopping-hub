@@ -698,3 +698,9 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Verified Staging privileges: internal function anon=false/authenticated=false; public wrapper anon=false/authenticated=true; both functions are owned by postgres. No order, stock, offer, notification, or customer record was modified.
 - Main source commit: `ca26ebfc2b8a7c6c542f49d22e86d69142430431`. Validation run `49773591245`: success. Test Worker deployment run `49773591436`: in progress at the last handoff update; Production Worker run `49773591689`: skipped. Check final Test Worker smoke result before claiming the latest migration commit is deployed.
 - Production database was not modified; this direct-RPC restriction currently applies to Staging only. Review/apply a matching Production migration only after separate explicit authorization.
+
+## 2026-12-16: Login chooser placement correction
+- Keep the existing Account page and customer profile, catalogue, menus and registration experience unchanged.
+- The logged-out Account page retains its original Customer Account card with Sign In and Sign Up buttons. Only the Sign In action opens a separate role-selection screen containing Customer ID, Delivery Partner ID and Shop / Manager ID sign-in choices.
+- Customer Sign Up remains customer-only. Each role choice opens its existing role-specific authentication flow.
+- The previous change that placed all three roles directly on the Account page has been reverted.
