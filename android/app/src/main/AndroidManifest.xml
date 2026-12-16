@@ -99,12 +99,6 @@
         <activity
             android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity"
             android:exported="false" />
-        <activity
-            android:name="com.google.androidbrowserhelper.trusted.ShortcutTrampolineActivity"
-            android:exported="true"
-            android:taskAffinity=""
-            android:excludeFromRecents="true" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="@string/provider_authority"
