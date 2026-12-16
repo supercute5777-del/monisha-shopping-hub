@@ -37,6 +37,8 @@ jobs:
           cp delivery.html public/delivery.html
           cp manifest.json public/manifest.json
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
+          mkdir -p public/.well-known
+          test -s public/.well-known/assetlinks.json
 
       - name: Deploy test Worker
         run: npx wrangler@4 deploy
@@ -48,7 +50,7 @@ jobs:
         run: |
           set -e
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
-          for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js; do
+          for path in / /index.html /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json; do
             echo "Checking $path"
             status=$(curl --location --silent --show-error --retry 5 --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
             echo "$path returned HTTP $status"
@@ -57,4 +59,17 @@ jobs:
           done
           curl --location --fail --silent --show-error "$BASE_URL/" -o /tmp/msh-test-index
           grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-index
-          echo "Test static routes and Staging Supabase configuration verified."
+          curl --location --fail --silent --show-error "$BASE_URL/.well-known/assetlinks.json" -o /tmp/msh-assetlinks
+          python - <<'PY'
+          import json
+          with open("/tmp/msh-assetlinks", encoding="utf-8") as f:
+              data = json.load(f)
+          assert any(
+              "delegate_permission/common.handle_all_urls" in item.get("relation", [])
+              and item.get("target", {}).get("package_name") == "com.monisha.shoppinghub"
+              and "7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30" in item.get("target", {}).get("sha256_cert_fingerprints", [])
+              for item in data
+          ), "Android Digital Asset Links verification data is missing or incorrect"
+          print("Android Digital Asset Links verified.")
+          PY
+          echo "Test static routes, Staging Supabase configuration, and TWA asset links verified."
