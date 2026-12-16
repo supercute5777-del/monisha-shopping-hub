@@ -5,6 +5,7 @@
  * Application data/authentication remains protected by Supabase RLS and
  * the existing Edge Functions. Do not place service-role or Turnstile
  * secret values in this file.
+ * Security headers are applied to every Worker response before returning it.
  */
 function withSecurityHeaders(response) {
   const headers = new Headers(response.headers);
