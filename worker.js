@@ -36,23 +36,24 @@ export default {
       });
     }
 
-    // Always resolve the app entry point explicitly. Avoid relying on edge
-    // index inference for the installed app's root URL.
+    // The installed Android TWA may retain an older cached response for "/".
+    // Redirect the launch URL to a versioned app-shell URL so Chrome must
+    // request the real entry page instead of reusing a stale root 404.
     if (url.pathname === "/" || url.pathname === "") {
       const appUrl = new URL("/index.html", url);
-      const appRequest = new Request(appUrl, {
-        method: request.method,
-        headers: request.headers,
-        redirect: request.redirect
-      });
-      const response = await env.ASSETS.fetch(appRequest);
-      const headers = new Headers(response.headers);
-      headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
-      headers.set("X-Content-Type-Options", "nosniff");
-      return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers
+      for (const [key, value] of url.searchParams.entries()) {
+        if (key !== "msh_launch") appUrl.searchParams.append(key, value);
+      }
+      appUrl.searchParams.set("msh_launch", "20261216-v2");
+      return new Response(null, {
+        status: 302,
+        headers: {
+          "Location": appUrl.href,
+          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+          "Pragma": "no-cache",
+          "Expires": "0",
+          "X-Content-Type-Options": "nosniff"
+        }
       });
     }
 
