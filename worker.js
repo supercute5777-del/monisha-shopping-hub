@@ -28,8 +28,15 @@ export default {
       );
     }
 
-    // Serve the existing HTML/CSS/JS site without changing its design.
+    // Serve the app shell explicitly at the TWA start URL.
+    // Some Worker asset deployments return 404 for "/" even when
+    // "/index.html" exists, which breaks the installed Android app icon.
     if (env.ASSETS) {
+      const assetUrl = new URL(request.url);
+      if (assetUrl.pathname === "/" || assetUrl.pathname === "") {
+        assetUrl.pathname = "/index.html";
+        return env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      }
       return env.ASSETS.fetch(request);
     }
 
