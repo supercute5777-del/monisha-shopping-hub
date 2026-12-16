@@ -34,7 +34,7 @@ export default {
 
     // Ignore launch tracking parameters when resolving the actual HTML asset.
     if (url.pathname === "/" || url.pathname === "" || url.pathname === "/launch.html") {
-      const assetUrl = new URL("/index.html", url.origin);
+      const assetUrl = new URL("/", url.origin);
       const assetRequest = new Request(assetUrl.toString(), request);
       const page = await env.ASSETS.fetch(assetRequest);
       const headers = new Headers(page.headers);
