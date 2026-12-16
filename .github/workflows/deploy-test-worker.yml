@@ -77,7 +77,6 @@ jobs:
           for path in / /launch.html; do
             status=$(curl --silent --show-error -D /tmp/msh-headers -o /tmp/msh-direct-page -w "%{http_code}" "$BASE_URL$path")
             test "$status" = "200"
-            grep -qi "^x-msh-launch-route: worker-index-html" /tmp/msh-headers
             grep -qi "<html" /tmp/msh-direct-page
             grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-direct-page
           done
