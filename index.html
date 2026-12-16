@@ -305,7 +305,7 @@ let mshCustomerSession=null;
 function authScreen(mode='signin',next='cart'){
  tab='auth';document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='account'));
  const v=document.getElementById('view');
- v.innerHTML='<button class="small outline" type="button" onclick="go(\\'account\\')">← লগইন অপশন</button>'+<'<div class="section">'+(mode==='signup'?'নতুন গ্রাহক অ্যাকাউন্ট তৈরি করুন':'গ্রাহক সাইন ইন')+'</div>'+
+ v.innerHTML='<button class="small outline" type="button" onclick="go(\'account\')">← লগইন অপশন</button>'+'<div class="section">'+(mode==='signup'?'নতুন গ্রাহক অ্যাকাউন্ট তৈরি করুন':'গ্রাহক সাইন ইন')+'</div>'+
  '<div class="notice">পণ্য দেখা ও কার্টে যোগ করতে অ্যাকাউন্ট লাগবে না। Checkout-এ অর্ডার দিতে Email Verification-সহ নিরাপদ Supabase Account প্রয়োজন।</div>'+
  '<div class="panel"><form onsubmit="customerAuth(event,\''+mode+'\',\''+next+'\')">'+
  (mode==='signup'?'<label>আপনার নাম</label><input class="field" name="name" autocomplete="name" required><label>মোবাইল নম্বর</label><input class="field" name="phone" inputmode="tel" pattern="[0-9+() -]{8,20}" required>':'')+
