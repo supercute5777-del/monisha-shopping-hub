@@ -327,18 +327,20 @@ async function customerAuth(e,mode,next){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.msg||data.message||data.error_description||data.error||('Auth HTTP '+response.status));
   if(mode==='signup'&&!data.access_token){status.textContent='অ্যাকাউন্ট তৈরি হয়েছে। ইমেলে Verification Link খুলে Email Verify করুন, তারপর Sign In করুন।';return;}
-  await mshSetCustomerSession(data);
+  await mshSetCustomerSession(data,next==='delivery'?'delivery_partner':null);
+  if(next==='delivery'&&!deliveryUser?.id)throw new Error('এই ইমেলটি অনুমোদিত Delivery Partner অ্যাকাউন্ট নয়।');
   go(next);
  }catch(err){status.textContent='অ্যাকাউন্টে প্রবেশ হয়নি: '+err.message;}
  finally{button.disabled=false;button.textContent=mode==='signup'?'সাইন আপ':'সাইন ইন';}
 }
-async function mshSetCustomerSession(auth){
+async function mshSetCustomerSession(auth,expectedRole=null){
  if(!auth?.access_token||!auth?.refresh_token||!auth?.user?.id)throw new Error('Supabase session পাওয়া যায়নি।');
  const headers={apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+auth.access_token,Accept:'application/json'};
  const response=await fetch(MSH_SUPABASE_URL+'/rest/v1/profiles?select=id,full_name,phone,app_role,account_status&id=eq.'+encodeURIComponent(auth.user.id),{headers});
  const rows=await response.json().catch(()=>[]);
  if(!response.ok||!Array.isArray(rows)||rows.length!==1)throw new Error('Customer Profile তৈরি হয়নি বা পাওয়া যায়নি। '+(rows?.message||''));
  const profile=rows[0];
+ if(expectedRole&&profile.app_role!==expectedRole)throw new Error('এই ইমেলটি '+profile.app_role+' অ্যাকাউন্ট। Delivery Partner Sign In-এর জন্য অনুমোদিত Delivery Partner Account ব্যবহার করুন।');
  if(profile.app_role!=='customer'&&profile.app_role!=='delivery_partner')throw new Error('এই ইমেলটি '+profile.app_role+' অ্যাকাউন্ট। Customer Checkout-এর জন্য আলাদা সক্রিয় Customer Account দিয়ে Sign In করুন।');
  if(profile.account_status!=='active')throw new Error('এই অ্যাকাউন্টটি সক্রিয় নয়। Admin-এর সঙ্গে যোগাযোগ করুন।');
  let previousCustomerId=customerUser?.id||null;try{previousCustomerId=previousCustomerId||JSON.parse(localStorage.getItem('msh_customer')||'null')?.id||null;}catch(e){}
@@ -621,7 +623,11 @@ else if(tab==='account'){
  } else if(deliveryUser?.id){
   body=`<div class="panel"><div class="row"><div><b>স্বাগতম, ${mshEscape(deliveryUser.name||'Delivery Partner')}</b><div class="muted">${mshEscape(deliveryUser.email||'')}</div></div><span class="tag">ডেলিভারি পার্টনার</span></div><p class="muted">আপনার জন্য দুটি আলাদা Mode আছে। Customer Mode-এ নিজের কেনাকাটা ও অর্ডার করতে পারবেন। Delivery Mode-এ ডেলিভারির কাজ করবেন।</p><div class="tiles"><button class="tile" onclick="mshSwitchDeliveryMode('customer')"><span>🛍️</span><b>Customer Mode</b><small>পণ্য দেখুন ও নিজের অর্ডার দিন</small></button><button class="tile" onclick="mshSwitchDeliveryMode('delivery')"><span>🚴</span><b>Delivery Partner Mode</b><small>ডেলিভারি অফার ও Assigned Order</small></button><button class="tile" onclick="setCustomerAccountSection('notifications')"><span>🔔</span><b>নোটিফিকেশন</b><small>এই ডিভাইসে Push চালু / বন্ধ করুন</small></button></div><button class="small outline" onclick="customerLogout()">সাইন আউট</button></div>`;
  } else if(!customerUser){
-  body=`<div class="panel"><div class="section">গ্রাহক অ্যাকাউন্ট</div><p class="muted">অর্ডার করার সময় সাইন ইন করতে হবে। আগে থেকে অ্যাকাউন্ট থাকলে Sign In করুন; নতুন অ্যাকাউন্ট না থাকলেই শুধু Sign Up করুন।</p><button onclick="authScreen('signin','account')">সাইন ইন</button> <button class="outline" onclick="authScreen('signup','account')">সাইন আপ</button></div>`;
+  body=`<div class="section">কোন অ্যাকাউন্টে প্রবেশ করবেন?</div>
+  <div class="notice">আপনার অ্যাকাউন্টের ধরন অনুযায়ী নিচের অপশন বেছে নিন। Admin Login এখানে দেখানো হয় না।</div>
+  <div class="panel"><div class="row"><b>🛍️ Customer Account</b><span class="tag">গ্রাহক</span></div><p class="muted">অর্ডার, কার্ট ও কেনাকাটার জন্য।</p><div class="row"><button onclick="authScreen('signin','account')">Customer Sign In</button><button class="outline" onclick="authScreen('signup','account')">Sign Up</button></div></div>
+  <div class="panel"><div class="row"><b>🏪 Shop Manager Account</b><span class="tag">দোকান ম্যানেজার</span></div><p class="muted">অনুমোদিত দোকানের ম্যানেজার অ্যাকাউন্টে প্রবেশ বা নতুন অ্যাকাউন্ট তৈরি করুন।</p><button style="width:100%" onclick="renderManagerAuth()">Manager Sign In / Sign Up</button></div>
+  <div class="panel"><div class="row"><b>🚴 Delivery Partner Account</b><span class="tag">ডেলিভারি পার্টনার</span></div><p class="muted">Admin অনুমোদিত Delivery Partner অ্যাকাউন্ট দিয়ে প্রবেশ করুন।</p><button style="width:100%" onclick="deliveryLogin()">Delivery Partner Sign In</button></div>`;
  } else if(customerAccountSection==='overview'){
   body=`<div class="panel"><div class="row"><div><b>স্বাগতম, ${mshEscape(customerUser.name||'গ্রাহক')}</b><div class="muted">${mshEscape(customerUser.phone||'')}</div></div><span class="tag">গ্রাহক</span></div><div class="notice">আপনার প্রয়োজনীয় পরিষেবা আলাদা বিভাগে সাজানো হয়েছে। যে বিভাগটি দেখতে চান সেটি খুলুন।</div></div>
   <div class="section">আমার পরিষেবা</div><div class="tiles">
