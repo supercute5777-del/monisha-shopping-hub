@@ -72,6 +72,15 @@ jobs:
               grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-response
             fi
           done
+          # Verify root and Android launch URLs are served directly by the Worker,
+          # not merely followed through a redirect by curl.
+          for path in / /launch.html; do
+            status=$(curl --silent --show-error -D /tmp/msh-headers -o /tmp/msh-direct-page -w "%{http_code}" "$BASE_URL$path")
+            test "$status" = "200"
+            grep -qi "^x-msh-launch-route: worker-index-html" /tmp/msh-headers
+            grep -qi "<html" /tmp/msh-direct-page
+            grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-direct-page
+          done
           # Verify the exact query-string URL used when ChatGPT opens the installed Android app.
           echo "Checking /?utm_source=chatgpt.com (Android app launch URL)"
           status=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-test-launch-query -w "%{http_code}" "$BASE_URL/?utm_source=chatgpt.com")
