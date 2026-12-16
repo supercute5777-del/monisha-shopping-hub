@@ -28,20 +28,17 @@ export default {
       });
     }
 
-    // Cloudflare's root path can be treated as a directory lookup before
-    // SPA fallback on some request classes. Resolve the storefront entry
-    // explicitly to the uploaded index.html asset.
+    // Always send the bare Worker origin to the explicit launch document.
+    // This avoids directory/index resolution and cached root 404s in Android launchers.
     if (url.pathname === "/" || url.pathname === "") {
-      if (!env || !env.ASSETS) {
-        return new Response("Static asset binding ASSETS is unavailable", {
-          status: 503,
-          headers: { "Cache-Control": "no-store" }
-        });
-      }
-      const indexResponse = await env.ASSETS.fetch(new URL("/index.html" + url.search, url.origin));
-      if (indexResponse.status !== 404) return indexResponse;
-      // Fallback to the separately staged launch entry if index.html is missing.
-      return env.ASSETS.fetch(new URL("/launch.html" + url.search, url.origin));
+      return new Response(null, {
+        status: 302,
+        headers: {
+          "Location": new URL("/launch.html" + url.search, url.origin).toString(),
+          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+          "Pragma": "no-cache"
+        }
+      });
     }
 
     // Explicitly serve all website and PWA assets from the configured binding.
