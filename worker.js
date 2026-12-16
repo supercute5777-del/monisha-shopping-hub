@@ -28,6 +28,19 @@ export default {
       });
     }
 
+    // Cloudflare's root path can be treated as a directory lookup before
+    // SPA fallback on some request classes. Resolve the storefront entry
+    // explicitly to the uploaded index.html asset.
+    if (url.pathname === "/" || url.pathname === "") {
+      if (!env || !env.ASSETS) {
+        return new Response("Static asset binding ASSETS is unavailable", {
+          status: 503,
+          headers: { "Cache-Control": "no-store" }
+        });
+      }
+      return env.ASSETS.fetch(new URL("/index.html" + url.search, url.origin));
+    }
+
     // Explicitly serve all website and PWA assets from the configured binding.
     if (!env || !env.ASSETS) {
       return new Response("Static asset binding ASSETS is unavailable", {
