@@ -1199,9 +1199,9 @@ async function managerAuthSubmit(e,mode){
   if(!claimData.success||!claimData.shop?.id)throw new Error('Shop Claim নিশ্চিত করা যায়নি।');
   mshManagerShop=claimData.shop;
   mshManagerSession={user:authData.user,accessToken:authData.access_token,refreshToken:authData.refresh_token||null};
-  if(mode==='signin'&&f.get('remember_device')==='on'&&authData.refresh_token){
+  if(mode==='signin'&&authData.refresh_token){
    localStorage.setItem('msh_manager_auth',JSON.stringify({refresh_token:authData.refresh_token}));
-  }else if(mode==='signin'){localStorage.removeItem('msh_manager_auth');}
+  }
   managerUser={backend:true,shopId:claimData.shop.id,shopName:claimData.shop.name,email:authData.user.email};
   alert('Manager Account সফলভাবে Approved Shop-এর সঙ্গে যুক্ত হয়েছে।');
   go('manager');
