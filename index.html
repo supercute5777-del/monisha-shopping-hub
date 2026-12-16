@@ -1809,8 +1809,7 @@ function mshRenderManagerWorkspace(){
  <button type="button" class="small outline" style="width:100%;margin:16px 0" onclick="go('home')">← Customer Home</button>
  `;
  mshManagerLoadStats();
- // Shop tab is a product-only workspace; product list loads when opened.
- mshLoadManagerImageRequests();
+ // Load only Manager dashboard modules that are implemented in this build.
  mshLoadManagerEarnings();
  mshLoadManagerProducts();
  mshLoadManagerCodOrders();
