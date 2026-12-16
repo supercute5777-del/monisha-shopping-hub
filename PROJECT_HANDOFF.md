@@ -699,10 +699,8 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Main source commit: `ca26ebfc2b8a7c6c542f49d22e86d69142430431`. Validation run `49773591245`: success. Test Worker deployment run `49773591436`: in progress at the last handoff update; Production Worker run `49773591689`: skipped. Check final Test Worker smoke result before claiming the latest migration commit is deployed.
 - Production database was not modified; this direct-RPC restriction currently applies to Staging only. Review/apply a matching Production migration only after separate explicit authorization.
 
-## 2026-12-16: Three-role login chooser after sign-out
-- Updated the unauthenticated Customer App Account screen so it presents exactly three login choices: Customer ID Login, Delivery Partner ID Login, and Shop / Shop Manager ID Login.
-- Customer choice opens the existing Customer Sign In / Sign Up flow; Delivery choice opens the existing active Delivery Partner email/password login; Shop choice opens the existing secure Shop Manager Sign Up / Sign In and approved-shop claim flow.
-- Added return-to-login-options navigation from Customer, Delivery Partner and Shop Manager login screens.
-- Delivery Partner sign-out now calls the common authenticated logout path, stopping tracking and revoking the current Supabase session before returning to Account. Shop Manager sign-out now attempts Supabase logout, clears the Manager refresh-token/device state, and returns to the three-choice screen. The backend Manager dashboard sign-out button now uses this shared handler.
-- Validation: GitHub Actions `Validate app files` passed (inline JavaScript and Wrangler configuration). Test Worker deployment and HTTP smoke tests passed. This validates deployment/routes, not manual role-by-role sign-in or on-device authentication; those still require real accounts on the test site.
-- Working branch remains `feature/customer-delivery-partner-login-20261216`; Main and Production were not changed.
+## 2026-12-16: Login chooser placement correction
+- Keep the existing Account page and customer profile, catalogue, menus and registration experience unchanged.
+- The logged-out Account page retains its original Customer Account card with Sign In and Sign Up buttons. Only the Sign In action opens a separate role-selection screen containing Customer ID, Delivery Partner ID and Shop / Manager ID sign-in choices.
+- Customer Sign Up remains customer-only. Each role choice opens its existing role-specific authentication flow.
+- The previous change that placed all three roles directly on the Account page has been reverted.
