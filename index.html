@@ -551,7 +551,7 @@ async function loadCustomerOrders(loadMore=false){
  if(!customerUser?.id||!mshCustomerSession?.accessToken){box.innerHTML='অর্ডার দেখতে Customer Sign In করুন। <button onclick="authScreen(\'signin\',\'orders\')">সাইন ইন</button>';return;}
  if(!loadMore){customerOrderOffset=0;box.textContent='আপনার অর্ডার লোড হচ্ছে…';}
  try{
-  const fields='id,order_status,delivery_method,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,payment_method,order_items(product_name_snapshot,quantity,unit_price)';
+  const fields='id,order_status,delivery_method,assigned_partner_id,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_confirmation_status,created_at,payment_method,order_items(product_name_snapshot,quantity,unit_price)';
   const pageSize=50;
   const rows=await mshCustomerApi('/rest/v1/orders?select='+fields+'&customer_id=eq.'+encodeURIComponent(customerUser.id)+'&order=created_at.desc&limit='+pageSize+'&offset='+customerOrderOffset);
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
@@ -561,13 +561,11 @@ async function loadCustomerOrders(loadMore=false){
   const grouped={};(events||[]).forEach(e=>(grouped[e.order_id]??=[]).push(e));
   const renderedOrders=rows.map(o=>{
    const id=mshEscape(o.id),items=(o.order_items||[]).map(item=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid #e5e5eb">'+mshEscape(item.product_name_snapshot||'পণ্য')+' × '+mshEscape(item.quantity)+' = ₹'+mshEscape((Number(item.unit_price)||0)*(Number(item.quantity)||0))+'</div>').join('');
-   const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+mshEscape(mshOrderEventLabel(e.event_type))+' · '+mshEscape(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||(o.order_status==='placed'?'<div class="muted">দোকান ও Admin-এর সিদ্ধান্তের অপেক্ষায়</div>':'<div class="muted">এখনও কোনো ট্র্যাকিং আপডেট নেই।</div>');
-   const shopDecisionLabel=o.shop_availability_decision==='available'?'পণ্য সরবরাহ করতে পারবে':o.shop_availability_decision==='unavailable'?'পণ্য নেই — অর্ডার বাতিলের সিদ্ধান্ত':'দোকানের সিদ্ধান্ত বাকি';
-   const adminDecisionLabel=o.admin_order_decision==='confirm'?'অর্ডার নিশ্চিত করেছে':o.admin_order_decision==='cancel'?'অর্ডার বাতিল করেছে':'Admin-এর সিদ্ধান্ত বাকি';
-   const confirmationLabel=o.customer_confirmation_status==='confirmed'?'অর্ডার নিশ্চিত':o.customer_confirmation_status==='cancelled'?'অর্ডার বাতিল':o.customer_confirmation_status==='pending'?'চূড়ান্ত নিশ্চিতকরণ বাকি':mshEscape(o.customer_confirmation_status||'অবস্থা যাচাই হচ্ছে');
-   const decisionSummary='<div class="muted" style="margin-top:8px">দোকানের সিদ্ধান্ত: '+mshEscape(shopDecisionLabel)+'<br>Admin-এর সিদ্ধান্ত: '+mshEscape(adminDecisionLabel)+'<br>চূড়ান্ত অবস্থা: <b>'+mshEscape(confirmationLabel)+'</b></div>';
+   const timeline=(grouped[o.id]||[]).map(e=>'<div class="muted">✓ '+mshEscape(mshOrderEventLabel(e.event_type))+' · '+mshEscape(new Date(e.created_at).toLocaleString('bn-IN'))+'</div>').join('')||(o.order_status==='accepted'?'<div class="muted">দোকানদার অর্ডার পেয়েছেন; প্যাকিংয়ের অপেক্ষায়।</div>':o.order_status==='packed'?'<div class="muted">প্যাকিং সম্পন্ন; Delivery Partner-এর Offer গ্রহণের অপেক্ষায়।</div>':'<div class="muted">এখনও কোনো ট্র্যাকিং আপডেট নেই।</div>');
+   const partnerStatus=o.assigned_partner_id?'একজন Delivery Partner অর্ডারটি গ্রহণ করেছেন।':o.order_status==='packed'?'Delivery Partner-এর Offer গ্রহণের অপেক্ষায়।':o.order_status==='accepted'?'দোকানদার প্যাকিং সম্পন্ন করলে Delivery Partner-কে Offer পাঠানো হবে।':'Delivery Partner-এর অবস্থা আপডেট হলে এখানে দেখানো হবে।';
+   const partnerSummary='<div class="muted" style="margin-top:8px">'+mshEscape(partnerStatus)+'</div>';
    const gps=o.delivery_latitude!==null&&o.delivery_longitude!==null?'<a class="maplink" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(o.delivery_latitude+','+o.delivery_longitude)+'">আপনার দেওয়া GPS লোকেশন</a>':'';
-   const statusLabels={placed:'অর্ডার জমা হয়েছে',processing:'অর্ডার প্রক্রিয়াধীন',accepted:'অর্ডার কনফার্ম',packed:'প্যাকিং সম্পন্ন',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'অর্ডার বাতিল',refunded:'টাকা ফেরত হয়েছে'};const status=o.customer_confirmation_status==='pending'&&(!o.shop_availability_decision||!o.admin_order_decision)?'দোকান ও Admin-এর সিদ্ধান্তের অপেক্ষায়':(statusLabels[o.order_status]||'স্ট্যাটাস যাচাই হচ্ছে');
+   const statusLabels={placed:'অর্ডার জমা হয়েছে',processing:'অর্ডার প্রক্রিয়াধীন',accepted:'দোকানদার প্যাকিং করবেন',packed:'Delivery Partner-এর অপেক্ষায়',picked_up:'পণ্য সংগ্রহ করা হয়েছে',out_for_delivery:'ডেলিভারির পথে',delivered:'ডেলিভারি সম্পন্ন',cancelled:'অর্ডার বাতিল',refunded:'টাকা ফেরত হয়েছে'};const status=o.assigned_partner_id?'Delivery Partner নির্ধারিত':(statusLabels[o.order_status]||'স্ট্যাটাস যাচাই হচ্ছে');
    return '<article class="panel"><div class="row"><b>অর্ডার #'+id.slice(0,8)+'</b><span class="tag">'+mshEscape(status)+'</span></div>'+
     '<div class="statusline">'+mshEscape(status)+' · COD · '+(o.delivery_method==='shop_self_delivery'?'দোকানের নিজস্ব ডেলিভারি':'Delivery Partner')+'</div>'+
     '<div class="muted">তারিখ: '+mshEscape(new Date(o.created_at).toLocaleString('bn-IN'))+'</div>'+
@@ -576,7 +574,7 @@ async function loadCustomerOrders(loadMore=false){
     '<div class="row"><span>ডেলিভারি চার্জ</span><b>'+('₹'+mshEscape(o.delivery_fee))+'</b></div>'+
     '<div class="row"><b>'+('মোট COD')+'</b><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
     '<div class="muted" style="margin-top:8px">ডেলিভারি ঠিকানা: '+mshEscape(o.delivery_address||'')+'</div>'+gps+
-    '<div class="panel"><b>অর্ডার ট্র্যাকিং</b>'+decisionSummary+timeline+'</div>'+
+    '<div class="panel"><b>অর্ডার ট্র্যাকিং</b>'+partnerSummary+timeline+'</div>'+
     (o.payment_method==='cod'&&['accepted','packed','picked_up','out_for_delivery'].includes(o.order_status)?'<button class="small" onclick="issueCustomerDeliveryOtp(\''+id+'\')">Delivery OTP দেখুন</button>':'')+
     '</article>';
   }).join('');
@@ -734,7 +732,7 @@ async function placeOrder(e){
   ]);
   const pushFailed=pushResults.some(item=>item.status==='rejected');
   cart={};save();await loadCustomerOrders();go('orders');
-  alert('আপনার COD অর্ডার সার্ভারে জমা হয়েছে। দোকান ও Admin-এর যাচাই/সিদ্ধান্তের পর অর্ডার কনফার্ম হলে অর্ডার ট্র্যাকিংয়ে আপডেট দেখতে পাবেন। চূড়ান্ত ডেলিভারি চার্জ ও মোট COD অর্ডারের বিবরণে দেখানো হবে.'+(pushFailed?' অর্ডার জমা হয়েছে, তবে একটি নোটিফিকেশন পাঠানো যায়নি; অর্ডার ট্র্যাকিংয়ে অবস্থা দেখতে পারবেন।':''));
+  alert('আপনার COD অর্ডার গ্রহণ করা হয়েছে। দোকানদার ও Admin-কে নতুন অর্ডারের Push Notification পাঠানোর চেষ্টা করা হয়েছে। দোকানদার প্যাকিং সম্পন্ন করলে যোগ্য Online Delivery Partner-দের কাছে Offer যাবে; একজন গ্রহণ করলে অর্ডারটি তাঁর নামে নির্ধারিত হবে।'+(pushFailed?' অর্ডার জমা হয়েছে, তবে একটি বা একাধিক Push Notification পাঠানো যায়নি; অর্ডার ট্র্যাকিংয়ে অবস্থা দেখতে পারবেন।':''));
  }catch(err){alert('অর্ডার জমা হয়নি: '+err.message);}
  finally{button.disabled=false;button.textContent='COD অর্ডার জমা দিন';}
 }
