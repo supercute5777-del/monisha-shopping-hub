@@ -1640,9 +1640,14 @@ async function mshLoadManagerShopProfile(){
    '<label for="mshManagerShopHours">খোলার সময়</label><input class="field" id="mshManagerShopHours" name="opening_hours" maxlength="160" value="'+safe(shop.opening_hours)+'" placeholder="যেমন: সকাল ৯টা – রাত ৯টা">'+
    '<button type="submit" class="small">দোকানের তথ্য সংরক্ষণ করুন</button><div class="muted" data-shop-save-status role="status"></div></form>';
   const countBox=document.getElementById('mshManagerShopProductCount');
-  if(countBox){
-   const products=await mshManagerApi('/rest/v1/products?select=id&shop_id=eq.'+encodeURIComponent(managerUser.shopId));
-   countBox.textContent=(Array.isArray(products)?products.length:0)+'টি পণ্য';
+  const productList=document.getElementById('mshManagerShopProductList');
+  if(countBox)countBox.textContent='পণ্যের সংখ্যা লোড হচ্ছে…';
+  if(productList)productList.textContent='পণ্যের তালিকা লোড হচ্ছে…';
+  const products=await mshManagerApi('/rest/v1/products?select=id,name,selling_price&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
+  if(!Array.isArray(products))throw new Error('দোকানের পণ্যের তালিকা সঠিক নয়।');
+  if(countBox)countBox.textContent=products.length+'টি পণ্য';
+  if(productList){
+   productList.innerHTML=products.length?products.map(product=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #eee9f4"><span style="font-weight:600;overflow-wrap:anywhere;min-width:0">'+mshEscape(product.name||'নামহীন পণ্য')+'</span><b style="white-space:nowrap;color:#3153a5">₹'+mshEscape(product.selling_price??'—')+'</b></div>').join(''):'এখনও কোনো পণ্য যোগ করা হয়নি।';
   }
  }catch(err){box.textContent='দোকানের তথ্য লোড হয়নি: '+err.message;}
 }
@@ -1755,6 +1760,7 @@ function mshRenderManagerWorkspace(){
   <div class="section">🏪 আমার দোকানের তথ্য</div>
   <div class="notice">দোকানের নাম, যোগাযোগ নম্বর, ঠিকানা, বিবরণ ও খোলার সময় এখানে আপডেট করতে পারবেন।</div>
   <div class="msh-mgr-card"><b>দোকানের মোট পণ্য</b><div id="mshManagerShopProductCount" class="muted">গণনা হচ্ছে…</div></div>
+  <div class="msh-mgr-card"><b>🛍️ আমার দোকানের সব পণ্য</b><div class="muted">এখানে শুধু পণ্যের নাম ও বিক্রয়মূল্য দেখানো হবে।</div><div id="mshManagerShopProductList" style="margin-top:10px">পণ্যের তালিকা লোড হচ্ছে…</div></div>
   <div id="mshManagerShopProfile" class="msh-mgr-card">দোকানের তথ্য লোড হচ্ছে…</div>
  </section>
  <section data-msh-manager-section="products" hidden>
