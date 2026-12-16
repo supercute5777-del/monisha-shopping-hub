@@ -1392,9 +1392,42 @@ async function mshLoadManagerShopPayouts(){
  box.textContent='দোকানদারের পেমেন্টের হিসাব লোড হচ্ছে…';
  try{
   const rows=await mshManagerApi('/rest/v1/rpc/manager_get_shop_payouts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-  const total=rows.reduce((s,x)=>s+Number(x.amount||0),0),paid=rows.filter(x=>x.payout_status==='paid').reduce((s,x)=>s+Number(x.amount||0),0),pending=rows.filter(x=>x.payout_status==='pending').reduce((s,x)=>s+Number(x.amount||0),0),unconfirmed=rows.filter(x=>x.payout_status==='paid'&&!x.shop_confirmed_at).reduce((s,x)=>s+Number(x.amount||0),0);
-  box.innerHTML='<div class="tiles"><div class="tile"><b>মোট প্রাপ্য</b><strong>₹'+total.toFixed(2)+'</strong></div><div class="tile"><b>Admin দিয়েছেন</b><strong>₹'+paid.toFixed(2)+'</strong></div><div class="tile"><b>এখনও বাকি</b><strong>₹'+pending.toFixed(2)+'</strong></div><div class="tile"><b>প্রাপ্তি নিশ্চিত বাকি</b><strong>₹'+unconfirmed.toFixed(2)+'</strong></div></div>'+(rows.length?rows.map(x=>'<article class="panel"><b>অর্ডার #'+mshEscape(String(x.order_id).slice(0,8))+'</b><p>আপনার প্রাপ্য: ₹'+Number(x.amount||0).toFixed(2)+' · অবস্থা: '+(x.payout_status==='paid'?(x.shop_confirmed_at?'প্রাপ্তি নিশ্চিত':'Admin পেমেন্ট করেছেন — আপনার নিশ্চিতকরণ বাকি'):'পেমেন্ট বাকি')+'</p>'+(x.payout_status==='paid'?'<p>পেমেন্ট পদ্ধতি: '+(x.payment_method==='cash'?'Cash / নগদ':x.payment_method==='upi'?'UPI':x.payment_method==='bank_transfer'?'Bank Transfer':mshEscape(x.payment_method||'—'))+'</p>': '')+(x.shop_confirmed_at?'<div class="notice">✅ আপনি টাকা পাওয়া নিশ্চিত করেছেন · '+mshEscape(new Date(x.shop_confirmed_at).toLocaleString('bn-IN'))+'</div>':(x.payout_status==='paid'?'<button type="button" class="small" data-shop-receipt="'+mshEscape(x.id)+'">✅ Admin-এর দেওয়া টাকা আমি পেয়েছি</button>':'<div class="muted">Admin পেমেন্ট করলে এখানে নিশ্চিত করার বোতাম আসবে।</div>'))+'</article>').join(''):'<div class="notice">এখনও কোনো Verified ডেলিভারির পাওনা তৈরি হয়নি।</div>');
-  box.querySelectorAll('[data-shop-receipt]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('আপনি কি সত্যিই এই অর্ডারের টাকা হাতে/ব্যাংক/UPI-তে পেয়েছেন?'))return;b.disabled=true;b.textContent='নিশ্চিত করা হচ্ছে…';try{await mshManagerApi('/rest/v1/rpc/manager_confirm_shop_payout_received',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_payout_id:b.dataset.shopReceipt})});alert('আপনার টাকা পাওয়ার নিশ্চিতকরণ সংরক্ষিত হয়েছে।');await mshLoadManagerShopPayouts();}catch(e){alert('নিশ্চিত করা যায়নি: '+e.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';}}));
+  const total=rows.reduce((s,x)=>s+Number(x.amount||0),0);
+  const paid=rows.filter(x=>x.payout_status==='paid').reduce((s,x)=>s+Number(x.amount||0),0);
+  const pending=rows.filter(x=>x.payout_status==='pending').reduce((s,x)=>s+Number(x.amount||0),0);
+  const awaiting=rows.filter(x=>x.payout_status==='paid'&&x.shop_receipt_status==='awaiting_shop_confirmation').reduce((s,x)=>s+Number(x.amount||0),0);
+  const confirmed=rows.filter(x=>['confirmed','resolved'].includes(x.shop_receipt_status)).reduce((s,x)=>s+Number(x.shop_received_amount??x.amount??0),0);
+  const disputed=rows.filter(x=>x.shop_receipt_status==='disputed').reduce((s,x)=>s+Number(x.amount||0),0);
+  const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const when=v=>v?new Date(v).toLocaleString('bn-IN'):'—';
+  const methodLabel=m=>m==='cash'?'Cash / নগদ':m==='upi'?'UPI':m==='bank_transfer'?'Bank Transfer':m||'—';
+  box.innerHTML='<div class="tiles"><div class="tile"><b>মোট দোকানের প্রাপ্য</b><strong>'+money(total)+'</strong></div><div class="tile"><b>Admin Paid</b><strong>'+money(paid)+'</strong></div><div class="tile"><b>Admin-এর কাছে পাওনা</b><strong>'+money(pending)+'</strong></div><div class="tile"><b>আপনার Confirmation বাকি</b><strong>'+money(awaiting)+'</strong></div><div class="tile"><b>আপনি পেয়েছেন — Confirmed</b><strong>'+money(confirmed)+'</strong></div><div class="tile"><b>অমিল — Disputed</b><strong>'+money(disputed)+'</strong></div></div>'+
+  '<p class="muted">প্রতিটি অর্ডারের দোকানের প্রাপ্য সংরক্ষিত ক্রয়মূল্য অনুযায়ী। Admin কত দিয়েছেন এবং আপনি বাস্তবে কত পেয়েছেন—দুটি আলাদা রেকর্ড থাকবে।</p>'+
+  (rows.length?rows.map(x=>{
+   const id=mshEscape(x.id),status=x.shop_receipt_status|| (x.payout_status==='paid'?(x.shop_confirmed_at?'confirmed':'awaiting_shop_confirmation'):'awaiting_admin_payment');
+   const statusText=status==='confirmed'?'দুই পক্ষের হিসাব মিলেছে':status==='disputed'?'টাকার অমিল — Admin Review প্রয়োজন':status==='resolved'?'Admin Review করে নিষ্পত্তি করেছেন':status==='awaiting_shop_confirmation'?'আপনার টাকা পাওয়ার Confirmation বাকি':'Admin-এর পেমেন্ট বাকি';
+   const receiptForm=x.payout_status==='paid'&&status==='awaiting_shop_confirmation'?'<div class="panel"><b>আপনি বাস্তবে কত টাকা পেয়েছেন?</b><label>প্রাপ্তির পরিমাণ (₹)</label><input type="number" min="0" step="0.01" value="'+Number(x.admin_paid_amount??x.amount??0)+'" data-shop-received-amount="'+id+'"><label>কীভাবে পেয়েছেন?</label><select data-shop-received-method="'+id+'"><option value="cash" '+(x.payment_method==='cash'?'selected':'')+'>Cash / নগদ</option><option value="upi" '+(x.payment_method==='upi'?'selected':'')+'>UPI</option><option value="bank_transfer" '+(x.payment_method==='bank_transfer'?'selected':'')+'>Bank Transfer</option></select><label>UPI/Bank Transaction Reference</label><input data-shop-received-reference="'+id+'" maxlength="120" placeholder="UPI/Bank হলে আবশ্যক"><button type="button" class="small" data-shop-receipt="'+id+'">আমি টাকা পেয়েছি — Confirm</button></div>':'';
+   return '<article class="panel"><div class="row"><b>অর্ডার #'+mshEscape(String(x.order_id).slice(0,8))+'</b><span class="tag">'+mshEscape(statusText)+'</span></div><p>আপনার দোকানের প্রাপ্য: <b>'+money(x.amount)+'</b></p><p>Admin বাস্তবে দিয়েছেন: '+money(x.admin_paid_amount??(x.payout_status==='paid'?x.amount:0))+' · পদ্ধতি: '+mshEscape(methodLabel(x.payment_method))+'</p>'+
+   (x.payment_reference?'<p>Admin Payment Reference: '+mshEscape(x.payment_reference)+'</p>':'')+(x.paid_at?'<p>Admin পেমেন্টের সময়: '+mshEscape(when(x.paid_at))+'</p>':'')+
+   (x.shop_received_amount!==null&&x.shop_received_amount!==undefined?'<p>আপনার ঘোষিত প্রাপ্তি: <b>'+money(x.shop_received_amount)+'</b> · পদ্ধতি: '+mshEscape(methodLabel(x.shop_received_method))+'</p>':'')+
+   (x.shop_received_reference?'<p>আপনার UPI/Bank Reference: '+mshEscape(x.shop_received_reference)+'</p>':'')+
+   (x.shop_confirmed_at?'<p>আপনার Confirmation সময়: '+mshEscape(when(x.shop_confirmed_at))+'</p>':'')+
+   (x.shop_dispute_note?'<div class="notice">⚠️ '+mshEscape(x.shop_dispute_note)+'</div>':'')+
+   (x.shop_dispute_resolution?'<div class="notice">Admin-এর নিষ্পত্তি: '+mshEscape(x.shop_dispute_resolution)+' · '+mshEscape(when(x.shop_dispute_resolved_at))+'</div>':'')+
+   receiptForm+'</article>';
+  }).join(''):'<div class="notice">এখনও কোনো Verified ডেলিভারির দোকানদারের পাওনা তৈরি হয়নি।</div>');
+  box.querySelectorAll('[data-shop-receipt]').forEach(b=>b.addEventListener('click',async()=>{
+   const id=b.dataset.shopReceipt,amount=Number(box.querySelector('[data-shop-received-amount="'+id+'"]').value),method=box.querySelector('[data-shop-received-method="'+id+'"]').value,reference=box.querySelector('[data-shop-received-reference="'+id+'"]').value.trim();
+   if(!Number.isFinite(amount)||amount<0){alert('বাস্তবে পাওয়া সঠিক পরিমাণ লিখুন।');return;}
+   if(method!=='cash'&&!reference){alert('UPI/Bank Transaction Reference লিখুন।');return;}
+   if(!confirm('আপনি কি Admin-এর দেওয়া অর্থ বাস্তবে পেয়েছেন? আপনি ₹'+money(amount)+' পেয়েছেন বলে নিশ্চিত করছেন। পরিমাণ/পদ্ধতি না মিললে Disputed হবে।'))return;
+   b.disabled=true;b.textContent='যাচাই হচ্ছে…';
+   try{
+    const result=await mshManagerApi('/rest/v1/rpc/manager_confirm_shop_payout_received',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_payout_id:id,p_received_amount:amount,p_received_method:method,p_received_reference:reference||null})});
+    alert(result?.receipt_status==='confirmed'?'দুই পক্ষের টাকা ও পদ্ধতি মিলেছে। Receipt Confirmed।':'টাকার অমিল পাওয়া গেছে। Disputed হিসেবে Admin-এর কাছে পাঠানো হয়েছে।');
+    await mshLoadManagerShopPayouts();
+   }catch(e){alert('নিশ্চিত করা যায়নি: '+e.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';}
+  }));
  }catch(e){box.textContent='পেমেন্টের হিসাব লোড হয়নি: '+e.message;}
 }
 
