@@ -56,8 +56,8 @@ jobs:
           "$AAPT" dump badging "$DEBUG_APK" | grep -q "package: name='com.monisha.shoppinghub.debug'"
           "$AAPT" dump badging "$DEBUG_APK" | grep -q "targetSdkVersion:'36'"
           "$AAPT" dump xmltree "$DEBUG_APK" AndroidManifest.xml > /tmp/msh-manifest.txt
-          grep -q 'android:allowBackup.*=false' /tmp/msh-manifest.txt
-          grep -q 'android:usesCleartextTraffic.*=false' /tmp/msh-manifest.txt
+          grep -Eq 'android:allowBackup.*(false|0x0)' /tmp/msh-manifest.txt
+          grep -Eq 'android:usesCleartextTraffic.*(false|0x0)' /tmp/msh-manifest.txt
           echo "Debug package, target API 36, backup disabled and cleartext disabled verified."
           echo "Release AAB built unsigned; Play upload signing is a separate gated step."
 
