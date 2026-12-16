@@ -1030,18 +1030,36 @@ async function reviewComplaint(id,decision){
 }
 
 async function boot(){
- const hashParams=new URLSearchParams(location.hash.startsWith('#')?location.hash.slice(1):location.hash);
+ const hashText=location.hash.startsWith('#')?location.hash.slice(1):location.hash;
+ const hashParams=new URLSearchParams(hashText);
  const queryParams=new URLSearchParams(location.search);
+ const callbackError=hashParams.get('error')||queryParams.get('error');
+ const callbackErrorCode=hashParams.get('error_code')||queryParams.get('error_code');
+ const callbackDescription=hashParams.get('error_description')||queryParams.get('error_description')||'';
+ if(callbackError||callbackErrorCode){
+   // Expired/invalid Supabase email links must show a useful recovery message,
+   // not leave the user on a broken callback URL.
+   $('login').classList.remove('hidden');
+   $('dashboard').classList.add('hidden');
+   $('passwordReset').classList.add('hidden');
+   const expired=callbackErrorCode==='otp_expired'||/expired|invalid/i.test(callbackDescription);
+   say(expired
+     ? 'এই ইমেইল লিংকটির মেয়াদ শেষ হয়েছে বা এটি ইতিমধ্যে ব্যবহার করা হয়েছে। Admin ইমেইল ঠিকানাটি লিখে “পাসওয়ার্ড ভুলে গেছেন?” চাপুন। নতুন লিংক এলে সেটি একবারই খুলুন।'
+     : 'ইমেইল যাচাই লিংকটি গ্রহণ করা যায়নি। Admin ইমেইল ঠিকানাটি লিখে “পাসওয়ার্ড ভুলে গেছেন?” চাপুন, অথবা নতুন বৈধ লিংক ব্যবহার করুন।');
+   try{history.replaceState(null,document.title,location.pathname+location.search);}catch(_){}
+   return;
+ }
  const isRecovery=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery'||queryParams.has('code');
  if(isRecovery){
-   // Supabase JS detects the recovery tokens in the URL and establishes a temporary session.
-   // Supabase may return either implicit recovery tokens in the URL hash or a PKCE ?code=.
-   // Let the v2 client finish processing the callback, then read the resulting session.
    const {data,error}=await withTimeout(client.auth.getSession(),15000,'Recovery session যাচাই');
-   if(error){say('Recovery session যাচাই হয়নি: '+error.message+'। নতুন recovery link প্রয়োজন হতে পারে।');return;}
+   if(error){
+     $('login').classList.remove('hidden');$('dashboard').classList.add('hidden');$('passwordReset').classList.add('hidden');
+     say('Recovery session যাচাই হয়নি। Admin ইমেইল লিখে “পাসওয়ার্ড ভুলে গেছেন?” চাপুন এবং নতুন লিংক ব্যবহার করুন।');
+     return;
+   }
    if(data.session){showRecovery();return;}
-   $('login').classList.add('hidden');$('dashboard').classList.add('hidden');$('passwordReset').classList.add('hidden');
-   say('পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ/অসম্পূর্ণ, অথবা এই পেজে সঠিকভাবে ফেরেনি। Supabase Auth-এর Site URL-এ এই admin.html ঠিকানা দিন, তারপর নতুন recovery email পাঠান।');
+   $('login').classList.remove('hidden');$('dashboard').classList.add('hidden');$('passwordReset').classList.add('hidden');
+   say('পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ বা অসম্পূর্ণ। Admin ইমেইল লিখে “পাসওয়ার্ড ভুলে গেছেন?” চাপুন এবং নতুন লিংক ব্যবহার করুন।');
    return;
  }
  await checkSession();
