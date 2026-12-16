@@ -86,7 +86,7 @@ jobs:
           assert any(
               "delegate_permission/common.handle_all_urls" in item.get("relation", [])
               and item.get("target", {}).get("package_name") == "com.monisha.shoppinghub"
-              and "7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30" in item.get("target", {}).get("sha256_cert_fingerprints", [])
+              and "7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30:4E:26:B0:03:30" in item.get("target", {}).get("sha256_cert_fingerprints", [])
               for item in data
           ), "Android Digital Asset Links verification data is missing or incorrect"
           print("Android Digital Asset Links verified.")
