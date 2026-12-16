@@ -114,9 +114,14 @@ jobs:
           # Recheck the root repeatedly: this catches intermittent edge 404s
           # instead of validating only one successful request.
           for attempt in $(seq 1 10); do
-            echo "Root stability check $attempt/10"
-            status=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-test-index -w "%{http_code}" "$BASE_URL/")
-            test "$status" = "200"
+            echo "Direct root stability check $attempt/10"
+            status=$(curl --silent --show-error --retry 5 --retry-all-errors --retry-delay 1 -D /tmp/msh-stability-headers -o /tmp/msh-test-index -w "%{http_code}" "$BASE_URL/")
+            echo "Attempt $attempt final HTTP $status"
+            if [ "$status" != "200" ]; then
+              cat /tmp/msh-stability-headers
+              head -c 1200 /tmp/msh-test-index || true
+              exit 1
+            fi
             grep -qi "<html" /tmp/msh-test-index
             grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-index
             sleep 1
