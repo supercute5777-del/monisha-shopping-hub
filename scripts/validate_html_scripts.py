@@ -83,22 +83,24 @@ def main():
         "Customer restore must preserve refresh tokens after temporary failures": (
             "async function mshRestoreCustomerSession()",
             "Customer session restore deferred:",
-            "localStorage.removeItem('msh_customer_auth')",
+            "catch(err){localStorage.removeItem('msh_customer_auth')",
+            "if(invalid){localStorage.removeItem('msh_customer_auth')",
         ),
         "Manager restore must preserve refresh tokens after temporary failures": (
             "async function mshRestoreManagerSession()",
             "Manager session restore deferred:",
-            "localStorage.removeItem('msh_manager_auth')",
+            "catch(err){localStorage.removeItem('msh_manager_auth')",
+            "if(invalid)localStorage.removeItem('msh_manager_auth')",
         ),
     }
-    for label, (start_marker, end_marker, forbidden) in auth_checks.items():
+    for label, (start_marker, end_marker, forbidden, allowed_invalid_cleanup) in auth_checks.items():
         start = index_html.find(start_marker)
         end = index_html.find(end_marker, start + len(start_marker)) if start >= 0 else -1
         if start < 0 or end < 0:
             return fail(f"Authentication regression guard could not locate: {label}")
         function_block = index_html[start:end]
-        if forbidden in function_block:
-            return fail(f"{label}: found destructive cleanup in restore path.")
+        if forbidden in function_block or allowed_invalid_cleanup not in function_block:
+            return fail(f"{label}: destructive cleanup must happen only for an explicitly invalid refresh token.")
 
     customer_auth_start = index_html.find("async function customerAuth(")
     customer_auth_end = index_html.find("async function mshSetCustomerSession(", customer_auth_start)
