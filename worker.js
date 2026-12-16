@@ -1,11 +1,14 @@
 /**
  * Monisha Shopping Hub test Worker.
- * Cloudflare Static Assets serves the storefront, HTML pages and app files.
- * This Worker is invoked only for /api/* routes.
+ * Route API requests through this Worker and explicitly forward every
+ * non-API request to Cloudflare Static Assets. This keeps the storefront,
+ * PWA manifest, icons, service worker and Android asset links reachable
+ * even when run_worker_first routing is enabled or changed.
  */
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
+
     if (url.pathname === "/api/health") {
       return Response.json({
         ok: true,
@@ -17,9 +20,22 @@ export default {
         headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" }
       });
     }
-    return Response.json({ ok: false, error: "API route not found" }, {
-      status: 404,
-      headers: { "Cache-Control": "no-store, max-age=0" }
-    });
+
+    if (url.pathname.startsWith("/api/")) {
+      return Response.json({ ok: false, error: "API route not found" }, {
+        status: 404,
+        headers: { "Cache-Control": "no-store, max-age=0" }
+      });
+    }
+
+    // Explicitly serve all website and PWA assets from the configured binding.
+    if (!env || !env.ASSETS) {
+      return new Response("Static asset binding ASSETS is unavailable", {
+        status: 503,
+        headers: { "Cache-Control": "no-store" }
+      });
+    }
+
+    return env.ASSETS.fetch(request);
   }
 };
