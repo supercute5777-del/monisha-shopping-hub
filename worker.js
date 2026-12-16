@@ -1,10 +1,9 @@
 /**
  * Monisha Shopping Hub — Cloudflare Worker entry point.
  *
- * This first runtime layer deliberately exposes only a health endpoint.
- * Application data/authentication remains protected by Supabase RLS and
- * the existing Edge Functions. Do not place service-role or Turnstile
- * secret values in this file.
+ * Static app pages are served from the bound ASSETS directory. Authentication
+ * and application data remain protected by Supabase RLS and Edge Functions.
+ * Never place service-role or Turnstile secret values in this file.
  */
 export default {
   async fetch(request, env) {
@@ -16,31 +15,59 @@ export default {
           ok: true,
           service: "monisha-shopping-hub",
           runtime: "cloudflare-worker",
-          assetsBound: Boolean(env.ASSETS),
-          note: "Runtime is active; Supabase admin approval is not verified by this endpoint."
+          assetsBound: Boolean(env.ASSETS)
         },
         {
           headers: {
-            "Cache-Control": "no-store",
+            "Cache-Control": "no-store, max-age=0",
             "X-Content-Type-Options": "nosniff"
           }
         }
       );
     }
 
-    // Resolve the Android TWA start URL directly to the app shell.
-    // Keep this explicit so the installed app icon never depends on root-index inference.
-    if (env.ASSETS) {
-      if (url.pathname === "/" || url.pathname === "") {
-        url.pathname = "/index.html";
-        return env.ASSETS.fetch(new Request(url.toString(), request));
-      }
-      return env.ASSETS.fetch(request);
+    if (!env.ASSETS) {
+      return new Response("Static asset binding ASSETS is not configured.", {
+        status: 503,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store, max-age=0"
+        }
+      });
     }
 
-    return new Response("Static asset binding ASSETS is not configured.", {
-      status: 503,
-      headers: { "Content-Type": "text/plain; charset=utf-8" }
-    });
+    // Always resolve the app entry point explicitly. Avoid relying on edge
+    // index inference for the installed app's root URL.
+    if (url.pathname === "/" || url.pathname === "") {
+      const appUrl = new URL("/index.html", url);
+      const appRequest = new Request(appUrl, {
+        method: request.method,
+        headers: request.headers,
+        redirect: request.redirect
+      });
+      const response = await env.ASSETS.fetch(appRequest);
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
+    }
+
+    // Keep the app shell fresh when opened directly as /index.html too.
+    const response = await env.ASSETS.fetch(request);
+    if (url.pathname === "/index.html") {
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
+    }
+    return response;
   }
 };
