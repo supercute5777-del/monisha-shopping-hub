@@ -79,3 +79,20 @@ jobs:
           curl --location --fail --silent --show-error "$BASE_URL/.well-known/assetlinks.json" -o /tmp/msh-assetlinks.json
           python -c 'import json; d=json.load(open("/tmp/msh-assetlinks.json")); assert any(x.get("target",{}).get("package_name") == "com.monisha.shoppinghub" and "7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30:4E:26:B0:03:30" in x.get("target",{}).get("sha256_cert_fingerprints",[]) and "delegate_permission/common.handle_all_urls" in x.get("relation",[]) for x in d)'
           echo "Test routes, TWA Asset Links, PNG PWA icons and Staging Supabase configuration verified."
+          HEADERS=$(curl --location --silent --show-error --head "$BASE_URL/")
+          printf '%s\n' "$HEADERS"
+          printf '%s\n' "$HEADERS" | grep -qi '^x-content-type-options: nosniff'
+          printf '%s\n' "$HEADERS" | grep -qi '^x-frame-options: DENY'
+          printf '%s\n' "$HEADERS" | grep -qi '^referrer-policy: strict-origin-when-cross-origin'
+          printf '%s\n' "$HEADERS" | grep -qi '^strict-transport-security: max-age=15552000'
+          printf '%s\n' "$HEADERS" | grep -qi '^content-security-policy: base-uri'
+          printf '%s\n' "$HEADERS" | grep -qi '^permissions-policy: camera=(), microphone=(), geolocation=(self)'
+          echo "Cloudflare security response headers verified."
+          FUNCTION_URL="https://hagyetelvyadnuqtqxlr.supabase.co/functions/v1/admin-login"
+          PREFLIGHT=$(curl --silent --show-error --request OPTIONS --dump-header - --output /dev/null "$FUNCTION_URL" --header "Origin: $BASE_URL" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: content-type")
+          printf '%s\n' "$PREFLIGHT"
+          printf '%s\n' "$PREFLIGHT" | grep -Fqi "Access-Control-Allow-Origin: $BASE_URL"
+          if printf '%s\n' "$PREFLIGHT" | grep -Fqi 'Access-Control-Allow-Origin: *'; then
+            echo "Wildcard CORS is not allowed"; exit 1
+          fi
+          echo "Staging Edge Function CORS preflight verified."
