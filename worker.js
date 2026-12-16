@@ -36,25 +36,10 @@ export default {
       });
     }
 
-    // Android launches the app at "/". Request the static files using
-    // clean GET requests, independent of headers/method carried by the client.
-    if (url.pathname === "/" || url.pathname === "" || url.pathname === "/index.html") {
-      const assetHeaders = {
-        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-        "Pragma": "no-cache",
-        "Expires": "0",
-        "X-Content-Type-Options": "nosniff"
-      };
-      const loadAsset = (path) => env.ASSETS.fetch(
-        new Request(new URL(path, url.origin).toString(), { method: "GET" })
-      );
-      let response = await loadAsset("/index.html");
-      if (!response.ok) response = await loadAsset("/launch.html");
-      return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: new Headers([...response.headers, ...Object.entries(assetHeaders)])
-      });
+    // Redirect the bare Android launch URL to the known static entry file.
+    // This avoids edge-specific root-directory resolution returning a 404.
+    if (url.pathname === "/" || url.pathname === "") {
+      return Response.redirect(new URL("/index.html", url.origin).toString(), 302);
     }
 
     const response = await env.ASSETS.fetch(request);
