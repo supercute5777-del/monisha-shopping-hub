@@ -1,6 +1,7 @@
 // Monisha Shopping Hub — authenticated dispatcher for queued order-status push events.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const cors={"Access-Control-Allow-Origin": "https://monisha-shopping-hub-test.supercute5777.workers.dev",
+  "Vary": "Origin","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 function isUnregisteredToken(result: any): boolean {
   const details = result?.error?.details;
