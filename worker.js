@@ -1,34 +1,29 @@
 /**
- * Monisha Shopping Hub — Cloudflare Worker entry point.
- * Serve the storefront shell explicitly at both "/" and "/index.html".
- * API and application data remain protected by Supabase RLS and Edge Functions.
+ * Monisha Shopping Hub — Cloudflare Worker.
+ * Explicitly resolve the storefront entry asset, with a root fallback.
  */
+async function getAppShell(request, env) {
+  const url = new URL(request.url);
+  const headers = new Headers(request.headers);
+  headers.delete("range");
+
+  const indexUrl = new URL("/index.html", url);
+  let response = await env.ASSETS.fetch(
+    new Request(indexUrl.toString(), { method: "GET", headers })
+  );
+
+  if (!response.ok) {
+    const rootUrl = new URL("/", url);
+    response = await env.ASSETS.fetch(
+      new Request(rootUrl.toString(), { method: "GET", headers })
+    );
+  }
+  return response;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-
-    if (url.pathname === "/api/health") {
-      const assetUrl = new URL("/", url);
-      const assetResponse = env.ASSETS
-        ? await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: "GET", headers: request.headers }))
-        : null;
-      return Response.json(
-        {
-          ok: Boolean(assetResponse && assetResponse.status === 200),
-          service: "monisha-shopping-hub",
-          runtime: "cloudflare-worker",
-          assetsBound: Boolean(env.ASSETS),
-          appShellStatus: assetResponse?.status ?? 503
-        },
-        {
-          status: assetResponse?.status === 200 ? 200 : 503,
-          headers: {
-            "Cache-Control": "no-store, max-age=0, must-revalidate",
-            "X-Content-Type-Options": "nosniff"
-          }
-        }
-      );
-    }
 
     if (!env.ASSETS) {
       return new Response("Static asset binding ASSETS is not configured.", {
@@ -40,16 +35,28 @@ export default {
       });
     }
 
-    // Do not rely on Cloudflare's implicit directory-index behavior.
-    // Map the exact app entry URL to the built static index asset.
-    const assetUrl = new URL(
-      url.pathname === "/" ? "/" : url.pathname,
-      url
-    );
-    const assetRequest = new Request(assetUrl, request);
-    const response = await env.ASSETS.fetch(assetRequest);
+    if (url.pathname === "/api/health") {
+      const shell = await getAppShell(request, env);
+      const body = await shell.clone().text();
+      const htmlOk = shell.ok && /<html[\s>]/i.test(body) &&
+        body.includes("hagyetelvyadnuqtqxlr.supabase.co");
+      return Response.json({
+        ok: htmlOk,
+        service: "monisha-shopping-hub",
+        runtime: "cloudflare-worker",
+        assetsBound: true,
+        appShellStatus: shell.status,
+        appShellBytes: new TextEncoder().encode(body).length,
+        appShellContainsExpectedApp: htmlOk
+      }, {
+        status: htmlOk ? 200 : 503,
+        headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" }
+      });
+    }
 
+    let response;
     if (url.pathname === "/" || url.pathname === "/index.html") {
+      response = await getAppShell(request, env);
       const headers = new Headers(response.headers);
       headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
       headers.set("X-Content-Type-Options", "nosniff");
@@ -61,6 +68,7 @@ export default {
       });
     }
 
+    response = await env.ASSETS.fetch(request);
     return response;
   }
 };
