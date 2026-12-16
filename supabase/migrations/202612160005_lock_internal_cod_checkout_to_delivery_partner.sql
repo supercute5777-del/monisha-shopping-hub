@@ -142,8 +142,7 @@ begin
     'subtotal',v_subtotal,'delivery_fee',50,'total_amount',v_subtotal+50
   );
 end;
-$function$
-
+$function$;
 
 REVOKE ALL ON FUNCTION public.create_cod_order_with_delivery_method(
   jsonb,text,text,text,double precision,double precision,text,text
