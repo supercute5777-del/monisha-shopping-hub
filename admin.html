@@ -359,13 +359,13 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
   <div class="msh-admin-stat"><span>দোকানদারের Receipt Confirmation বাকি</span><b id="adminStatShopUnconfirmed">—</b></div>
   <div class="msh-admin-stat"><span>দোকানদারের টাকা নিয়ে Dispute</span><b id="adminStatShopDisputed">—</b></div>
   <div class="msh-admin-stat"><span>Admin-এর কাছে COD জমা</span><b id="adminStatCodRemitted">—</b></div>
-  <div class="msh-admin-stat"><span>Admin-এর হাতে আনুমানিক নগদ (সর্বমোট)</span><b id="adminStatCashOnHand">—</b></div>
+  <div class="msh-admin-stat"><span>সর্বমোট COD জমা − Paid payout পার্থক্য</span><b id="adminStatCashOnHand">—</b></div>
   <div class="msh-admin-stat"><span>COD Cash জমা বাকি</span><b id="adminStatCodOutstanding">—</b></div>
   <div class="msh-admin-stat"><span>Delivered পণ্যের ক্রয়মূল্য</span><b id="adminStatProductCost">—</b></div>
   <div class="msh-admin-stat"><span>পণ্যের গ্রস মার্জিন</span><b id="adminStatProductMargin">—</b></div>
   <div class="msh-admin-stat"><span>ক্রয়মূল্য অনুপস্থিত আইটেম</span><b id="adminStatCostMissing">—</b></div>
  </div>
- <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ), নিট লাভ নয়। পণ্যের গ্রস মার্জিন = পণ্যের বিক্রয়মূল্য − সংরক্ষিত ক্রয়মূল্য; এতে ডেলিভারি, Partner Payout, বিজ্ঞাপন বা অন্যান্য খরচ বাদ যায়নি। পুরোনো অর্ডারে ক্রয়মূল্য Snapshot না থাকলে তা অসম্পূর্ণ হিসেবে দেখানো হয়। Partner Paid ও COD জমার হিসাব আলাদা। সময়সীমা গত ২৮ দিন।</p>
+ <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ), নিট লাভ নয়। পণ্যের গ্রস মার্জিন = পণ্যের বিক্রয়মূল্য − সংরক্ষিত ক্রয়মূল্য; এতে ডেলিভারি, Partner Payout, বিজ্ঞাপন বা অন্যান্য খরচ বাদ যায়নি। পুরোনো অর্ডারে ক্রয়মূল্য Snapshot না থাকলে তা অসম্পূর্ণ হিসেবে দেখানো হয়। Partner Paid ও COD জমার হিসাব আলাদা। সময়সীমা গত ২৮ দিন। “সর্বমোট COD জমা − Paid payout পার্থক্য” আলাদা All-time হিসাব; এটি Admin-এর প্রকৃত হাতে থাকা নগদ নয়, কারণ payout কোন অর্থের উৎস থেকে দেওয়া হয়েছে তার পৃথক Cash Ledger নেই।</p>
 </div>
 <div id="codOrders"></div>
 </section>
