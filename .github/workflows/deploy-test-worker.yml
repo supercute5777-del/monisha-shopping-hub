@@ -43,6 +43,8 @@ jobs:
           cp delivery.html public/delivery.html
           cp manifest.json public/manifest.json
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
+          mkdir -p public/icons
+          cp icons/icon-192.svg icons/icon-512.svg public/icons/
           mkdir -p public/.well-known
           test -s public/.well-known/assetlinks.json
 
@@ -56,12 +58,15 @@ jobs:
         run: |
           set -e
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
-          for path in /api/health / /launch.html /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json; do
+          for path in /api/health / /launch.html /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /icons/icon-192.svg /icons/icon-512.svg /.well-known/assetlinks.json; do
             echo "Checking $path"
             status=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
             echo "$path returned HTTP $status"
             test "$status" = "200"
             test -s /tmp/msh-test-response
+            if [ "$path" = "/icons/icon-192.svg" ] || [ "$path" = "/icons/icon-512.svg" ]; then
+              grep -q "<svg" /tmp/msh-test-response
+            fi
             if [ "$path" = "/" ] || [ "$path" = "/launch.html" ]; then
               grep -qi "<html" /tmp/msh-test-response
               grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-response
@@ -90,4 +95,4 @@ jobs:
           ), "Android Digital Asset Links verification data is missing or incorrect"
           print("Android Digital Asset Links verified.")
           PY
-          echo "Test static routes, Staging Supabase configuration, and TWA asset links verified."
+          echo "Test static routes, app icons, Staging Supabase configuration, and TWA asset links verified."
