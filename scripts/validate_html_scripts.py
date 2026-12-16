@@ -127,6 +127,28 @@ def main():
     if "localStorage.removeItem('msh_customer_auth')" not in index_html[index_html.find("async function deliveryLogout()"):]:
         return fail("Delivery sign-out must clear the saved refresh token.")
 
+    # A previous delivery GPS watcher must never reuse a newly signed-in Customer/Manager token.
+    customer_session_start = index_html.find("async function mshSetCustomerSession(")
+    customer_session_end = index_html.find("async function mshRestoreCustomerSession(", customer_session_start)
+    customer_session_block = index_html[customer_session_start:customer_session_end]
+    if "stopDeliveryTracking();" not in customer_session_block:
+        return fail("Replacing an Auth identity must stop the previous Delivery GPS watcher.")
+    customer_logout_start = index_html.find("async function customerLogout()")
+    customer_logout_end = index_html.find("function managerSetup(", customer_logout_start)
+    if customer_logout_start < 0 or customer_logout_end < 0 or "stopDeliveryTracking();" not in index_html[customer_logout_start:customer_logout_end]:
+        return fail("Customer logout must stop any active Delivery GPS watcher.")
+    manager_claim = index_html.find("if(!claimData.success||!claimData.shop?.id)")
+    manager_claim_end = index_html.find("async function mshRestoreManagerSession()", manager_claim)
+    if manager_claim < 0 or manager_claim_end < 0 or "stopDeliveryTracking();" not in index_html[manager_claim:manager_claim_end]:
+        return fail("Switching into Manager must stop any active Delivery GPS watcher.")
+    delivery_rpc_start = index_html.find("async function mshDeliveryRpc(")
+    delivery_rpc_end = index_html.find("let mshDeliveryDashboard", delivery_rpc_start)
+    delivery_rpc_block = index_html[delivery_rpc_start:delivery_rpc_end]
+    if "status:response.status" not in delivery_rpc_block:
+        return fail("Delivery RPC errors must preserve HTTP status for GPS watcher shutdown.")
+    if "if(err.status===401||err.status===403)stopDeliveryTracking();" not in index_html:
+        return fail("Unauthorized GPS updates must stop the watcher instead of retrying forever.")
+
     checked = 0
     with tempfile.TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)
