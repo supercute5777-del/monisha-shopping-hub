@@ -28,8 +28,13 @@ export default {
       );
     }
 
-    // Serve the existing HTML/CSS/JS site without changing its design.
+    // Cloudflare Workers Static Assets does not always infer the root index
+    // when run_worker_first is enabled. Resolve the app root explicitly.
     if (env.ASSETS) {
+      if (url.pathname === "/" || url.pathname === "") {
+        url.pathname = "/index.html";
+        return env.ASSETS.fetch(new Request(url.toString(), request));
+      }
       return env.ASSETS.fetch(request);
     }
 
