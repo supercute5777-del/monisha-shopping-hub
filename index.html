@@ -549,7 +549,7 @@ async function loadCustomerOrders(loadMore=false){
  if(!customerUser?.id||!mshCustomerSession?.accessToken){box.innerHTML='অর্ডার দেখতে Customer Sign In করুন। <button onclick="authScreen(\'signin\',\'orders\')">সাইন ইন</button>';return;}
  if(!loadMore){customerOrderOffset=0;box.textContent='আপনার অর্ডার লোড হচ্ছে…';}
  try{
-  const fields='id,order_status,delivery_method,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,payment_method,order_items(product_name_snapshot,quantity,unit_price)';
+  const fields='id,order_status,delivery_method,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,payment_method,payment_status,order_items(product_name_snapshot,quantity,unit_price)';
   const pageSize=50;
   const rows=await mshCustomerApi('/rest/v1/orders?select='+fields+'&customer_id=eq.'+encodeURIComponent(customerUser.id)+'&order=created_at.desc&limit='+pageSize+'&offset='+customerOrderOffset);
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
@@ -575,6 +575,7 @@ async function loadCustomerOrders(loadMore=false){
     '<div class="row"><b>'+('মোট COD')+'</b><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
     '<div class="muted" style="margin-top:8px">ডেলিভারি ঠিকানা: '+mshEscape(o.delivery_address||'')+'</div>'+gps+
     '<div class="panel"><b>অর্ডার ট্র্যাকিং</b>'+decisionSummary+timeline+'</div>'+
+    (['placed','processing','accepted'].includes(o.order_status)&&o.payment_status!=='paid'?'<button type="button" class="small outline" style="margin-top:10px;border-color:#c62828;color:#b71c1c" onclick="cancelCustomerOrder(\\''+id+'\\')">অর্ডার ক্যানসেল করুন</button>':'')+
     (o.payment_method==='cod'&&['accepted','packed','picked_up','out_for_delivery'].includes(o.order_status)?'<button class="small" onclick="issueCustomerDeliveryOtp(\''+id+'\')">Delivery OTP দেখুন</button>':'')+
     '</article>';
   }).join('');
@@ -584,6 +585,21 @@ async function loadCustomerOrders(loadMore=false){
   box.insertAdjacentHTML('beforeend',rows.length===50?'<div class="panel" style="text-align:center"><button type="button" class="small outline" data-customer-load-more>আরও পুরোনো ৫০টি অর্ডার দেখুন</button></div>':'<div class="muted" style="text-align:center;padding:12px">সব অর্ডার দেখানো হয়েছে।</div>');
   const moreButton=box.querySelector('[data-customer-load-more]');if(moreButton)moreButton.addEventListener('click',()=>loadCustomerOrders(true));
  }catch(err){box.innerHTML='অর্ডার লোড হয়নি: '+mshEscape(err.message)+'<div style="margin-top:10px"><button class="small outline" onclick="loadCustomerOrders()">আবার চেষ্টা করুন</button></div>';}
+}
+
+
+async function cancelCustomerOrder(orderId){
+ if(!mshCustomerSession?.accessToken||!customerUser?.id){alert('অর্ডার বাতিল করতে Customer Account দিয়ে Sign In করুন।');return;}
+ if(!confirm('আপনি কি নিশ্চিত এই অর্ডারটি ক্যানসেল করতে চান? পণ্য Packing শুরু হলে আর ক্যানসেল করা যাবে না।'))return;
+ try{
+  const result=await mshCustomerApi('/rest/v1/rpc/customer_cancel_order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_order_id:orderId})});
+  if(!result?.success||result.status!=='cancelled')throw new Error('অর্ডার ক্যানসেল নিশ্চিত করা যায়নি।');
+  alert('আপনার অর্ডারটি সফলভাবে ক্যানসেল হয়েছে।');
+  await loadCustomerOrders();
+ }catch(err){
+  alert('অর্ডার ক্যানসেল হয়নি: '+err.message);
+  await loadCustomerOrders();
+ }
 }
 
 async function customerLogout(){
