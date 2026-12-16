@@ -28,17 +28,21 @@ export default {
       });
     }
 
-    // Always send the bare Worker origin to the explicit launch document.
-    // This avoids directory/index resolution and cached root 404s in Android launchers.
-    if (url.pathname === "/" || url.pathname === "") {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          "Location": new URL("/launch.html" + url.search, url.origin).toString(),
-          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-          "Pragma": "no-cache"
-        }
-      });
+    // Serve the storefront HTML directly at both the root and Android launch path.
+    // Do not redirect: Android TWA/WebView must remain on the verified origin.
+    if (url.pathname === "/" || url.pathname === "" || url.pathname === "/launch.html") {
+      if (!env || !env.ASSETS) {
+        return new Response("Static asset binding ASSETS is unavailable", {
+          status: 503,
+          headers: { "Cache-Control": "no-store" }
+        });
+      }
+      const page = await env.ASSETS.fetch(new URL("/index.html" + url.search, url.origin));
+      const headers = new Headers(page.headers);
+      headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      headers.set("Pragma", "no-cache");
+      headers.set("X-MSH-Launch-Route", "worker-index-html");
+      return new Response(page.body, { status: page.status, statusText: page.statusText, headers });
     }
 
     // Explicitly serve all website and PWA assets from the configured binding.
