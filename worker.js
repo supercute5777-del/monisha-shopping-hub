@@ -36,19 +36,15 @@ export default {
       });
     }
 
-    // The installed Android TWA may retain an older cached response for "/".
-    // Redirect the launch URL to a versioned app-shell URL so Chrome must
-    // request the real entry page instead of reusing a stale root 404.
+    // Send the installed app to the concrete HTML file. Do not add a
+    // cache-busting query here: static asset routing must resolve the exact
+    // deployed /index.html path consistently on Android Chrome/TWA.
     if (url.pathname === "/" || url.pathname === "") {
-      const appUrl = new URL("/index.html", url);
-      for (const [key, value] of url.searchParams.entries()) {
-        if (key !== "msh_launch") appUrl.searchParams.append(key, value);
-      }
-      appUrl.searchParams.set("msh_launch", "20261216-v2");
+      const location = new URL("/index.html", url);
       return new Response(null, {
         status: 302,
         headers: {
-          "Location": appUrl.href,
+          "Location": location.href,
           "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
           "Pragma": "no-cache",
           "Expires": "0",
