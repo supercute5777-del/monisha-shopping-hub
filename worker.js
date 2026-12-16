@@ -8,7 +8,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
-      const assetUrl = new URL("/index.html", url);
+      const assetUrl = new URL("/", url);
       const assetResponse = env.ASSETS
         ? await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: "GET", headers: request.headers }))
         : null;
@@ -43,7 +43,7 @@ export default {
     // Do not rely on Cloudflare's implicit directory-index behavior.
     // Map the exact app entry URL to the built static index asset.
     const assetUrl = new URL(
-      url.pathname === "/" ? "/index.html" : url.pathname,
+      url.pathname === "/" ? "/" : url.pathname,
       url
     );
     const assetRequest = new Request(assetUrl, request);
