@@ -1,0 +1,72 @@
+name: Android Play release preflight
+
+on:
+  push:
+    branches:
+      - release/play-store-hardening-20261216
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-play-preflight.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-play-preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android 16 SDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Build debug APK and release Android App Bundle
+        working-directory: android
+        run: gradle --no-daemon clean lintRelease assembleDebug bundleRelease
+
+      - name: Verify Android package, target API and backup hardening
+        run: |
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$DEBUG_APK"
+          test -s "$RELEASE_AAB"
+          "$AAPT" dump badging "$DEBUG_APK" | grep -q "package: name='com.monisha.shoppinghub.debug'"
+          "$AAPT" dump badging "$DEBUG_APK" | grep -q "targetSdkVersion:'36'"
+          "$AAPT" dump xmltree "$DEBUG_APK" AndroidManifest.xml > /tmp/msh-manifest.txt
+          grep -q 'allowBackup.*(0x0)' /tmp/msh-manifest.txt
+          grep -q 'usesCleartextTraffic.*(0x0)' /tmp/msh-manifest.txt
+          echo "Debug package, target API 36, backup disabled and cleartext disabled verified."
+          echo "Release AAB built unsigned; Play upload signing is a separate gated step."
+
+      - name: Upload preflight artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Monisha-Play-Store-Preflight
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
