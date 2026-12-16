@@ -36,20 +36,22 @@ export default {
       });
     }
 
-    // Send the installed app to the concrete HTML file. Do not add a
-    // cache-busting query here: static asset routing must resolve the exact
-    // deployed /index.html path consistently on Android Chrome/TWA.
-    if (url.pathname === "/" || url.pathname === "") {
-      const location = new URL("/index.html", url);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          "Location": location.href,
-          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-          "Pragma": "no-cache",
-          "Expires": "0",
-          "X-Content-Type-Options": "nosniff"
-        }
+    // Serve the app shell at the launch URL itself. Keep the browser/TWA
+    // URL at "/" so reopening the installed app never navigates to a
+    // separate /index.html URL that can be served inconsistently.
+    if (url.pathname === "/" || url.pathname === "" || url.pathname === "/index.html") {
+      const assetUrl = new URL("/index.html", url);
+      const assetRequest = new Request(assetUrl, request);
+      const response = await env.ASSETS.fetch(assetRequest);
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      headers.set("Pragma", "no-cache");
+      headers.set("Expires", "0");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
       });
     }
 
