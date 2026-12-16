@@ -64,7 +64,7 @@ jobs:
             if [ "$path" = "/" ]; then
               final_url=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-root-final -w "%{url_effective}" "$BASE_URL/")
               echo "Root final URL: $final_url"
-              echo "$final_url" | grep -q "/index.html"
+              echo "$final_url" | grep -q "monisha-shopping-hub-test.supercute5777.workers.dev/$"
               grep -qi "<html" /tmp/msh-root-final
             fi
           done
