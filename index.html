@@ -856,7 +856,7 @@ async function submitDeliveryApplication(e){
 function deliveryLogin(){
  if(deliveryUser?.id){mshSwitchDeliveryMode('delivery');return;}
  const v=document.getElementById('view');
- v.innerHTML='<button class="small outline" onclick="go(\'overview\')">← লগইন অপশন</button>'+
+ v.innerHTML='<button class="small outline" onclick="go(\'account\')">← লগইন অপশন</button>'+
   '<div class="section">🚴 Delivery Partner Login</div>'+
   '<div class="notice">গ্রাহক অ্যাকাউন্ট থেকে আলাদা, Admin অনুমোদিত Delivery Partner Account-এর ইমেল ও পাসওয়ার্ড দিয়ে Sign In করুন। আপনার বর্তমান Customer Account-এর পাসওয়ার্ড এখানে কাজ করবে না, যদি সেটি Partner হিসেবে অনুমোদিত না হয়ে থাকে।</div>'+
   '<form class="panel" id="deliveryPartnerLoginForm" onsubmit="submitDeliveryPartnerLogin(event)">'+
