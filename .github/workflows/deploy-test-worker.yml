@@ -7,6 +7,7 @@ on:
       - feature/supabase-admin-approval
       - design/world-class-mobile-v1
       - fix/main-customer-app-rendering-20261215
+      - rebuild/android-release-2026-12-16
   workflow_dispatch:
 
 # Prevent overlapping deploys from racing and serving different Worker versions.
@@ -58,23 +59,28 @@ jobs:
         run: |
           set -e
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
-          for path in /api/health / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /icons/icon-192.svg /icons/icon-512.svg /.well-known/assetlinks.json; do
-            echo "Checking $path"
-            status=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
+          # Every public HTML route must return HTTP 200 directly, without redirect-following.
+          for path in /api/health / /admin.html /delivery.html /launch.html /manifest.json /firebase-messaging-sw.js /icons/icon-192.svg /icons/icon-512.svg /.well-known/assetlinks.json; do
+            echo "Checking direct route $path"
+            status=$(curl --silent --show-error -D /tmp/msh-headers -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
             echo "$path returned HTTP $status"
-            test "$status" = "200"
-            test -s /tmp/msh-test-response
-            if [ "$path" = "/icons/icon-192.svg" ] || [ "$path" = "/icons/icon-512.svg" ]; then
-              grep -q "<svg" /tmp/msh-test-response
+            if [ "$status" != "200" ]; then
+              cat /tmp/msh-headers
+              head -c 1200 /tmp/msh-test-response || true
+              exit 1
             fi
-            if [ "$path" = "/" ]; then
+            test -s /tmp/msh-test-response
+            if [ "$path" = "/" ] || [ "$path" = "/admin.html" ] || [ "$path" = "/delivery.html" ] || [ "$path" = "/launch.html" ]; then
               grep -qi "<html" /tmp/msh-test-response
               grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-response
+            fi
+            if [ "$path" = "/icons/icon-192.svg" ] || [ "$path" = "/icons/icon-512.svg" ]; then
+              grep -q "<svg" /tmp/msh-test-response
             fi
           done
           # Verify root and Android launch URLs are served directly by the Worker,
           # not merely followed through a redirect by curl.
-          for path in /; do
+          for path in / /admin.html /delivery.html /launch.html; do
             status=$(curl --silent --show-error -D /tmp/msh-headers -o /tmp/msh-direct-page -w "%{http_code}" "$BASE_URL$path")
             echo "Direct response for $path returned HTTP $status"
             if [ "$status" != "200" ]; then
