@@ -1,21 +1,20 @@
 /**
  * Monisha Shopping Hub — Cloudflare Worker.
- * Only API requests reach this Worker. The storefront and its static files
- * are served directly by Cloudflare Workers Static Assets.
+ * Only API requests reach this Worker. Storefront/static files are served
+ * directly by Cloudflare Workers Static Assets.
  */
 export default {
-  async fetch(request, env) {
+  async fetch(request) {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
-      const assetsBound = Boolean(env.ASSETS);
       return Response.json({
-        ok: assetsBound,
+        ok: true,
         service: "monisha-shopping-hub",
         runtime: "cloudflare-worker",
-        assetsBound
+        workerActive: true
       }, {
-        status: assetsBound ? 200 : 503,
+        status: 200,
         headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" }
       });
     }
