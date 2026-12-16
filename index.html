@@ -1148,6 +1148,7 @@ async function managerAuthSubmit(e,mode){
    localStorage.setItem('msh_manager_auth',JSON.stringify({refresh_token:authData.refresh_token}));
   }else if(mode==='signin'){localStorage.removeItem('msh_manager_auth');}
   managerUser={backend:true,shopId:claimData.shop.id,shopName:claimData.shop.name,email:authData.user.email};
+  localStorage.setItem('msh_manager',JSON.stringify(managerUser));
   alert('Manager Account সফলভাবে Approved Shop-এর সঙ্গে যুক্ত হয়েছে।');
   go('manager');
  }catch(error){
@@ -1157,23 +1158,56 @@ async function managerAuthSubmit(e,mode){
   if(button){button.disabled=false;button.textContent=mode==='signup'?'অ্যাকাউন্ট তৈরি করুন':'সাইন ইন ও দোকান Claim করুন';}
  }
 }
+let mshManagerRestorePromise=null;
 async function mshRestoreManagerSession(){
- let saved;
- try{saved=JSON.parse(localStorage.getItem('msh_manager_auth')||'null');}catch(e){localStorage.removeItem('msh_manager_auth');return;}
- if(!saved?.refresh_token)return;
- try{
-  const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
-  const auth=await response.json().catch(()=>({}));
-  if(!response.ok||!auth.access_token||!auth.refresh_token||!auth.user?.email_confirmed_at)throw new Error('Saved session expired');
-  const claimResponse=await fetch(MSH_SUPABASE_URL+'/functions/v1/'+MSH_CLAIM_FUNCTION_SLUG,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+auth.access_token,'Content-Type':'application/json'},body:'{}'});
-  const claim=await claimResponse.json().catch(()=>({}));
-  if(!claimResponse.ok||!claim.success||!claim.shop?.id)throw new Error(claim.error||'Approved Shop session could not be restored');
-  localStorage.setItem('msh_manager_auth',JSON.stringify({refresh_token:auth.refresh_token}));
-  mshManagerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
-  mshManagerShop=claim.shop;
-  managerUser={backend:true,shopId:claim.shop.id,shopName:claim.shop.name,email:auth.user.email};
-  if(tab==='account'||tab==='home')go('manager');else if(tab==='manager'){render();}
- }catch(err){localStorage.removeItem('msh_manager_auth');console.warn('Manager session restore:',err.message);}
+ if(mshManagerRestorePromise)return mshManagerRestorePromise;
+ mshManagerRestorePromise=(async()=>{
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem('msh_manager_auth')||'null');}
+  catch(e){localStorage.removeItem('msh_manager_auth');return false;}
+  if(!saved?.refresh_token)return false;
+  try{
+   const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{
+    method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({refresh_token:saved.refresh_token})
+   });
+   const auth=await response.json().catch(()=>({}));
+   if(!response.ok||!auth.access_token||!auth.refresh_token||!auth.user?.email_confirmed_at){
+    const code=String(auth.error_code||auth.code||auth.error||'').toLowerCase();
+    const message=String(auth.msg||auth.message||auth.error_description||'').toLowerCase();
+    const definitelyExpired=['invalid_grant','refresh_token_not_found','refresh_token_already_used'].includes(code)||
+      /invalid refresh token|refresh token.*(expired|revoked|not found|already used)/.test(message);
+    if(definitelyExpired){localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');managerUser=null;}
+    console.warn('Manager session refresh failed:',auth.msg||auth.message||auth.error||('HTTP '+response.status));
+    return false;
+   }
+   // Supabase rotates refresh tokens. Save the NEW token immediately, before Shop Claim,
+   // otherwise a Claim/network failure leaves only the now-invalid old token on disk.
+   localStorage.setItem('msh_manager_auth',JSON.stringify({refresh_token:auth.refresh_token}));
+   mshManagerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
+   const claimResponse=await fetch(MSH_SUPABASE_URL+'/functions/v1/'+MSH_CLAIM_FUNCTION_SLUG,{
+    method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+auth.access_token,'Content-Type':'application/json'},body:'{}'
+   });
+   const claim=await claimResponse.json().catch(()=>({}));
+   if(!claimResponse.ok||!claim.success||!claim.shop?.id){
+    console.warn('Manager Shop restore/claim failed:',claim.error||claim.message||('HTTP '+claimResponse.status));
+    // Keep the rotated refresh token: authentication is still valid; Claim can be retried.
+    return false;
+   }
+   mshManagerShop=claim.shop;
+   managerUser={backend:true,shopId:claim.shop.id,shopName:claim.shop.name,email:auth.user.email};
+   localStorage.setItem('msh_manager',JSON.stringify(managerUser));
+   if(tab==='account'||tab==='home'){go('manager');}
+   else if(tab==='manager'){render();}
+   return true;
+  }catch(err){
+   // Network/5xx errors must not erase a still-usable refresh token.
+   console.warn('Manager session restore temporarily failed:',err?.message||err);
+   return false;
+  }
+ })();
+ try{return await mshManagerRestorePromise;}
+ finally{mshManagerRestorePromise=null;}
 }
 async function mshManagerApi(path,options={}){
  if(!mshManagerSession?.accessToken)throw new Error('Manager session নেই। আবার Sign In করুন।');
