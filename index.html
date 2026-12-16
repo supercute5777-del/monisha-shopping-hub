@@ -1643,11 +1643,16 @@ async function mshLoadManagerShopProfile(){
   const productList=document.getElementById('mshManagerShopProductList');
   if(countBox)countBox.textContent='পণ্যের সংখ্যা লোড হচ্ছে…';
   if(productList)productList.textContent='পণ্যের তালিকা লোড হচ্ছে…';
-  const products=await mshManagerApi('/rest/v1/products?select=id,name,selling_price&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
+  const products=await mshManagerApi('/rest/v1/products?select=id,name,selling_price,image_urls&shop_id=eq.'+encodeURIComponent(managerUser.shopId)+'&order=created_at.desc');
   if(!Array.isArray(products))throw new Error('দোকানের পণ্যের তালিকা সঠিক নয়।');
   if(countBox)countBox.textContent=products.length+'টি পণ্য';
   if(productList){
-   productList.innerHTML=products.length?products.map(product=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #eee9f4"><span style="font-weight:600;overflow-wrap:anywhere;min-width:0">'+mshEscape(product.name||'নামহীন পণ্য')+'</span><b style="white-space:nowrap;color:#3153a5">₹'+mshEscape(product.selling_price??'—')+'</b></div>').join(''):'এখনও কোনো পণ্য যোগ করা হয়নি।';
+   productList.innerHTML=products.length?products.map(product=>{
+    const rawImages=Array.isArray(product.image_urls)?product.image_urls:(typeof product.image_urls==='string'?[product.image_urls]:[]);
+    const imageUrl=rawImages.find(url=>typeof url==='string' && (/^https:\/\//i.test(url)||/^\/storage\/v1\/object\/public\//i.test(url)))||'';
+    const image=imageUrl?'<img src="'+mshEscape(imageUrl)+'" alt="'+mshEscape(product.name||'পণ্যের ছবি')+'" loading="lazy" style="width:88px;height:88px;flex:0 0 88px;object-fit:cover;border-radius:12px;background:#f2f4f8">':'<div aria-label="ছবি নেই" style="width:88px;height:88px;flex:0 0 88px;display:grid;place-items:center;border-radius:12px;background:#f2f4f8;font-size:30px">📦</div>';
+    return '<div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #eee9f4">'+image+'<div style="min-width:0;flex:1"><div style="font-weight:600;overflow-wrap:anywhere">'+mshEscape(product.name||'নামহীন পণ্য')+'</div><b style="display:block;margin-top:6px;white-space:nowrap;color:#3153a5">₹'+mshEscape(product.selling_price??'—')+'</b></div></div>';
+   }).join(''):'এখনও কোনো পণ্য যোগ করা হয়নি।';
   }
  }catch(err){box.textContent='দোকানের তথ্য লোড হয়নি: '+err.message;}
 }
