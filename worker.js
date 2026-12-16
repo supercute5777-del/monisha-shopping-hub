@@ -36,33 +36,27 @@ export default {
       });
     }
 
-    // Keep the Android launch URL at "/" and serve a verified local app shell.
-    // If the primary static asset is missing at an edge, retry once and then
-    // fall back to the separately deployed launch.html copy.
+    // Android launches the app at "/". Request the static files using
+    // clean GET requests, independent of headers/method carried by the client.
     if (url.pathname === "/" || url.pathname === "" || url.pathname === "/index.html") {
-      const headersFor = (response) => {
-        const headers = new Headers(response.headers);
-        headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-        headers.set("Pragma", "no-cache");
-        headers.set("Expires", "0");
-        headers.set("X-Content-Type-Options", "nosniff");
-        return headers;
+      const assetHeaders = {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0",
+        "X-Content-Type-Options": "nosniff"
       };
-      let response = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
-      if (!response.ok) {
-        response = await env.ASSETS.fetch(new Request(new URL("/index.html", url), request));
-      }
-      if (!response.ok) {
-        response = await env.ASSETS.fetch(new Request(new URL("/launch.html", url), request));
-      }
+      const loadAsset = (path) => env.ASSETS.fetch(
+        new Request(new URL(path, url.origin).toString(), { method: "GET" })
+      );
+      let response = await loadAsset("/index.html");
+      if (!response.ok) response = await loadAsset("/launch.html");
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
-        headers: headersFor(response)
+        headers: new Headers([...response.headers, ...Object.entries(assetHeaders)])
       });
     }
 
-    // Keep the app shell fresh when opened directly as /index.html too.
     const response = await env.ASSETS.fetch(request);
     if (url.pathname === "/index.html") {
       const headers = new Headers(response.headers);
