@@ -38,7 +38,10 @@ export default {
           headers: { "Cache-Control": "no-store" }
         });
       }
-      return env.ASSETS.fetch(new URL("/index.html" + url.search, url.origin));
+      const indexResponse = await env.ASSETS.fetch(new URL("/index.html" + url.search, url.origin));
+      if (indexResponse.status !== 404) return indexResponse;
+      // Fallback to the separately staged launch entry if index.html is missing.
+      return env.ASSETS.fetch(new URL("/launch.html" + url.search, url.origin));
     }
 
     // Explicitly serve all website and PWA assets from the configured binding.
