@@ -272,6 +272,12 @@ img{max-width:100%}
 .msh-manager-payout-receipt-form>input,.msh-manager-payout-receipt-form>select{display:block!important;flex:0 0 auto!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;box-sizing:border-box!important}
 .msh-manager-payout-receipt-form>button{display:block!important;width:100%!important;max-width:100%!important;min-height:46px!important;margin:5px 0 0!important;padding:11px 14px!important;white-space:normal!important;line-height:1.45!important}
 @media(max-width:520px){.msh-manager-payout-receipt-form{padding:13px!important;gap:8px!important}.msh-manager-payout-receipt-form>label{font-size:13px!important}}
+</style><style id="msh-partner-cod-remittance-mobile-fix">
+.msh-partner-cod-form{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow:hidden!important}
+.msh-partner-cod-form>b,.msh-partner-cod-form>p,.msh-partner-cod-form>label{display:block!important;width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.5!important}
+.msh-partner-cod-form>label{margin:5px 0 0!important}
+.msh-partner-cod-form>input,.msh-partner-cod-form>select{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;box-sizing:border-box!important}
+.msh-partner-cod-form>button{display:block!important;width:100%!important;max-width:100%!important;min-height:46px!important;margin-top:6px!important;white-space:normal!important;line-height:1.45!important}
 </style></head><body><div class="app"><header class="top"><div class="brand">🛍️ Monisha Shopping Hub</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
 <script>
 const products=[
@@ -938,6 +944,61 @@ async function finishDelivery(orderId){
   await renderDelivery();
  }catch(err){alert('Delivery সম্পন্ন হয়নি: '+err.message);}
 }
+
+function mshRenderPartnerCodLedger(rows){
+ const list=Array.isArray(rows)?rows:[];
+ const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const when=v=>v?new Date(v).toLocaleString('bn-IN'):'—';
+ if(!list.length)return '<div class="section">💰 Admin-কে COD জমা</div><div class="panel">এখনও আপনার নামে কোনো COD জমার রেকর্ড নেই। Customer-এর কাছ থেকে COD টাকা সংগ্রহ করে Delivered করার পর এখানে জমার অপশন আসবে।</div>';
+ return '<div class="section">💰 Admin-কে COD জমা ('+list.length+')</div><div class="notice">Customer-এর কাছ থেকে COD টাকা সংগ্রহ নিশ্চিত করার পর বাস্তবে Admin-কে টাকা জমা দিন। তারপর Cash/UPI পদ্ধতি ও প্রকৃত পরিমাণ এখানে Submit করুন। এটি অনলাইন টাকা ট্রান্সফার করে না; Admin আলাদাভাবে টাকা পেয়ে নিশ্চিত করবেন।</div>'+
+ list.map(x=>{
+  const id=mshEscape(x.id),order=mshEscape(String(x.order_id||'').slice(0,8));
+  const delivered=x.order_status==='delivered';
+  const collected=!!x.collected_at&&Number(x.amount_collected)===Number(x.amount_due);
+  const submitted=!!x.remittance_submitted_by;
+  const status=x.verification_status||'pending';
+  const statusLabel=status==='verified'?'Admin টাকা পেয়েছেন — Verified':status==='disputed'?'টাকার অমিল — Admin Review প্রয়োজন':submitted?'Admin Confirmation অপেক্ষমাণ':collected?'Customer COD সংগ্রহ হয়েছে':'Customer COD সংগ্রহ নিশ্চিত হয়নি';
+  let action='';
+  if(delivered&&!collected){
+   action='<div class="panel msh-partner-cod-form"><b>Customer-এর কাছ থেকে টাকা সংগ্রহ নিশ্চিত করুন</b><p>গ্রাহকের কাছ থেকে পাওয়ার কথা: <b>'+money(x.amount_due)+'</b></p><label>Customer কীভাবে টাকা দিয়েছেন?</label><select id="partner-cod-collect-method-'+id+'" class="field"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option></select><label>Customer UPI Transaction Reference (UPI হলে আবশ্যক)</label><input id="partner-cod-collect-reference-'+id+'" class="field" maxlength="120" placeholder="Customer-এর UPI UTR / Reference"><button class="small" type="button" onclick="mshPartnerConfirmCodCollection(\''+id+'\')">Customer-এর টাকা পেয়েছি — Confirm</button></div>';
+  }else if(delivered&&collected&&!submitted){
+   action='<div class="panel msh-partner-cod-form"><b>Admin-কে টাকা জমা দিন</b><p>Customer থেকে সংগ্রহ করেছেন: <b>'+money(x.amount_collected)+'</b></p><p class="muted">প্রথমে বাস্তবে Admin-কে এই টাকা দিন। তারপর নিচে জমার তথ্য Submit করুন।</p><label>Admin-কে বাস্তবে কত টাকা দিয়েছেন? (₹)</label><input id="partner-cod-remit-amount-'+id+'" class="field" type="number" min="0.01" step="0.01" value="'+Number(x.amount_collected)+'"><label>কীভাবে Admin-কে দিয়েছেন?</label><select id="partner-cod-remit-method-'+id+'" class="field"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option></select><label>Admin-এর UPI Transaction Reference (UPI হলে আবশ্যক)</label><input id="partner-cod-remit-reference-'+id+'" class="field" maxlength="120" placeholder="UPI UTR / Transaction Reference"><button class="small" type="button" onclick="mshPartnerSubmitCodRemittance(\''+id+'\')">Admin-কে COD জমা দিয়েছি — Submit</button></div>';
+  }
+  return '<article class="panel"><div class="row"><b>Order #'+order+'</b><span class="tag">'+mshEscape(statusLabel)+'</span></div><p>COD Due: <b>'+money(x.amount_due)+'</b></p>'+
+   (x.collected_at?'<p>Customer থেকে সংগ্রহ: '+money(x.amount_collected)+' · '+mshEscape(x.collection_method||'—')+' · '+mshEscape(when(x.collected_at))+'</p>':'')+
+   (x.collection_reference?'<p>Customer UPI Reference: '+mshEscape(x.collection_reference)+'</p>':'')+
+   (submitted?'<div class="notice"><b>আপনার Admin-কে জমার ঘোষণা</b><p>'+money(x.amount_remitted)+' · '+mshEscape(x.remittance_method||'—')+' · '+mshEscape(x.remittance_reference||'Reference নেই')+'</p><p>জমা Submit: '+mshEscape(when(x.remitted_at))+'</p></div>':'')+
+   (x.admin_received_at?'<div class="notice"><b>Admin-এর বাস্তব Receipt</b><p>'+money(x.admin_received_amount)+' · '+mshEscape(x.admin_received_method||'—')+' · '+mshEscape(x.admin_received_reference||'Reference নেই')+'</p><p>'+mshEscape(when(x.admin_received_at))+'</p></div>':'')+
+   (x.remittance_dispute_note?'<div class="notice">⚠️ '+mshEscape(x.remittance_dispute_note)+'</div>':'')+action+'</article>';
+ }).join('');
+}
+async function mshPartnerConfirmCodCollection(id){
+ const method=document.getElementById('partner-cod-collect-method-'+id)?.value;
+ const reference=document.getElementById('partner-cod-collect-reference-'+id)?.value.trim()||null;
+ if(!method){alert('Customer-এর Payment Method নির্বাচন করুন।');return;}
+ if(method==='upi'&&!reference){alert('Customer-এর UPI Transaction Reference লিখুন।');return;}
+ if(!confirm('আপনি কি Customer-এর কাছ থেকে সম্পূর্ণ COD টাকা বাস্তবে পেয়েছেন?'))return;
+ try{
+  await mshDeliveryRpc('partner_confirm_cod_cash_collected',{p_ledger_id:id,p_method:method,p_reference:reference});
+  alert('Customer-এর COD Collection নিশ্চিত হয়েছে। এবার Admin-কে টাকা জমা দেওয়ার অপশন দেখাবে।');
+  await renderDelivery();
+ }catch(e){alert('COD Collection নিশ্চিত হয়নি: '+e.message);}
+}
+async function mshPartnerSubmitCodRemittance(id){
+ const amount=Number(document.getElementById('partner-cod-remit-amount-'+id)?.value);
+ const method=document.getElementById('partner-cod-remit-method-'+id)?.value;
+ const reference=document.getElementById('partner-cod-remit-reference-'+id)?.value.trim()||null;
+ if(!Number.isFinite(amount)||amount<=0){alert('Admin-কে দেওয়া সঠিক টাকার পরিমাণ লিখুন।');return;}
+ if(!method){alert('জমার পদ্ধতি নির্বাচন করুন।');return;}
+ if(method==='upi'&&!reference){alert('UPI Transaction Reference লিখুন।');return;}
+ if(!confirm('আপনি কি বাস্তবে Admin-কে ₹'+amount.toFixed(2)+' '+(method==='cash'?'নগদে':'UPI-তে')+' জমা দিয়েছেন? সঠিক হলে Submit করুন।'))return;
+ try{
+  const result=await mshDeliveryRpc('partner_submit_cod_remittance',{p_ledger_id:id,p_amount:amount,p_method:method,p_reference:reference});
+  alert(result?.status==='awaiting_admin_confirmation'?'জমার ঘোষণা Admin-এর কাছে পাঠানো হয়েছে। Admin বাস্তবে টাকা পেয়ে Confirm করলে COD Verified হবে.':'জমার তথ্য আগেই Submit করা আছে। Admin Confirmation অপেক্ষমাণ।');
+  await renderDelivery();
+ }catch(e){alert('Admin-কে জমার তথ্য Submit হয়নি: '+e.message);}
+}
+
 async function renderDelivery(){
  const v=document.getElementById('view');
  if(!mshCustomerSession?.accessToken||!deliveryUser?.id){
@@ -946,11 +1007,13 @@ async function renderDelivery(){
  v.innerHTML='<div class="panel">Delivery Partner-এর লাইভ তথ্য সার্ভার থেকে লোড হচ্ছে…</div>';
  try{
   const data=await refreshDeliveryDashboard(),p=data.profile,offers=data.offers||[],assigned=data.assigned||[],payouts=data.payouts||[];
+  let codLedger=[],codLedgerError='';try{codLedger=await mshDeliveryRpc('partner_get_cod_ledger',{});}catch(codErr){codLedgerError=codErr.message||String(codErr);}
   const payoutTotal=payouts.filter(x=>x.status==='paid').reduce((n,x)=>n+Number(x.amount||0),0);
   v.innerHTML='<div class="panel" style="border:2px solid #6b45c5"><b>আপনি এখন Delivery Partner Mode-এ আছেন</b><div class="muted" style="margin:6px 0 10px">নিজের কেনাকাটা করতে Customer Mode নির্বাচন করুন। ডেলিভারির কাজ করতে এই Mode-এ থাকুন।</div><div class="row" style="gap:10px;flex-wrap:wrap"><button class="small" onclick="mshSwitchDeliveryMode(\'customer\')">🛍️ Customer Mode</button><button class="small outline" disabled>🚴 Delivery Partner Mode · চালু</button></div></div>'+
    '<div class="section">🚴 Delivery Partner Dashboard</div>'+
    '<div class="panel"><b>'+mshEscape(deliveryUser.name||'Delivery Partner')+'</b><div class="muted">'+mshEscape(p.vehicle_type||'')+' · '+mshEscape(p.vehicle_registration||'')+'</div><span class="tag">'+(p.availability==='online'?'Online':'Offline')+'</span><div class="row" style="margin-top:10px"><button class="small" onclick="togglePartnerOnline()">'+(p.availability==='online'?'Offline হোন':'Online হোন')+'</button><button class="small outline" onclick="showRolePolicy(\'delivery\')">নীতিমালা</button><button class="small outline" onclick="deliveryLogout()">লগআউট</button></div></div>'+
    '<div class="panel"><b>সার্ভারে রেকর্ডকৃত Paid Earnings: ₹'+payoutTotal.toFixed(2)+'</b><div class="muted">শুধু Admin দ্বারা Paid হিসেবে রেকর্ড করা পেআউট গণনা করা হয়েছে।</div></div>'+
+   mshRenderPartnerCodLedger(codLedger)+(codLedgerError?'<div class="notice">COD জমার হিসাব লোড হয়নি: '+mshEscape(codLedgerError)+'</div>':'')+
    '<div class="section">নতুন Order Offer ('+offers.length+')</div>'+
    (offers.length?offers.map(o=>'<div class="shop"><b>Order #'+mshEscape(String(o.order_id).slice(0,8))+'</b><div class="muted">'+(o.items||[]).map(i=>mshEscape(i.name)+' × '+Number(i.quantity)).join(', ')+'<br>Delivery Fee: ₹'+Number(o.offered_fee||0).toFixed(2)+'</div><button class="small" '+(p.availability!=='online'?'disabled':'')+' onclick="acceptDeliveryOffer(\''+o.offer_id+'\')">গ্রহণ</button> <button class="small outline" onclick="declineDeliveryOffer(\''+o.offer_id+'\')">প্রত্যাখ্যান</button></div>').join(''):'<div class="empty">এখন কোনো নতুন Offer নেই। Online থাকলে Admin-এর পাঠানো Offer এখানে আসবে।</div>')+
    '<div class="section">আমার Assigned Orders ('+assigned.length+')</div>'+
