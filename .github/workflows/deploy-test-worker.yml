@@ -72,6 +72,13 @@ jobs:
               grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-response
             fi
           done
+          # Verify the exact query-string URL used when ChatGPT opens the installed Android app.
+          echo "Checking /?utm_source=chatgpt.com (Android app launch URL)"
+          status=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-test-launch-query -w "%{http_code}" "$BASE_URL/?utm_source=chatgpt.com")
+          echo "Android app launch URL returned HTTP $status"
+          test "$status" = "200"
+          grep -qi "<html" /tmp/msh-test-launch-query
+          grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-launch-query
           # Recheck the root repeatedly: this catches intermittent edge 404s
           # instead of validating only one successful request.
           for attempt in $(seq 1 10); do
