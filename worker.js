@@ -28,8 +28,8 @@ export default {
       );
     }
 
-    // Cloudflare Workers Static Assets does not always infer the root index
-    // when run_worker_first is enabled. Resolve the app root explicitly.
+    // Resolve the Android TWA start URL directly to the app shell.
+    // Keep this explicit so the installed app icon never depends on root-index inference.
     if (env.ASSETS) {
       if (url.pathname === "/" || url.pathname === "") {
         url.pathname = "/index.html";
