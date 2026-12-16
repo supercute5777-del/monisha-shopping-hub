@@ -78,6 +78,53 @@ def main():
     if 'rel="manifest"' not in index_html and "rel='manifest'" not in index_html:
         return fail("index.html does not link the PWA manifest.")
 
+    # Authentication regression guards: transient outages must never erase a valid saved session.
+    auth_checks = {
+        "Customer restore must preserve refresh tokens after temporary failures": (
+            "async function mshRestoreCustomerSession()",
+            "Customer session restore deferred:",
+            "localStorage.removeItem('msh_customer_auth')",
+        ),
+        "Manager restore must preserve refresh tokens after temporary failures": (
+            "async function mshRestoreManagerSession()",
+            "Manager session restore deferred:",
+            "localStorage.removeItem('msh_manager_auth')",
+        ),
+    }
+    for label, (start_marker, end_marker, forbidden) in auth_checks.items():
+        start = index_html.find(start_marker)
+        end = index_html.find(end_marker, start + len(start_marker)) if start >= 0 else -1
+        if start < 0 or end < 0:
+            return fail(f"Authentication regression guard could not locate: {label}")
+        function_block = index_html[start:end]
+        if forbidden in function_block:
+            return fail(f"{label}: found destructive cleanup in restore path.")
+
+    customer_auth_start = index_html.find("async function customerAuth(")
+    customer_auth_end = index_html.find("async function mshSetCustomerSession(", customer_auth_start)
+    if customer_auth_start < 0 or customer_auth_end < 0:
+        return fail("Customer authentication flow could not be located.")
+    customer_auth_block = index_html[customer_auth_start:customer_auth_end]
+    if "localStorage.removeItem('msh_manager_auth')" in customer_auth_block:
+        return fail("Failed Customer login must not erase the saved Manager session.")
+
+    manager_auth_start = index_html.find("async function managerAuthSubmit(")
+    manager_auth_end = index_html.find("async function mshRestoreManagerSession(", manager_auth_start)
+    if manager_auth_start < 0 or manager_auth_end < 0:
+        return fail("Manager authentication flow could not be located.")
+    manager_auth_block = index_html[manager_auth_start:manager_auth_end]
+    if manager_auth_block.find("if(!claimData.success||!claimData.shop?.id)") < 0:
+        return fail("Manager login must verify the approved-shop claim.")
+    if manager_auth_block.find("localStorage.removeItem('msh_customer_auth')") < manager_auth_block.find("if(!claimData.success||!claimData.shop?.id)"):
+        return fail("Failed Manager login must not erase the saved Customer session.")
+
+    if "async function mshRestoreManagerSession()" not in index_html or "await mshRestoreManagerSession()" not in index_html:
+        return fail("Startup must await role-specific Manager session restoration.")
+    if "await mshRestoreCustomerSession()" not in index_html:
+        return fail("Startup must await role-specific Customer/Partner session restoration.")
+    if "localStorage.removeItem('msh_customer_auth')" not in index_html[index_html.find("async function deliveryLogout()"):]:
+        return fail("Delivery sign-out must clear the saved refresh token.")
+
     checked = 0
     with tempfile.TemporaryDirectory() as temp_dir:
         temp = Path(temp_dir)
