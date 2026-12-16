@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_purple">#5B3CC4</color>
+    <color name="brand_purple_dark">#382080</color>
+    <color name="splash_background">#F6F4FB</color>
+    <color name="launcher_background">#5B3CC4</color>
+</resources>
