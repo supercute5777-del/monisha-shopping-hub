@@ -428,7 +428,7 @@ async function mshSendTestPush(){
  const status=document.getElementById("pushNotificationStatus");
  const button=document.getElementById("sendTestPushButton");
  const say=m=>{if(status)status.textContent=m;};
- if(!customerUser?.id||!mshCustomerSession?.accessToken){say("Test Notification পাঠাতে আগে Customer Sign In করুন।");return;}
+ const notificationUserId=mshCustomerSession?.user?.id;if(!notificationUserId||!mshCustomerSession?.accessToken){say("নিজের সক্রিয় Monisha অ্যাকাউন্টে Sign In করুন।");return;}
  if(!("Notification" in window)||Notification.permission!=="granted"){say("আগে এই ডিভাইসে Notification অনুমতি চালু করুন।");return;}
  if(button)button.disabled=true;
  say("নিজের ডিভাইসে Test Notification পাঠানো হচ্ছে…");
@@ -451,7 +451,7 @@ async function mshRefreshPushStatus(){
  const status=document.getElementById("pushNotificationStatus");
  const controls=document.getElementById("pushNotificationControls");
  if(!status||!controls)return;
- if(!customerUser?.id||!mshCustomerSession?.accessToken){status.textContent="Notification-এর অবস্থা দেখতে Customer Sign In করুন।";return;}
+ const notificationUserId=mshCustomerSession?.user?.id;if(!notificationUserId||!mshCustomerSession?.accessToken){status.textContent="Notification-এর অবস্থা দেখতে সক্রিয় Monisha অ্যাকাউন্টে Sign In করুন।";return;}
  try{
   // Do not mistake another device's registered token for this device's token.
   const permissionGranted=("Notification" in window)&&Notification.permission==="granted";
@@ -465,7 +465,7 @@ async function mshRefreshPushStatus(){
     }
    }catch(error){console.warn("Current device push token check failed:",error);}
   }
-  const rows=currentToken?await mshCustomerApi("/rest/v1/customer_push_tokens?select=fcm_token&customer_id=eq."+encodeURIComponent(customerUser.id)+"&fcm_token=eq."+encodeURIComponent(currentToken)+"&limit=1"):[];
+  const rows=currentToken?await mshCustomerApi("/rest/v1/customer_push_tokens?select=fcm_token&customer_id=eq."+encodeURIComponent(notificationUserId)+"&fcm_token=eq."+encodeURIComponent(currentToken)+"&limit=1"):[];
   const active=permissionGranted&&!!currentToken&&Array.isArray(rows)&&rows.length>0;
   if(active){
    controls.innerHTML='<button id="disablePushButton" class="small outline" onclick="mshDisablePushNotifications()">Notification বন্ধ করুন</button>';
@@ -480,7 +480,9 @@ async function mshRefreshPushStatus(){
  }
 }
 async function mshDisablePushNotifications(){
+ const notificationUserId=mshCustomerSession?.user?.id;
  const status=document.getElementById("pushNotificationStatus");
+ if(!notificationUserId||!mshCustomerSession?.accessToken){if(status)status.textContent="এই ডিভাইসের Notification বন্ধ করতে সক্রিয় Monisha অ্যাকাউন্টে Sign In করুন।";return;}
  const controls=document.getElementById("pushNotificationControls");
  const button=document.getElementById("disablePushButton");
  if(button)button.disabled=true;
@@ -491,7 +493,7 @@ async function mshDisablePushNotifications(){
    try{await firebase.messaging().deleteToken();}catch(e){}
   }
   if(currentToken){
-   await mshCustomerApi("/rest/v1/customer_push_tokens?customer_id=eq."+encodeURIComponent(customerUser.id)+"&fcm_token=eq."+encodeURIComponent(currentToken),{method:"DELETE"});
+   await mshCustomerApi("/rest/v1/customer_push_tokens?customer_id=eq."+encodeURIComponent(notificationUserId)+"&fcm_token=eq."+encodeURIComponent(currentToken),{method:"DELETE"});
   }
   if(controls)controls.innerHTML='<button id="enablePushButton" class="small" onclick="mshEnablePushNotifications()">এই ডিভাইসে Notification চালু করুন</button>';
   if(status)status.textContent="⚪ এই ডিভাইসের Push Notification বন্ধ করা হয়েছে।";
@@ -504,7 +506,7 @@ async function mshEnablePushNotifications(){
  const status=document.getElementById("pushNotificationStatus");
  const button=document.getElementById("enablePushButton");
  const sayPush=m=>{if(status)status.textContent=m;};
- if(!customerUser?.id||!mshCustomerSession?.accessToken){sayPush("Push Notification চালু করতে আগে Customer Sign In করুন।");return;}
+ const notificationUserId=mshCustomerSession?.user?.id;if(!notificationUserId||!mshCustomerSession?.accessToken){sayPush("Push Notification চালু করতে সক্রিয় Monisha অ্যাকাউন্টে Sign In করুন।");return;}
  if(!("Notification" in window)||!("serviceWorker" in navigator)){sayPush("এই Browser-এ Web Push সমর্থিত নয়। My Orders-এ অর্ডারের অবস্থা দেখতে পারবেন।");return;}
  if(!mshFirebaseReady()){sayPush("Firebase Project-এর Web App configuration এখনো বসানো হয়নি। Firebase সেটআপের পর আবার চেষ্টা করুন।");return;}
  if(!window.firebase||!firebase.messaging){sayPush("Firebase Messaging লাইব্রেরি লোড হয়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।");return;}
@@ -524,7 +526,7 @@ async function mshEnablePushNotifications(){
   await mshCustomerApi("/rest/v1/customer_push_tokens?on_conflict=customer_id,fcm_token",{
    method:"POST",
    headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
-   body:JSON.stringify({customer_id:customerUser.id,fcm_token:token,device_label:(navigator.userAgent||"Android browser").slice(0,180),updated_at:new Date().toISOString()})
+   body:JSON.stringify({customer_id:notificationUserId,fcm_token:token,device_label:(navigator.userAgent||"Android browser").slice(0,180),updated_at:new Date().toISOString()})
   });
   await mshRefreshPushStatus();
   sayPush("🟢 এই ডিভাইসে Notification চালু হয়েছে। অর্ডারের চূড়ান্ত সিদ্ধান্তের পর নোটিফিকেশন আসবে।");
@@ -533,7 +535,7 @@ async function mshEnablePushNotifications(){
 }
 
 async function mshCustomerApi(path,options={}){
- if(!mshCustomerSession?.accessToken)throw new Error('Customer session নেই। আবার Sign In করুন।');
+ if(!mshCustomerSession?.accessToken)throw new Error('Sign-in session নেই। আবার Sign In করুন।');
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);let response;try{response=await fetch(MSH_SUPABASE_URL+path,{...options,signal:options.signal||controller.signal,headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken,Accept:'application/json',...(options.headers||{})}});}catch(error){if(error.name==='AbortError')throw new Error('Supabase সংযোগে ১৫ সেকেন্ডেও উত্তর আসেনি। নেটওয়ার্ক বা Supabase API পরীক্ষা করুন।');throw error;}finally{clearTimeout(timeout)}
  const body=await response.json().catch(()=>null);if(!response.ok)throw new Error(body?.message||body?.details||body?.hint||('HTTP '+response.status));return body;
 }
