@@ -79,7 +79,7 @@ jobs:
           curl --location --fail --silent --show-error "$BASE_URL/.well-known/assetlinks.json" -o /tmp/msh-assetlinks.json
           python -c 'import json; d=json.load(open("/tmp/msh-assetlinks.json")); assert any(x.get("target",{}).get("package_name") == "com.monisha.shoppinghub" and "7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30:4E:26:B0:03:30" in x.get("target",{}).get("sha256_cert_fingerprints",[]) and "delegate_permission/common.handle_all_urls" in x.get("relation",[]) for x in d)'
           echo "Test routes, TWA Asset Links, PNG PWA icons and Staging Supabase configuration verified."
-          HEADERS=$(curl --location --silent --show-error --head "$BASE_URL/")
+          HEADERS=$(curl --location --silent --show-error --dump-header - --output /dev/null "$BASE_URL/" --header "Cache-Control: no-cache")
           printf '%s\n' "$HEADERS"
           printf '%s\n' "$HEADERS" | grep -qi '^x-content-type-options: nosniff'
           printf '%s\n' "$HEADERS" | grep -qi '^x-frame-options: DENY'
