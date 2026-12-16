@@ -320,6 +320,8 @@ async function mshSetCustomerSession(auth){
  const rows=await response.json().catch(()=>[]);
  if(!response.ok||!Array.isArray(rows)||rows.length!==1)throw new Error('Customer Profile তৈরি হয়নি বা পাওয়া যায়নি। '+(rows?.message||''));
  const profile=rows[0];
+ // Stop any previous partner GPS watcher before replacing the authenticated identity.
+ stopDeliveryTracking();
  // Keep customer and manager identities mutually exclusive in this browser.
  localStorage.setItem('msh_active_role','customer');localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');mshManagerSession=null;mshManagerShop=null;managerUser=null;
  if(profile.app_role!=='customer'&&profile.app_role!=='delivery_partner')throw new Error('এই ইমেলটি '+profile.app_role+' অ্যাকাউন্ট। Customer Checkout-এর জন্য আলাদা সক্রিয় Customer Account দিয়ে Sign In করুন।');
@@ -603,6 +605,7 @@ async function cancelCustomerOrder(orderId){
 }
 
 async function customerLogout(){
+ stopDeliveryTracking();
  try{if(mshCustomerSession?.accessToken)await fetch(MSH_SUPABASE_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken}});}catch(e){}
  cart={};save();mshCustomerSession=null;customerUser=null;deliveryUser=null;localStorage.removeItem('msh_active_role');localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');localStorage.removeItem('msh_delivery_mode');mshDeliveryMode='delivery';go('account');
 }
@@ -874,7 +877,7 @@ function deliveryLogin(){
  // Always open the role-specific sign-in form; a successful sign-in replaces the current Auth session.
  authScreen('signin','delivery');
 }
-function mshSwitchDeliveryMode(mode){if(!deliveryUser?.id)return;mshDeliveryMode=mode==='customer'?'customer':'delivery';localStorage.setItem('msh_delivery_mode',mshDeliveryMode);if(mshDeliveryMode==='customer'){customerUser={...deliveryUser,role:'delivery_partner_customer_mode'};localStorage.setItem('msh_customer',JSON.stringify(customerUser));go('home');}else{customerUser=null;localStorage.removeItem('msh_customer');go('delivery');}}
+function mshSwitchDeliveryMode(mode){if(!deliveryUser?.id)return;if(mode==='customer')stopDeliveryTracking();mshDeliveryMode=mode==='customer'?'customer':'delivery';localStorage.setItem('msh_delivery_mode',mshDeliveryMode);if(mshDeliveryMode==='customer'){customerUser={...deliveryUser,role:'delivery_partner_customer_mode'};localStorage.setItem('msh_customer',JSON.stringify(customerUser));go('home');}else{customerUser=null;localStorage.removeItem('msh_customer');go('delivery');}}
 function mshShowManagerPreview(){if(!managerUser?.backend)return;go('home');let bar=document.getElementById('mshManagerPreviewBar');if(!bar){bar=document.createElement('div');bar.id='mshManagerPreviewBar';bar.style.cssText='position:fixed;z-index:9998;left:12px;right:12px;bottom:86px;background:#2f205f;color:#fff;padding:10px 12px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 4px 18px #0003';bar.innerHTML='<span style="font-size:13px">👁️ Customer Preview · অর্ডার বন্ধ</span><button onclick="mshCloseManagerPreview()" style="background:#fff;color:#35216f;padding:8px 12px;border-radius:9px">ড্যাশবোর্ডে ফিরুন</button>';document.body.appendChild(bar);}}
 function mshCloseManagerPreview(){const bar=document.getElementById('mshManagerPreviewBar');if(bar)bar.remove();go('manager');}
 async function deliveryLogout(){
@@ -888,7 +891,7 @@ async function mshDeliveryRpc(name,args={}){
  if(!mshCustomerSession?.accessToken)throw new Error('Supabase Sign In প্রয়োজন।');
  const response=await fetch(MSH_SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)});
  const body=await response.json().catch(()=>null);
- if(!response.ok)throw new Error(body?.message||body?.details||body?.hint||('HTTP '+response.status));
+ if(!response.ok)throw Object.assign(new Error(body?.message||body?.details||body?.hint||('HTTP '+response.status)),{status:response.status});
  return body;
 }
 let mshDeliveryDashboard=null;
@@ -925,7 +928,7 @@ async function startDeliveryTracking(orderId){
  if(activeWatchId!==null)navigator.geolocation.clearWatch(activeWatchId);
  activeWatchId=navigator.geolocation.watchPosition(async pos=>{
   try{await mshDeliveryRpc('delivery_partner_record_location',{p_order_id:orderId,p_latitude:pos.coords.latitude,p_longitude:pos.coords.longitude});}
-  catch(err){console.warn('Delivery location update failed:',err.message);}
+  catch(err){if(err.status===401||err.status===403)stopDeliveryTracking();console.warn('Delivery location update failed:',err.message);}
  },err=>alert('GPS আপডেট হয়নি: '+err.message),{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
  alert('Delivery শুরু হয়েছে এবং GPS আপডেট চালু হয়েছে। Chrome খোলা রাখুন।');
  await renderDelivery();
@@ -1176,6 +1179,7 @@ async function managerAuthSubmit(e,mode){
    throw new Error(claimData.error||claimData.message||('Claim ব্যর্থ: HTTP '+claimResponse.status));
   }
   if(!claimData.success||!claimData.shop?.id)throw new Error('Shop Claim নিশ্চিত করা যায়নি।');
+  stopDeliveryTracking();
   localStorage.setItem('msh_active_role','manager');localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');
   mshCustomerSession=null;customerUser=null;deliveryUser=null;
   mshManagerShop=claimData.shop;
