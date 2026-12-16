@@ -55,7 +55,7 @@ export default {
     }
 
     let response;
-    if (url.pathname === "/" || url.pathname === "/index.html") {
+    if (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/launch.html") {
       response = await getAppShell(request, env);
       const headers = new Headers(response.headers);
       headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
