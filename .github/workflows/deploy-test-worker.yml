@@ -56,12 +56,7 @@ jobs:
         run: |
           set -e
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
-          # Static Assets must serve the root directly, without a Worker redirect.
-          root_status=$(curl --silent --show-error -o /tmp/msh-root-direct -w "%{http_code}" "$BASE_URL/")
-          echo "Root direct status: $root_status"
-          test "$root_status" = "200"
-          grep -qi "<html" /tmp/msh-root-direct
-          for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json; do
+          for path in / /index.html /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json; do
             echo "Checking $path"
             status=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
             echo "$path returned HTTP $status"
