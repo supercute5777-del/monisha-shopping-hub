@@ -575,7 +575,7 @@ async function loadCustomerOrders(loadMore=false){
     '<div class="row"><b>'+('মোট COD')+'</b><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
     '<div class="muted" style="margin-top:8px">ডেলিভারি ঠিকানা: '+mshEscape(o.delivery_address||'')+'</div>'+gps+
     '<div class="panel"><b>অর্ডার ট্র্যাকিং</b>'+decisionSummary+timeline+'</div>'+
-    (['placed','processing','accepted'].includes(o.order_status)&&o.payment_status!=='paid'?'<button type="button" class="small outline" style="margin-top:10px;border-color:#c62828;color:#b71c1c" onclick="cancelCustomerOrder(\\''+id+'\\')">অর্ডার ক্যানসেল করুন</button>':'')+
+    (['placed','processing','accepted'].includes(o.order_status)&&o.payment_status!=='paid'?'<button type="button" class="small outline" style="margin-top:10px;border-color:#c62828;color:#b71c1c" onclick="cancelCustomerOrder(\''+id+'\')">অর্ডার ক্যানসেল করুন</button>':'')+
     (o.payment_method==='cod'&&['accepted','packed','picked_up','out_for_delivery'].includes(o.order_status)?'<button class="small" onclick="issueCustomerDeliveryOtp(\''+id+'\')">Delivery OTP দেখুন</button>':'')+
     '</article>';
   }).join('');
