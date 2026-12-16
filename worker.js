@@ -10,7 +10,7 @@ export default {
     if (url.pathname === "/api/health") {
       const assetUrl = new URL("/index.html", url);
       const assetResponse = env.ASSETS
-        ? await env.ASSETS.fetch(new Request(assetUrl, request))
+        ? await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: "GET", headers: request.headers }))
         : null;
       return Response.json(
         {
