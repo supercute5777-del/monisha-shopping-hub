@@ -36,11 +36,6 @@ export default {
       });
     }
 
-    // Redirect the bare Android launch URL to the known static entry file.
-    // This avoids edge-specific root-directory resolution returning a 404.
-    if (url.pathname === "/" || url.pathname === "") {
-      return Response.redirect(new URL("/index.html", url.origin).toString(), 302);
-    }
 
     const response = await env.ASSETS.fetch(request);
     if (url.pathname === "/index.html") {
