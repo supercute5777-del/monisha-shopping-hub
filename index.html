@@ -294,7 +294,10 @@ function authScreen(mode='signin',next='cart'){
  '<div class="muted" id="customerAuthStatus"></div></div>';
 }
 async function customerAuth(e,mode,next){
- e.preventDefault();const f=new FormData(e.currentTarget),email=String(f.get('email')||'').trim().toLowerCase(),password=String(f.get('password')||'');
+ e.preventDefault();
+ // Explicit customer sign-in takes precedence over any previously remembered manager session.
+ localStorage.setItem('msh_active_role','customer');localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');mshManagerSession=null;mshManagerShop=null;managerUser=null;
+ const f=new FormData(e.currentTarget),email=String(f.get('email')||'').trim().toLowerCase(),password=String(f.get('password')||'');
  const status=document.getElementById('customerAuthStatus'),button=e.currentTarget.querySelector('button[type="submit"]');
  button.disabled=true;button.textContent='অপেক্ষা করুন…';
  try{
@@ -316,6 +319,8 @@ async function mshSetCustomerSession(auth){
  const rows=await response.json().catch(()=>[]);
  if(!response.ok||!Array.isArray(rows)||rows.length!==1)throw new Error('Customer Profile তৈরি হয়নি বা পাওয়া যায়নি। '+(rows?.message||''));
  const profile=rows[0];
+ // Keep customer and manager identities mutually exclusive in this browser.
+ localStorage.setItem('msh_active_role','customer');localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');mshManagerSession=null;mshManagerShop=null;managerUser=null;
  if(profile.app_role!=='customer'&&profile.app_role!=='delivery_partner')throw new Error('এই ইমেলটি '+profile.app_role+' অ্যাকাউন্ট। Customer Checkout-এর জন্য আলাদা সক্রিয় Customer Account দিয়ে Sign In করুন।');
  if(profile.account_status!=='active')throw new Error('এই অ্যাকাউন্টটি সক্রিয় নয়। Admin-এর সঙ্গে যোগাযোগ করুন।');
  let previousCustomerId=customerUser?.id||null;try{previousCustomerId=previousCustomerId||JSON.parse(localStorage.getItem('msh_customer')||'null')?.id||null;}catch(e){}
@@ -334,9 +339,11 @@ async function mshSetCustomerSession(auth){
 }
 async function mshRestoreCustomerSession(){
  try{
+  if(localStorage.getItem('msh_active_role')==='manager')return;
   const saved=JSON.parse(localStorage.getItem('msh_customer_auth')||'null');if(!saved?.refresh_token)return;
   const response=await fetch(MSH_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token})});
   const auth=await response.json().catch(()=>({}));if(!response.ok)throw new Error(auth.message||'Session expired');
+  if(localStorage.getItem('msh_active_role')==='manager')return;
   await mshSetCustomerSession(auth);if(tab==='orders')loadCustomerOrders();if(tab==='account')render();if(tab==='delivery')renderDelivery();
  }catch(err){localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');customerUser=null;deliveryUser=null;cart={};save();console.warn('Customer session restore:',err.message);}
 }
@@ -568,7 +575,7 @@ async function loadCustomerOrders(loadMore=false){
 
 async function customerLogout(){
  try{if(mshCustomerSession?.accessToken)await fetch(MSH_SUPABASE_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+mshCustomerSession.accessToken}});}catch(e){}
- cart={};save();mshCustomerSession=null;customerUser=null;deliveryUser=null;localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');localStorage.removeItem('msh_delivery_mode');mshDeliveryMode='delivery';go('account');
+ cart={};save();mshCustomerSession=null;customerUser=null;deliveryUser=null;localStorage.removeItem('msh_active_role');localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');localStorage.removeItem('msh_delivery_mode');mshDeliveryMode='delivery';go('account');
 }
 function managerSetup(i){let a=applications[i];if(!a||a.status!=='অনুমোদিত — দোকান ম্যানেজার অ্যাক্সেস'){alert('Admin অনুমোদনের পরই ম্যানেজার অ্যাকাউন্ট তৈরি করা যাবে।');return;}if(!a.agreementAccepted){if(!confirm('Shopkeeper Agreement v'+SHOP_AGREEMENT_VERSION+' পড়েছি ও সম্মত। আসল/নিরাপদ পণ্য, সঠিক বিবরণ, বৈধ লাইসেন্স, অভিযোগ তদন্ত, আইনসম্মত রিফান্ড এবং গ্রাহকের তথ্যের গোপনীয়তার শর্ত মানতে সম্মত?'))return;a.agreementAccepted=true;a.agreementVersion=SHOP_AGREEMENT_VERSION;a.agreementAcceptedAt=new Date().toISOString();audit('shopkeeper_agreement_accepted',a.shop);save();}let phone=prompt('দোকান ম্যানেজারের মোবাইল নম্বর দিন (১০ সংখ্যা)');if(!phone)return;if(!/^\\d{10}$/.test(phone)){alert('সঠিক ১০ সংখ্যার নম্বর দিন।');return;}let pass=prompt('ম্যানেজার অ্যাকাউন্টের পাসওয়ার্ড তৈরি করুন (কমপক্ষে ৪ অক্ষর)');if(!pass||pass.length<4){alert('কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন।');return;}a.manager={phone,password:pass};save();alert('ম্যানেজার অ্যাকাউন্ট তৈরি হয়েছে। এখন সাইন ইন করতে পারবেন।');render()}
 function managerLogin(i){let a=applications[i];if(!a||a.status!=='অনুমোদিত — দোকান ম্যানেজার অ্যাক্সেস'){alert('দোকানটি এখনও অনুমোদিত নয়।');return;}if(!a.agreementAccepted){managerSetup(i);return;}if(!a.manager){managerSetup(i);return;}let phone=prompt('ম্যানেজার মোবাইল নম্বর'),pass=prompt('পাসওয়ার্ড');if(phone===a.manager.phone&&pass===a.manager.password){managerUser={appIndex:i,phone};localStorage.setItem('msh_manager',JSON.stringify(managerUser));openManager(i)}else alert('লগইন তথ্য সঠিক নয়।')}
@@ -1088,6 +1095,8 @@ async function managerAuthSubmit(e,mode){
   finally{if(button){button.disabled=false;button.textContent='পাসওয়ার্ড পরিবর্তন করুন';}}
   return;
  }
+ // Explicit manager sign-in/signup switches away from any customer identity on this browser.
+ localStorage.setItem('msh_active_role','manager');localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');localStorage.removeItem('msh_delivery_user');mshCustomerSession=null;customerUser=null;deliveryUser=null;
  const status=document.getElementById('managerAuthStatus');
  const button=e.target.querySelector('button[type="submit"]');
  if(button){button.disabled=true;button.textContent='অপেক্ষা করুন…';}
@@ -1136,6 +1145,8 @@ async function managerAuthSubmit(e,mode){
  }
 }
 async function mshRestoreManagerSession(){
+ // Never resurrect a manager session over an explicitly selected customer session.
+ if(localStorage.getItem('msh_active_role')==='customer'||(!localStorage.getItem('msh_active_role')&&localStorage.getItem('msh_customer_auth')))return;
  let saved;
  try{saved=JSON.parse(localStorage.getItem('msh_manager_auth')||'null');}catch(e){localStorage.removeItem('msh_manager_auth');return;}
  if(!saved?.refresh_token)return;
@@ -1145,7 +1156,9 @@ async function mshRestoreManagerSession(){
   if(!response.ok||!auth.access_token||!auth.refresh_token||!auth.user?.email_confirmed_at)throw new Error('Saved session expired');
   const claimResponse=await fetch(MSH_SUPABASE_URL+'/functions/v1/'+MSH_CLAIM_FUNCTION_SLUG,{method:'POST',headers:{apikey:MSH_SUPABASE_ANON_KEY,Authorization:'Bearer '+auth.access_token,'Content-Type':'application/json'},body:'{}'});
   const claim=await claimResponse.json().catch(()=>({}));
+  if(localStorage.getItem('msh_active_role')==='customer')return;
   if(!claimResponse.ok||!claim.success||!claim.shop?.id)throw new Error(claim.error||'Approved Shop session could not be restored');
+  localStorage.setItem('msh_active_role','manager');localStorage.removeItem('msh_customer_auth');localStorage.removeItem('msh_customer');
   localStorage.setItem('msh_manager_auth',JSON.stringify({refresh_token:auth.refresh_token}));
   mshManagerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
   mshManagerShop=claim.shop;
@@ -1548,7 +1561,7 @@ async function mshManagerUpdateProfile(event){
  }catch(error){if(status)status.textContent='নাম সংরক্ষণ হয়নি: '+error.message;}
  finally{if(button){button.disabled=false;button.textContent='নাম সংরক্ষণ করুন';}}
 }
-function mshManagerSignOut(){mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');go('account');}
+function mshManagerSignOut(){mshManagerSession=null;mshManagerShop=null;managerUser=null;localStorage.removeItem('msh_manager_auth');localStorage.removeItem('msh_manager');localStorage.removeItem('msh_active_role');go('account');}
 managerSetup=function(){renderManagerAuth();};
 managerLogin=function(){renderManagerAuth();};
 const mshRenderWithManager=render;
