@@ -76,7 +76,13 @@ jobs:
           # not merely followed through a redirect by curl.
           for path in / /launch.html; do
             status=$(curl --silent --show-error -D /tmp/msh-headers -o /tmp/msh-direct-page -w "%{http_code}" "$BASE_URL$path")
-            test "$status" = "200"
+            echo "Direct response for $path returned HTTP $status"
+            if [ "$status" != "200" ]; then
+              echo "Non-200 direct response for $path:"
+              cat /tmp/msh-headers
+              head -c 1200 /tmp/msh-direct-page
+              exit 1
+            fi
             if ! grep -qi "<html" /tmp/msh-direct-page; then
               echo "Non-HTML direct response for $path:"
               cat /tmp/msh-headers
