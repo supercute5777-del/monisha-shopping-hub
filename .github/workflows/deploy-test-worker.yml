@@ -9,6 +9,11 @@ on:
       - fix/main-customer-app-rendering-20261215
   workflow_dispatch:
 
+# Prevent overlapping deploys from racing and serving different Worker versions.
+concurrency:
+  group: monisha-shopping-hub-test-deploy
+  cancel-in-progress: true
+
 jobs:
   deploy-test:
     runs-on: ubuntu-latest
