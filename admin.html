@@ -693,7 +693,13 @@ async function loadAdminOrderStats(){
   const shopDisputed=shopPayouts.filter(x=>x.shop_receipt_status==='disputed'&&inRange(x.shop_confirmed_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
   const ledgers=Array.isArray(codResult.data)?codResult.data:[];
   const remitted=ledgers.filter(x=>x.verification_status==='verified'&&inRange(x.remitted_at)).reduce((sum,x)=>sum+Number(x.amount_remitted||0),0);
-  const outstanding=ledgers.filter(x=>inRange(x.collected_at)).reduce((sum,x)=>sum+Math.max(0,Number(x.amount_collected||0)-Number(x.amount_remitted||0)),0);
+  const outstanding=ledgers.filter(x=>inRange(x.collected_at)).reduce((sum,x)=>{
+   // Partner amount_remitted is only the partner's declaration, not proof Admin received it.
+   // Count it as settled only after Admin records the actual receipt.
+   const isPartner=x.collector_type==='partner'||Boolean(x.partner_id);
+   const adminReceived=isPartner?Number(x.admin_received_amount||0):(x.verification_status==='verified'?Number(x.amount_remitted||0):0);
+   return sum+Math.max(0,Number(x.amount_collected||0)-adminReceived);
+  },0);
   const finance=financeResult.data||{};
   $('adminStatOrders').textContent=bn(orders.length);
   $('adminStatCancelled').textContent=bn(cancelled);
