@@ -910,7 +910,14 @@ async function loadShopPayouts(){
    return '<div class="statusline"><b>অর্ডার #'+escapeHtml(String(x.order_id||'').slice(0,8))+'</b> · '+escapeHtml(x.payout_status)+'<br>Admin-এর কাছে COD জমা: ₹'+bn(Number(x.admin_received_amount||0))+' · পণ্যের বিক্রয়: ₹'+bn(Number(x.product_sales||0))+' · দোকানদারের পাওনা: ₹'+bn(Number(x.amount||0))+' · Monisha-র গ্রস মার্জিন: ₹'+bn(Number(x.platform_margin||0))+
     (x.paid_at?'<br>পেমেন্টের সময়: '+escapeHtml(new Date(x.paid_at).toLocaleString('bn-IN')):'')+
     (x.payment_method?'<br>পদ্ধতি: '+escapeHtml(x.payment_method):'')+
-    (x.payment_reference?'<br>রেফারেন্স: '+escapeHtml(x.payment_reference):'')+
+    (x.payment_reference?'<br>Admin Payment Reference: '+escapeHtml(x.payment_reference):'')+
+    '<br>Admin Paid Amount: ₹'+bn(Number(x.admin_paid_amount??(x.payout_status==='paid'?x.amount:0)))+
+    '<br>দোকানদারের Receipt Status: '+escapeHtml(x.shop_receipt_status||'awaiting_admin_payment')+
+    (x.shop_received_amount!==null&&x.shop_received_amount!==undefined?'<br>দোকানদার পেয়েছেন বলে জানিয়েছেন: ₹'+bn(x.shop_received_amount)+' · '+escapeHtml(x.shop_received_method||'—')+(x.shop_received_reference?' · Ref: '+escapeHtml(x.shop_received_reference):''):'')+
+    (x.shop_confirmed_at?'<br>দোকানদারের Confirmation: '+escapeHtml(new Date(x.shop_confirmed_at).toLocaleString('bn-IN')):'')+
+    (x.shop_dispute_note?'<div class="notice">⚠️ Dispute: '+escapeHtml(x.shop_dispute_note)+'</div>':'')+
+    (x.shop_dispute_resolution?'<div class="notice">Admin নিষ্পত্তি: '+escapeHtml(x.shop_dispute_resolution)+'</div>':'')+
+    (x.shop_receipt_status==='disputed'?'<label>Dispute নিষ্পত্তির নোট</label><textarea data-shop-dispute-resolution="'+id+'" placeholder="যাচাই করে কীভাবে সমাধান করেছেন লিখুন"></textarea><button data-shop-dispute-resolve="'+id+'">Admin Review সম্পন্ন করুন</button>':'')+
     (x.payout_status==='pending'?'<br><label>পরিশোধের পদ্ধতি</label><select data-shop-payout-method="'+id+'"><option value="cash">Cash / নগদ</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option></select><label>Transaction Reference / Cash Note</label><input data-shop-payout-reference="'+id+'" maxlength="120" placeholder="UPI/Bank Transfer হলে আবশ্যক"><button data-shop-payout-paid="'+id+'">₹'+bn(Number(x.amount||0))+' পেমেন্ট Confirm করুন</button>':(x.shop_confirmed_at?'<br>✅ দোকানদার টাকা পাওয়া নিশ্চিত করেছেন: '+escapeHtml(new Date(x.shop_confirmed_at).toLocaleString('bn-IN')):'<br>🕒 Admin Paid করেছেন; দোকানদারের প্রাপ্তি নিশ্চিতকরণ অপেক্ষমাণ')+(x.payout_status==='paid'?'<br><button type="button" data-shop-payout-retry="'+id+'">পেমেন্ট নোটিফিকেশন পুনরায় পাঠান</button>':''))+'</div>';
   }).join('');
   return '<article class="application"><div class="row"><b>'+escapeHtml(items[0].shop_name||'দোকান')+'</b><span class="tag">'+bn(items.length)+'টি অর্ডার</span></div>'+
@@ -929,6 +936,15 @@ async function loadShopPayouts(){
    else say('এই অর্ডারের জন্য নতুন কোনো অপেক্ষমাণ নোটিফিকেশন নেই।');
   }catch(error){say('নোটিফিকেশন পাঠানো যায়নি: '+(error.message||error));}
   b.disabled=false;b.textContent='পেমেন্ট নোটিফিকেশন পুনরায় পাঠান';
+ }));
+ box.querySelectorAll('[data-shop-dispute-resolve]').forEach(b=>b.addEventListener('click',async()=>{
+  const note=box.querySelector('[data-shop-dispute-resolution="'+b.dataset.shopDisputeResolve+'"]')?.value.trim()||null;
+  if(!note||note.length<8){say('Dispute নিষ্পত্তির বিস্তারিত নোট লিখুন (কমপক্ষে ৮ অক্ষর)।');return;}
+  if(!confirm('আপনি কি এই Receipt Dispute যাচাই করে নিষ্পত্তি করেছেন? দুই পক্ষের মূল হিসাব অপরিবর্তিত থাকবে।'))return;
+  b.disabled=true;b.textContent='সংরক্ষণ হচ্ছে…';
+  const {error}=await client.rpc('admin_resolve_shop_payout_dispute',{p_payout_id:b.dataset.shopDisputeResolve,p_resolution:note});
+  if(error){say('Dispute নিষ্পত্তি হয়নি: '+error.message);b.disabled=false;b.textContent='আবার চেষ্টা করুন';return;}
+  say('Admin Review ও নিষ্পত্তি সংরক্ষিত হয়েছে।');await loadShopPayouts();
  }));
  box.querySelectorAll('[data-shop-payout-paid]').forEach(b=>b.addEventListener('click',async()=>{
   const item=rows.find(x=>x.id===b.dataset.shopPayoutPaid);if(!item)return;
