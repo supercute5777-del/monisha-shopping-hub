@@ -37,6 +37,23 @@ export default {
     }
 
 
+    // Serve the app shell at the original root URL using the exact deployed
+    // index asset. Preserve the incoming request metadata when forwarding.
+    if (url.pathname === "/" || url.pathname === "") {
+      const assetUrl = new URL("/index.html", request.url);
+      const assetRequest = new Request(assetUrl, request);
+      const response = await env.ASSETS.fetch(assetRequest);
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      headers.set("Pragma", "no-cache");
+      headers.set("Expires", "0");
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
+    }
+
     const response = await env.ASSETS.fetch(request);
     if (url.pathname === "/index.html") {
       const headers = new Headers(response.headers);
