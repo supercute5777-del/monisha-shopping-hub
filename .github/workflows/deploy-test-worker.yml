@@ -56,12 +56,11 @@ jobs:
         run: |
           set -e
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
-          # Verify the bare root explicitly redirects to the deployed app entry.
-          root_status=$(curl --silent --show-error -o /dev/null -w "%{http_code}" "$BASE_URL/")
-          test "$root_status" = "302"
-          root_location=$(curl --silent --show-error -D - -o /dev/null "$BASE_URL/" | tr -d '\r' | grep -i '^location:' | tail -1)
-          echo "Root redirect: $root_location"
-          echo "$root_location" | grep -q '/index.html'
+          # Static Assets must serve the root directly, without a Worker redirect.
+          root_status=$(curl --silent --show-error -o /tmp/msh-root-direct -w "%{http_code}" "$BASE_URL/")
+          echo "Root direct status: $root_status"
+          test "$root_status" = "200"
+          grep -qi "<html" /tmp/msh-root-direct
           for path in /index.html /launch.html / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json; do
             echo "Checking $path"
             status=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
@@ -71,7 +70,7 @@ jobs:
             if [ "$path" = "/" ]; then
               final_url=$(curl --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 -o /tmp/msh-root-final -w "%{url_effective}" "$BASE_URL/")
               echo "Root final URL: $final_url"
-              echo "$final_url" | grep -q "monisha-shopping-hub-test.supercute5777.workers.dev/index.html$"
+              echo "$final_url" | grep -q "monisha-shopping-hub-test.supercute5777.workers.dev/$"
               grep -qi "<html" /tmp/msh-root-final
             fi
           done
