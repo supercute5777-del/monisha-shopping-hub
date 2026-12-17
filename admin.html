@@ -310,7 +310,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 <button class="secondary" data-admin-tab="payouts">💸 Partner Payouts</button>
 <button class="secondary" data-admin-tab="shopPayouts">🏪 দোকানদার পেমেন্ট</button>
 <button class="secondary" data-admin-tab="codRemit">💵 COD Cash জমা</button>
-<button class="secondary" data-admin-tab="complaints">🆘 অভিযোগ</button>
+<button class="secondary" data-admin-tab="complaints">🆘 অভিযোগ</button><button class="secondary" data-admin-tab="reselling">🚚 Reselling & Dropshipping</button>
 </nav>
 <section class="panel" id="adminPushPanel">
  <h2>🔔 Admin Notification</h2>
@@ -380,6 +380,15 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 <section id="adminTabCodRemit" class="hidden">
 <div class="row"><h2>💵 Delivery Partner COD Cash জমা</h2><span id="codRemitCount" class="tag">লোড হচ্ছে</span></div>
 <p class="muted">Partner গ্রাহকের কাছ থেকে Cash পেয়েছেন বলে নিশ্চিত করলে এখানে দেখাবে। Main Admin বাস্তবে টাকা হাতে পাওয়ার পরই Received নিশ্চিত করবেন।</p><div id="codRemittances"></div>
+</section>
+<section id="adminTabReselling" class="hidden">
+<div class="row"><h2>🚚 Reselling & Dropshipping</h2><span class="tag">Supplier Fulfillment</span></div>
+<p class="muted">এই বিভাগে Supplier-এর পণ্য নিজের মার্জিনে বিক্রি করতে পারবেন। Supplier প্যাকিং ও ডেলিভারি করবে—কিন্তু প্রতিটি Provider-এর সঙ্গে আলাদা Account/API/Order process লাগতে পারে।</p>
+<div class="panel"><h3>🇮🇳 Bhunel — Reselling & COD Fulfillment</h3><p class="muted">Supplier পণ্য, আপনার বিক্রয়মূল্য, COD/Prepaid Order এবং Supplier-এর মাধ্যমে Dispatch। তাদের নিজস্ব dashboard/connected store workflow; Monisha-তে automatic API connection এখনো যাচাই/যুক্ত হয়নি।</p><a href="https://bhunel.com/" target="_blank" rel="noopener">Bhunel-এ Account / Supplier Catalogue খুলুন ↗</a></div>
+<div class="panel"><h3>UNICSI — Dropshipping</h3><p class="muted">Supplier catalogue, Shopify workflow, COD order ও fulfillment coordination। Monisha-র জন্য API/Order integration নিশ্চিত করতে Provider-এর সঙ্গে যোগাযোগ করতে হবে।</p><a href="https://unicsi.com/" target="_blank" rel="noopener">UNICSI খুলুন ↗</a></div>
+<div class="panel"><h3>Baapstore — Ready Catalogue Dropshipping</h3><p class="muted">Ready catalogue ও supplier dispatch service; plan, per-order delivery/RTO fee এবং custom store/API support যাচাই করুন।</p><a href="https://baapstore.com/" target="_blank" rel="noopener">Baapstore খুলুন ↗</a></div>
+<div class="panel"><h3>DeoDap — Wholesale / Supplier</h3><p class="muted">Home, kitchen ও lifestyle products sourcing candidate। Single-piece direct dispatch, white-label packing, COD এবং API feed লিখিতভাবে নিশ্চিত না হওয়া পর্যন্ত manual supplier fulfilment হিসেবে বিবেচনা করুন।</p><a href="https://deodap.in/" target="_blank" rel="noopener">DeoDap খুলুন ↗</a></div>
+<div class="panel"><h3>⚠️ Order Integration Status</h3><p class="muted">এই Admin tab supplier options ও onboarding links চালু করেছে। Customer checkout থেকে supplier-এ order auto-send, inventory sync, tracking sync, COD settlement ও returns automation এখনো live integration নয়। API/partner approval ও order workflow implementation লাগবে।</p></div>
 </section>
 <section id="adminTabComplaints" class="hidden">
 <div class="row"><h2>🆘 Customer / Manager / Partner অভিযোগ পরিচালনা</h2><span id="complaintCount" class="tag">লোড হচ্ছে</span></div>
