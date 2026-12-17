@@ -8,6 +8,7 @@ on:
       - design/world-class-mobile-v1
       - fix/main-customer-app-rendering-20261215
       - feature/order-to-delivery-partner-20261216
+      - feature/affiliate-catalogue-admin-20261217
   workflow_dispatch:
 
 jobs:
@@ -46,6 +47,8 @@ jobs:
           mkdir -p public
           cp index.html public/index.html
           cp admin.html public/admin.html
+          cp affiliate-admin.html public/affiliate-admin.html
+          cp affiliate-catalogue.js public/affiliate-catalogue.js
           cp delivery.html public/delivery.html
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
           cp manifest.json public/manifest.json
@@ -67,7 +70,7 @@ jobs:
         run: |
           set -e
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
-          for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json /icons/icon-192.png /icons/icon-512.png; do
+          for path in / /admin.html /affiliate-admin.html /affiliate-catalogue.js /delivery.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json /icons/icon-192.png /icons/icon-512.png; do
             echo "Checking $path"
             status=$(curl --location --silent --show-error --retry 5 --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
             echo "$path returned HTTP $status"
