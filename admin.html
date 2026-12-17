@@ -378,6 +378,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 <div class="row"><h2>🏪 দোকানদার পেমেন্ট ও পাওনা</h2><span id="shopPayoutCount" class="tag">লোড হচ্ছে</span></div>
 <p class="muted">যে দোকানের যে অর্ডার Delivered এবং গ্রাহকের পেমেন্ট Admin-এর কাছে বাস্তবে পাওয়া ও Verified হয়েছে, সেই অর্ডারের সংরক্ষিত Cost Price অনুযায়ী দোকানদারের পাওনা এখানে তৈরি হবে—Delivery Partner ডেলিভারি করুন বা দোকান নিজে করুক। প্রতিটি দোকানের মোট পাওনা, ইতিমধ্যে Paid, বর্তমানে বাকি এবং প্রতিটি অর্ডারের পেমেন্ট ইতিহাস আলাদা থাকবে। Partner-এর Delivery Fee আলাদা হিসাব; সেটি দোকানদারের পাওনার সঙ্গে মেশানো হবে না। পুরোনো অর্ডারে অর্ডারের সময়কার Cost Snapshot না থাকলে অনুমান করে পেমেন্ট তৈরি হবে না।</p>
 <div id="shopPayouts"></div>
+<div class="panel"><div class="row"><h3>🔔 ম্যানেজারের পাওনা পেমেন্টের অনুরোধ</h3><button class="secondary" type="button" id="refreshPayoutReviewRequests">↻ Request রিফ্রেশ</button></div><p class="muted">ম্যানেজার পাওনা টাকার উপর ক্লিক করে Admin-কে জানালে এখানে দোকান, অর্ডার, বাকি টাকা ও Request-এর সময় দেখাবে।</p><div id="payoutReviewRequests">Request লোড হচ্ছে…</div></div>
 </section>
 <section id="adminTabCodRemit" class="hidden">
 <div class="row"><h2>💵 Delivery Partner COD Cash জমা</h2><span id="codRemitCount" class="tag">লোড হচ্ছে</span></div>
@@ -873,6 +874,13 @@ async function mshAdminDispatchShopPayoutPush(orderId){
  if(!response.ok||result.error||result.success===false||Number(result.failed||0)>0)throw new Error(result.error||result.message||('HTTP '+response.status));
  return result;
 }
+async function loadPayoutReviewRequests(){
+ const box=$('payoutReviewRequests');if(!box)return;box.innerHTML='<div class="muted">Request লোড হচ্ছে…</div>';
+ const {data,error}=await client.rpc('admin_get_payout_review_requests');if(error){box.innerHTML='<div class="status">Request লোড হয়নি: '+escapeHtml(error.message)+'</div>';return;}
+ const rows=Array.isArray(data)?data:[];if(!rows.length){box.innerHTML='<div class="muted">এখনও কোনো Manager payout review request নেই।</div>';return;}
+ box.innerHTML=rows.map(r=>'<article class="application"><div class="row"><b>'+escapeHtml(r.shop_name||'দোকান')+'</b><span class="tag">'+escapeHtml(r.status||'pending')+'</span></div><p><b>Manager:</b> '+escapeHtml(r.manager_name||'—')+' · '+escapeHtml(r.manager_phone||'—')+'</p><p><b>পাওনা:</b> ₹'+Number(r.amount||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+'</p><p><b>Order ID:</b> '+escapeHtml(r.order_id||'—')+'</p><p><b>Payout ID:</b> '+escapeHtml(r.payout_id||'—')+'</p><p><b>Request:</b> '+escapeHtml(r.request_note||'Manager payment due review requested')+'</p><p class="muted">'+escapeHtml(r.created_at?new Date(r.created_at).toLocaleString('bn-IN'):'—')+'</p>'+(r.status==='pending'?'<button type="button" class="secondary" onclick="markPayoutReviewRequest(\''+escapeHtml(r.id)+'\')">Admin দেখেছেন / Reviewed</button>':'<p class="muted">Admin Review সম্পন্ন</p>')+'</article>').join('');
+}
+async function markPayoutReviewRequest(id){const {error}=await client.rpc('admin_mark_payout_review_request',{p_request_id:id});if(error){alert('Review আপডেট হয়নি: '+error.message);return;}await loadPayoutReviewRequests();}
 async function loadShopPayouts(){
  const box=$('shopPayouts');if(!box)return;
  box.innerHTML='<div class="panel">দোকানদারের পাওনা হিসাব লোড হচ্ছে…</div>';
