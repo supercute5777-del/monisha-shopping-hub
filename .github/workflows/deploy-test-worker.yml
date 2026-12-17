@@ -92,10 +92,14 @@ jobs:
           printf '%s\n' "$HEADERS" | grep -qi '^permissions-policy: camera=(), microphone=(), geolocation=(self)'
           echo "Cloudflare security response headers verified."
           FUNCTION_URL="https://hagyetelvyadnuqtqxlr.supabase.co/functions/v1/admin-login"
-          PREFLIGHT=$(curl --silent --show-error --request OPTIONS --dump-header - --output /dev/null "$FUNCTION_URL" --header "Origin: $BASE_URL" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: content-type")
+          # Use a unique query string and no-cache headers to avoid a stale gateway/CDN
+          # OPTIONS response hiding the Edge Function's origin-specific CORS headers.
+          PREFLIGHT=$(curl --silent --show-error --request OPTIONS --dump-header - --output /dev/null "${FUNCTION_URL}?msh-cors-check=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --header "Origin: $BASE_URL" --header "Cache-Control: no-cache, no-store" --header "Pragma: no-cache" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization, apikey, content-type, x-client-info")
           printf '%s\n' "$PREFLIGHT"
           printf '%s\n' "$PREFLIGHT" | grep -Fqi "Access-Control-Allow-Origin: $BASE_URL"
+          printf '%s\n' "$PREFLIGHT" | grep -Fqi 'Access-Control-Allow-Methods: POST, OPTIONS'
+          printf '%s\n' "$PREFLIGHT" | grep -Fqi 'Access-Control-Allow-Headers: authorization, x-client-info, apikey, content-type'
           if printf '%s\n' "$PREFLIGHT" | grep -Fqi 'Access-Control-Allow-Origin: *'; then
             echo "Wildcard CORS is not allowed"; exit 1
           fi
-          echo "Staging Edge Function CORS preflight verified."
+          echo "Staging Edge Function origin-specific CORS preflight verified (cache-busted)."
