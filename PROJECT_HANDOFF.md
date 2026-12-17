@@ -744,3 +744,19 @@ This section records the additional completed work since the prior handoff updat
 - The new handler fix is committed; verify its own GitHub Actions run and Test Worker deployment before telling user it is live. Static CI does not prove real Customer login/cart/COD end-to-end works.
 - Required live test: refresh Test Worker; login with actual Customer account; open approved live product; add to cart; proceed to address form; submit a COD order only if user authorizes/chooses a real test order. Never create an unsolicited test order.
 - Do not modify Main/Production.
+
+
+## CUSTOMER ACCOUNT / CART / COD ISSUE — SCREENSHOTS + FIXES (2026-12-17)
+- User sent screenshots of Customer Account, home catalogue and product detail/review screens. Account displayed a Customer label and phone; live catalogue showed one approved shop/product. Product card showed “শুধু পণ্য দেখা যাবে” and detail showed a Customer Preview notice saying orders were disabled.
+- Root cause confirmed in `index.html`: stale Shop Manager session (`managerUser.backend`) incorrectly forced product preview/no-order mode even while a signed-in Customer role existed. The card condition was first fixed in commit `9601f3d97ad1b5cceb483dad45707c2b963390e7`.
+- Further audit found add-to-cart handler `add(id)` and COD checkout handler `checkout()` had independent old Manager-only blocking guards, so fixing the card alone was insufficient.
+- Corrected `index.html` add(id) and checkout() checks so a real authenticated Customer (`customerUser.role === 'customer'`) can add an approved live product and proceed to checkout despite a stale cached Manager session. Manager-only preview remains unable to order; delivery partner mode restrictions and existing UUID/stock checks remain intact.
+- Main code fix commit: `fdcf2a8cdc58f9db949b6a0594ce4eb6de6d7e1d` on branch `fix/test-worker-root-index-fallback-20261216`.
+- Handoff documentation update commit: `d064663fdf6987b9187fc154c6b585ae80332539` on same branch.
+- GitHub Actions run #911 for preceding card-condition fix passed: https://github.com/supercute5777-del/monisha-shopping-hub/actions/runs/49995958291
+- GitHub Actions run #912 for main add/checkout handler fix was checked and still in progress at last status query: https://github.com/supercute5777-del/monisha-shopping-hub/actions/runs/49996077067
+- GitHub Actions run #913 for handoff docs update was checked and still in progress at last status query: https://github.com/supercute5777-del/monisha-shopping-hub/actions/runs/49996109554
+- Do not tell user the latest fix is deployed/live until run #912 succeeds and the Test Worker is verified. Docs-only run #913 is not proof of app deployment.
+- Real Customer account testing (login, approved product detail, add to cart, address, COD order submission) has not been performed. Do not create a real test order without user authorization.
+- This update must be retained in all future handoff files. User explicitly requested that the project handoff file be updated automatically after every substantive work batch; do not wait for user to remind you.
+- Main/Production must remain untouched.
