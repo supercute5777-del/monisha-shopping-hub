@@ -934,9 +934,10 @@ async function submitDeliveryApplication(e){
  finally{btn.disabled=false;btn.textContent='আবেদন জমা দিন';}
 }
 function deliveryLogin(){
- if(!mshCustomerSession?.accessToken){authScreen('signin','delivery');return;}
- if(!deliveryUser?.id){alert('এই অ্যাকাউন্টটি Delivery Partner নয়। Admin দ্বারা অনুমোদিত Delivery Partner Account দিয়ে Sign In করুন।');return;}
- mshSwitchDeliveryMode('delivery');
+ // A valid Customer/Manager session must not block switching to the dedicated Delivery Partner sign-in.
+ // Always route this button through role-checked Delivery Partner authentication unless a partner session is already loaded.
+ if(mshCustomerSession?.accessToken&&deliveryUser?.id){mshSwitchDeliveryMode('delivery');return;}
+ authScreen('signin','delivery');
 }
 function mshSwitchDeliveryMode(mode){if(!deliveryUser?.id)return;mshDeliveryMode=mode==='customer'?'customer':'delivery';localStorage.setItem('msh_delivery_mode',mshDeliveryMode);if(mshDeliveryMode==='customer'){customerUser={...deliveryUser,role:'delivery_partner_customer_mode'};localStorage.setItem('msh_customer',JSON.stringify(customerUser));go('home');}else{customerUser=null;localStorage.removeItem('msh_customer');go('delivery');}}
 function mshShowManagerPreview(){if(!managerUser?.backend)return;go('home');let bar=document.getElementById('mshManagerPreviewBar');if(!bar){bar=document.createElement('div');bar.id='mshManagerPreviewBar';bar.style.cssText='position:fixed;z-index:9998;left:12px;right:12px;bottom:86px;background:#2f205f;color:#fff;padding:10px 12px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 4px 18px #0003';bar.innerHTML='<span style="font-size:13px">👁️ Customer Preview · অর্ডার বন্ধ</span><button onclick="mshCloseManagerPreview()" style="background:#fff;color:#35216f;padding:8px 12px;border-radius:9px">ড্যাশবোর্ডে ফিরুন</button>';document.body.appendChild(bar);}}
