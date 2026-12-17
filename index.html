@@ -1612,7 +1612,8 @@ async function mshLoadManagerCodOrders(loadMore=false){
     '<div class="row" style="margin-top:8px"><span>পণ্য ₹'+mshEscape(o.subtotal)+' + ডেলিভারি '+(o.customer_confirmation_status==='pending'&&!o.admin_order_decision?'Admin নির্ধারণ করবেন':'₹'+mshEscape(o.delivery_fee))+'</span><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
     '<div class="statusline">COD · '+status+' · '+(o.delivery_method==='shop_self_delivery'?'দোকানের নিজস্ব ডেলিভারি':'Delivery Partner')+'</div>'+decisionControls+pack+'</article>';
   }).join('');
-  if(loadMore)box.insertAdjacentHTML('beforeend',renderedOrders);else box.innerHTML=renderedOrders;
+  if(loadMore)box.insertAdjacentHTML('beforeend',renderedOrders);else box.innerHTML='<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>অর্ডার স্ট্যাটাস</b><button type="button" class="small outline" data-manager-order-refresh>🔄 স্ট্যাটাস Refresh</button><span class="muted">Partner Offer গ্রহণ করলে Refresh করে সর্বশেষ Assignment দেখুন।</span></div>'+renderedOrders;
+  const refreshButton=box.querySelector('[data-manager-order-refresh]');if(refreshButton)refreshButton.addEventListener('click',async()=>{refreshButton.disabled=true;refreshButton.textContent='আপডেট হচ্ছে…';await mshLoadManagerCodOrders();});
   if(loadMore){const previous=box.querySelector('[data-manager-load-more]');if(previous)previous.remove();}
   managerCodOrderOffset+=rows.length;
   box.insertAdjacentHTML('beforeend',rows.length===50?'<div class="panel" style="text-align:center"><button type="button" class="small outline" data-manager-load-more>আরও পুরোনো ৫০টি অর্ডার দেখুন</button></div>':'<div class="muted" style="text-align:center;padding:12px">সব COD অর্ডার দেখানো হয়েছে।</div>');
