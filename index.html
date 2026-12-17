@@ -1081,9 +1081,9 @@ async function mshPartnerSubmitCodRemittance(id){
  }catch(e){alert('Admin-কে জমার তথ্য Submit হয়নি: '+e.message);}
 }
 
-async let mshDeliverySection='offers';
+let mshDeliverySection='offers';
 function mshSetDeliverySection(section){if(!['offers','assigned','cod'].includes(section))return;mshDeliverySection=section;renderDelivery();}
-function renderDelivery(){
+async function renderDelivery(){
  const v=document.getElementById('view');
  if(!mshCustomerSession?.accessToken||!deliveryUser?.id){
   v.innerHTML='<div class="panel">Delivery Partner Dashboard দেখতে অনুমোদিত Delivery Partner Account দিয়ে Sign In করুন। <button class="small" onclick="deliveryLogin()">Sign In</button></div>';return;
