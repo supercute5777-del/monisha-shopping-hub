@@ -703,3 +703,33 @@ Staging project `hagyetelvyadnuqtqxlr`:
 - Delivery Partner: active/approved/verified account; online/offline; offer accept/reject; assigned orders only; customer phone and call link; pickup → out-for-delivery → OTP completion; COD collection/remittance.
 - Admin: hidden login gesture; approval queues separated; order/COD/complaint/payout controls; 28-day metrics; audit log; role restrictions.
 - Confirm push/SMS delivery, complaint photo upload (up to 3), Manager/Admin/Customer policy screens, refresh/session behavior, Android WebView/TWA launch, and signed APK.
+
+
+## HANDOFF ADDENDUM — 2026-12-17 06:48 UTC (after previous report)
+
+This section records the additional completed work since the prior handoff update. Earlier entries remain as historical audit notes; where an earlier entry lists a finding that was later fixed, this addendum takes precedence for the current state.
+
+### New work committed on the Feature Branch
+- Policy renderer syntax fixed by replacing fragile nested quote/escape construction with safe role-specific back action strings and rebuilding the role policy page output. Inline JavaScript syntax checks passed.
+- Cloudflare Worker-first asset handling repaired. `wrangler.jsonc` uses `run_worker_first: true`; Worker no longer rewrites the root to `/index.html` in a way that loops. Worker security headers are applied to static assets and health endpoint.
+- Customer Order Tracking now queries `assigned_partner_id`, the actual staging schema column.
+- Added and deployed staging RPC `public.customer_get_delivery_partner_contacts()`. It only returns partner contact data for the signed-in active customer’s own orders that are `out_for_delivery` or `delivered`, and only for active, approved, identity-verified delivery partners. It is SECURITY DEFINER with empty search path; PUBLIC/anon execution revoked and authenticated execution granted.
+- Customer front end uses that narrow RPC for delivery-partner contact display rather than broad profile lookup. Partner contact details remain order-scoped and status-gated.
+- Partner Dashboard already uses guarded `delivery_partner_get_dashboard()` to fetch customer contact details for that partner’s assigned orders.
+- Signup Auth trigger `handle_new_user()` now copies validated phone metadata into `profiles.phone`; existing staging profiles with missing phone were backfilled from Auth metadata only. Staging phone audit showed customer 4/4, manager 1/1, delivery partner 1/1 populated. Admin profile phone not available in its Auth metadata.
+- Simulated customer JWT/RPC test returned the expected eligible order contact with name and phone fields. Actual phone values were not logged or exposed during test.
+
+### CI/deployment confirmation
+- Workflow run #908 succeeded: https://github.com/supercute5777-del/monisha-shopping-hub/actions/runs/49994787730
+- It validated inline HTML/JS, PWA manifest/assets, deployed to the Cloudflare Test Worker, and passed HTTP 200 smoke checks for customer app, Admin, Delivery, manifest, service worker, Android Asset Links and icons, root start URL, security headers, and exact Test Worker origin CORS for Admin Login.
+- Latest handoff update commit: `6f933d3eb866476272f0ca76622af87072a90a25`.
+- Handoff-file update workflow run #909 also completed successfully: https://github.com/supercute5777-del/monisha-shopping-hub/actions/runs/49995055523
+- Test URL remains https://monisha-shopping-hub-test.supercute5777.workers.dev/
+- Latest Worker deployment version associated with successful app run #908: `5b290eef-853e-46f6-a318-91aaa14f11a4`.
+- Only Feature Branch and MSH-STAGING were changed during this work; Main and Production Worker/DB were not changed.
+
+### Do not mark release-ready yet
+- Successful CI smoke checks and SQL/RPC test are not a substitute for real Android/browser testing with real customer, manager and delivery-partner accounts.
+- Remaining live checks: customer browse/login/COD checkout/order tracking; manager refresh/session and own-shop packing/product approvals; partner offer/accept/pickup/delivery OTP/COD remittance; partner/customer phone visibility only on assigned active orders; Admin review/complaints/28-day metrics/payout; push/SMS receipt; complaint upload (3 photos); hidden Admin access gesture and all role policy screens; final APK signing/installation/release.
+- Security advisor review still needs attention: leaked-password protection is disabled; authenticated-executable SECURITY DEFINER RPCs need individual role/guard audit (do not blanket revoke); no-policy internal tables need privilege/access-path confirmation. Prior advisor counts were historical and may differ after latest migration/RPC changes; rerun advisor before release.
+- The staging project contains test/demo data. Do not create new test applications/orders unless user explicitly authorizes a test run.
