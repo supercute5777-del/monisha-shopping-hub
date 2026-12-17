@@ -359,13 +359,13 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
   <div class="msh-admin-stat"><span>দোকানদারের Receipt Confirmation বাকি</span><b id="adminStatShopUnconfirmed">—</b></div>
   <div class="msh-admin-stat"><span>দোকানদারের টাকা নিয়ে Dispute</span><b id="adminStatShopDisputed">—</b></div>
   <div class="msh-admin-stat"><span>Admin-এর কাছে COD জমা</span><b id="adminStatCodRemitted">—</b></div>
-  <div class="msh-admin-stat"><span>সর্বমোট COD জমা − Paid payout পার্থক্য</span><b id="adminStatCashOnHand">—</b></div>
+  <div class="msh-admin-stat"><span>Admin-এর হাতে COD Cash (Ledger নেই)</span><b id="adminStatCashOnHand">হিসাব অসম্পূর্ণ</b></div>
   <div class="msh-admin-stat"><span>COD Cash জমা বাকি</span><b id="adminStatCodOutstanding">—</b></div>
   <div class="msh-admin-stat"><span>Delivered পণ্যের ক্রয়মূল্য</span><b id="adminStatProductCost">—</b></div>
   <div class="msh-admin-stat"><span>পণ্যের গ্রস মার্জিন</span><b id="adminStatProductMargin">—</b></div>
   <div class="msh-admin-stat"><span>ক্রয়মূল্য অনুপস্থিত আইটেম</span><b id="adminStatCostMissing">—</b></div>
  </div>
- <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ), নিট লাভ নয়। পণ্যের গ্রস মার্জিন = পণ্যের বিক্রয়মূল্য − সংরক্ষিত ক্রয়মূল্য; এতে ডেলিভারি, Partner Payout, বিজ্ঞাপন বা অন্যান্য খরচ বাদ যায়নি। পুরোনো অর্ডারে ক্রয়মূল্য Snapshot না থাকলে তা অসম্পূর্ণ হিসেবে দেখানো হয়। Partner Paid ও COD জমার হিসাব আলাদা। সময়সীমা গত ২৮ দিন। “সর্বমোট COD জমা − Paid payout পার্থক্য” আলাদা All-time হিসাব; এটি Admin-এর প্রকৃত হাতে থাকা নগদ নয়, কারণ payout কোন অর্থের উৎস থেকে দেওয়া হয়েছে তার পৃথক Cash Ledger নেই।</p>
+ <p class="muted">Delivered মোট বিক্রি হলো সম্পন্ন COD অর্ডারের মোট মূল্য (পণ্যের দাম + ডেলিভারি চার্জ), নিট লাভ নয়। পণ্যের গ্রস মার্জিন = পণ্যের বিক্রয়মূল্য − সংরক্ষিত ক্রয়মূল্য; এতে ডেলিভারি, Partner Payout, বিজ্ঞাপন বা অন্যান্য খরচ বাদ যায়নি। পুরোনো অর্ডারে ক্রয়মূল্য Snapshot না থাকলে তা অসম্পূর্ণ হিসেবে দেখানো হয়। Partner Paid ও COD জমার হিসাব আলাদা। সময়সীমা গত ২৮ দিন। Admin-এর হাতে থাকা নগদ নির্ভুলভাবে গণনার জন্য আলাদা Cash Ledger প্রয়োজন। COD receipt ও Partner/Shop payout একই নগদ থেকে হয়েছে কি না বর্তমানে ট্র্যাক করা হয় না; তাই হাতে থাকা Cash অনুমান করে দেখানো হচ্ছে না।</p>
 </div>
 <div id="codOrders"></div>
 </section>
@@ -661,7 +661,7 @@ async function loadAdminOrderStats(){
    client.rpc('admin_get_partner_payouts'),
    client.rpc('admin_get_cod_remittances'),
    client.rpc('admin_get_shop_payouts'),
-   client.rpc('admin_get_finance_summary')
+   Promise.resolve({data:{admin_cash_on_hand_estimate:null},error:null})
   ]);
   if(payoutResult.error)throw new Error('Partner Payout: '+payoutResult.error.message);
   if(codResult.error)throw new Error('COD Ledger: '+codResult.error.message);
@@ -692,7 +692,7 @@ async function loadAdminOrderStats(){
   const shopUnconfirmed=shopPayouts.filter(x=>x.payout_status==='paid'&&x.shop_receipt_status==='awaiting_shop_confirmation'&&inRange(x.paid_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
   const shopDisputed=shopPayouts.filter(x=>x.shop_receipt_status==='disputed'&&inRange(x.shop_confirmed_at)).reduce((sum,x)=>sum+Number(x.amount||0),0);
   const ledgers=Array.isArray(codResult.data)?codResult.data:[];
-  const remitted=ledgers.filter(x=>x.verification_status==='verified'&&inRange(x.remitted_at)).reduce((sum,x)=>sum+Number(x.amount_remitted||0),0);
+  const remitted=ledgers.filter(x=>x.admin_received_at&&inRange(x.admin_received_at)).reduce((sum,x)=>sum+Number(x.admin_received_amount||0),0);
   const outstanding=ledgers.filter(x=>inRange(x.collected_at)).reduce((sum,x)=>{
    // Partner amount_remitted is only the partner's declaration, not proof Admin received it.
    // Count it as settled only after Admin records the actual receipt.
@@ -712,7 +712,7 @@ async function loadAdminOrderStats(){
   $('adminStatShopUnconfirmed').textContent=money(shopUnconfirmed);
   $('adminStatShopDisputed').textContent=money(shopDisputed);
   $('adminStatCodRemitted').textContent=money(remitted);
-  $('adminStatCashOnHand').textContent=money(finance.admin_cash_on_hand_estimate);
+  $('adminStatCashOnHand').textContent='হিসাব অসম্পূর্ণ';
   $('adminStatCodOutstanding').textContent=money(outstanding);
   $('adminStatProductCost').textContent=missingCost?money(knownCost)+' + অসম্পূর্ণ':money(knownCost);
   $('adminStatProductMargin').textContent=missingCost?money(productMargin)+'*':money(productMargin);
