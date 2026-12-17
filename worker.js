@@ -41,25 +41,14 @@ export default {
       ));
     }
 
-    // Serve the app shell explicitly at the TWA start URL.
-    // Some Worker asset deployments return 404 for "/" even when
-    // "/index.html" exists, which breaks the installed Android app icon.
+    // The asset binding resolves the app shell at "/" itself. With
+    // run_worker_first enabled, avoid rewriting "/" to "/index.html":
+    // the extra rewrite can trigger an asset redirect loop in the Worker.
     if (env.ASSETS) {
-      const assetUrl = new URL(request.url);
-      if (assetUrl.pathname === "/" || assetUrl.pathname === "") {
-        assetUrl.pathname = "/index.html";
-        // Build a clean internal asset request instead of cloning the incoming
-        // navigation request. This avoids carrying a redirect mode/body from
-        // a TWA/WebView launch request into the asset fallback.
-        const indexRequest = new Request(assetUrl.toString(), {
-          method: "GET",
-          headers: request.headers,
-          redirect: "manual"
-        });
-        const indexResponse = await env.ASSETS.fetch(indexRequest);
-        // Return the index shell directly at "/" so the app start URL stays
-        // stable and does not need a browser-visible redirect to /index.html.
-        return withSecurityHeaders(new Response(indexResponse.body, {
+      return withSecurityHeaders(await env.ASSETS.fetch(request));
+    }
+
+    return withSecurityHeaders(new Response(indexResponse.body, {
           status: indexResponse.status,
           statusText: indexResponse.statusText,
           headers: indexResponse.headers
