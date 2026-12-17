@@ -48,7 +48,22 @@ export default {
       const assetUrl = new URL(request.url);
       if (assetUrl.pathname === "/" || assetUrl.pathname === "") {
         assetUrl.pathname = "/index.html";
-        return withSecurityHeaders(await env.ASSETS.fetch(new Request(assetUrl.toString(), request)));
+        // Build a clean internal asset request instead of cloning the incoming
+        // navigation request. This avoids carrying a redirect mode/body from
+        // a TWA/WebView launch request into the asset fallback.
+        const indexRequest = new Request(assetUrl.toString(), {
+          method: "GET",
+          headers: request.headers,
+          redirect: "manual"
+        });
+        const indexResponse = await env.ASSETS.fetch(indexRequest);
+        // Return the index shell directly at "/" so the app start URL stays
+        // stable and does not need a browser-visible redirect to /index.html.
+        return withSecurityHeaders(new Response(indexResponse.body, {
+          status: indexResponse.status,
+          statusText: indexResponse.statusText,
+          headers: indexResponse.headers
+        }));
       }
       return withSecurityHeaders(await env.ASSETS.fetch(request));
     }
