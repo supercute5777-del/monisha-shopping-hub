@@ -615,12 +615,13 @@ async function loadCustomerOrders(loadMore=false){
  if(!customerUser?.id||!mshCustomerSession?.accessToken){box.innerHTML='অর্ডার দেখতে Customer Sign In করুন। <button onclick="authScreen(\'signin\',\'orders\')">সাইন ইন</button>';return;}
  if(!loadMore){customerOrderOffset=0;box.textContent='আপনার অর্ডার লোড হচ্ছে…';}
  try{
-  const fields='id,order_status,delivery_method,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,payment_method,order_items(product_name_snapshot,quantity,unit_price)';
+  const fields='id,order_status,delivery_method,delivery_partner_id,subtotal,delivery_fee,total_amount,delivery_address,delivery_latitude,delivery_longitude,customer_confirmation_status,shop_availability_decision,admin_order_decision,created_at,payment_method,order_items(product_name_snapshot,quantity,unit_price)';
   const pageSize=50;
   const rows=await mshCustomerApi('/rest/v1/orders?select='+fields+'&customer_id=eq.'+encodeURIComponent(customerUser.id)+'&order=created_at.desc&limit='+pageSize+'&offset='+customerOrderOffset);
   if(!Array.isArray(rows))throw new Error('অর্ডার তালিকা সঠিক নয়।');
   if(!rows.length){if(!loadMore)box.textContent='এখনও কোনো লাইভ অর্ডার নেই।';else{const more=box.querySelector('[data-customer-load-more]');if(more)more.remove();}return;}
   const ids=rows.map(o=>o.id);
+  const partnerIds=[...new Set(rows.map(o=>o.delivery_partner_id).filter(Boolean))];let partnerProfiles={};if(partnerIds.length){try{const partners=await mshCustomerApi('/rest/v1/profiles?select=id,full_name,phone&id=in.('+partnerIds.join(',')+')');(partners||[]).forEach(p=>partnerProfiles[p.id]=p);}catch(partnerLookupError){console.warn('Delivery partner contact lookup unavailable:',partnerLookupError.message);}}
   const events=await mshCustomerApi('/rest/v1/delivery_events?select=order_id,event_type,created_at&order_id=in.('+ids.join(',')+')&order=created_at.asc');
   const grouped={};(events||[]).forEach(e=>(grouped[e.order_id]??=[]).push(e));
   const renderedOrders=rows.map(o=>{
@@ -639,7 +640,7 @@ async function loadCustomerOrders(loadMore=false){
     '<div class="row"><span>পণ্যের মোট</span><b>₹'+mshEscape(o.subtotal)+'</b></div>'+
     '<div class="row"><span>ডেলিভারি চার্জ</span><b>'+('₹'+mshEscape(o.delivery_fee))+'</b></div>'+
     '<div class="row"><b>'+('মোট COD')+'</b><b>₹'+mshEscape(o.total_amount)+'</b></div>'+
-    '<div class="muted" style="margin-top:8px">ডেলিভারি ঠিকানা: '+mshEscape(o.delivery_address||'')+'</div>'+gps+
+    '<div class="muted" style="margin-top:8px">ডেলিভারি ঠিকানা: '+mshEscape(o.delivery_address||'')+'</div>'+((o.order_status==='out_for_delivery'||o.order_status==='delivered')&&partnerProfiles[o.delivery_partner_id]?.phone?'<div class="notice" style="margin-top:8px"><b>আপনার Delivery Partner</b><br>'+mshEscape(partnerProfiles[o.delivery_partner_id].full_name||'Delivery Partner')+' · '+mshEscape(partnerProfiles[o.delivery_partner_id].phone)+'<br><a href="tel:'+mshEscape(partnerProfiles[o.delivery_partner_id].phone)+'">📞 Delivery Partner-কে কল করুন</a></div>':'')+gps
     '<div class="panel"><b>অর্ডার ট্র্যাকিং</b>'+decisionSummary+timeline+'</div>'+
     (o.payment_method==='cod'&&['accepted','packed','picked_up','out_for_delivery'].includes(o.order_status)?'<button class="small" onclick="issueCustomerDeliveryOtp(\''+id+'\')">Delivery OTP দেখুন</button>':'')+
     '</article>';
