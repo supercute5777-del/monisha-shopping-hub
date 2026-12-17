@@ -666,3 +666,40 @@ Staging project `hagyetelvyadnuqtqxlr`:
 
 - Follow-up Production-only index pass: the Production project had 25 additional foreign keys without covering indexes that were already indexed in Staging. Applied additive migration `index_production_remaining_foreign_keys_20261215` to Production and added matching source file `supabase/migrations/20261215161000_index_production_remaining_foreign_keys.sql` to Main. Post-migration SQL confirms zero unindexed foreign keys in both Staging and Production.
 - Latest migration-source commit: `8496bbe2e4c89d4b8b1cde9982d3c468b3acd7b1`. Validation completed successfully; Test Worker deployment was still running at the time of this handoff update. Production Worker workflow correctly skipped because it requires manual confirmation.
+
+
+---
+
+## CURRENT AUDIT UPDATE — 2026-12-17 (Feature Branch / MSH-STAGING)
+
+### Protected scope
+- Work continued only on `fix/test-worker-root-index-fallback-20261216`; Main/Production was not modified.
+- Latest feature-branch HEAD at this update: `399bcf8200b550df664730ef99995dac766541df`.
+- Supabase staging project ref: `hagyetelvyadnuqtqxlr` (MSH-STAGING). Production project remains separate.
+
+### Changes completed and verified
+1. Fixed the JavaScript syntax failure in the Customer/Manager/Delivery/Admin policy renderer. Inline-script validation now passes.
+2. Corrected Cloudflare static-asset routing so Worker security headers wrap the website pages. Added `run_worker_first: true`, removed the root asset rewrite that caused a redirect loop, and repaired the Worker entry point.
+3. Updated customer order lookup to use the actual DB field `assigned_partner_id` (not nonexistent `delivery_partner_id`).
+4. Added staging-only RPC `customer_get_delivery_partner_contacts()`. It returns only assigned Delivery Partner name/phone for that signed-in active customer’s own orders in `out_for_delivery` or `delivered` status. It checks role/status and approved/verified partner; EXECUTE is denied to anon and granted to authenticated.
+5. Updated Customer Order Tracking to use that RPC instead of querying private `profiles` rows directly. Partner phone can now be shown with a `tel:` call link where authorized.
+6. Delivery Partner Dashboard already obtains customer name/phone from its guarded `delivery_partner_get_dashboard()` RPC for the partner’s assigned orders and displays a call link.
+7. Corrected the `handle_new_user()` Auth trigger to store signup phone metadata in `profiles.phone`; safely backfilled existing staging profiles from Auth user metadata where phone was missing. Staging audit now reports customer 4/4, manager 1/1 and delivery partner 1/1 profiles with phone present; admin profile phone remains absent because its metadata had no phone.
+8. Verified the customer contact RPC under a simulated active customer JWT claim in staging: it returned one eligible assigned order contact and name/phone fields were present. No phone number values were printed in this test.
+9. Supabase table inventory, RLS policies and API grants were reviewed. Orders and order_items are read only by customer, assigned partner, owning shop manager or admin; profiles are self/admin only. The contact RPC provides the narrow cross-role phone disclosure needed for delivery coordination.
+10. GitHub Actions run #908 succeeded end-to-end: inline HTML/JS validation, PWA manifest/assets build, Cloudflare Worker deployment, HTTP 200 smoke checks for app/admin/delivery/manifest/service worker/Asset Links/PNG icons, root start URL, security headers, and exact Test Worker origin CORS check for Admin Login. Invalid credentials were used only for CORS smoke testing; no real login or data mutation was performed.
+11. Test Worker URL: https://monisha-shopping-hub-test.supercute5777.workers.dev
+12. Latest successful deployment version reported by Wrangler: `5b290eef-853e-46f6-a318-91aaa14f11a4`.
+
+### Current known limitations / follow-up verification
+- The staging database has demo/test records; no real Customer, Manager or Delivery Partner login session was used to complete a live browser end-to-end order. User-facing phone display still needs a real test with the signed-in customer and assigned delivery partner.
+- Admin profile has no phone stored in staging Auth metadata; if Admin phone display is ever required, add/verify it explicitly through the Admin profile workflow.
+- Supabase security advisors currently report leaked-password protection disabled, 61 SECURITY DEFINER functions executable by authenticated users (many are intentionally guarded by role checks; review grants and guard clauses individually), 19 RLS-enabled tables without policies (currently no anon/authenticated table grants were found for those tables), 7 unindexed foreign keys and 36 unused indexes. Do not blindly revoke RPC access: Admin/Manager/Partner panels call authenticated RPCs. Continue function-by-function authorization review and enable leaked-password protection in Auth settings.
+- The app remains staging/test deployment; do not call it production-ready or merge to Main until live role/order/contact/payment/complaint tests and final APK signing/release checks pass.
+
+### Required live test checklist
+- Customer: browse without login; sign in; checkout only from approved live products; submit COD order; see own order and contact assigned partner only after out-for-delivery/delivered.
+- Manager: refresh and session persistence; own shop orders only; accept/pack; product pending approval; customer phone visible only for own orders; payout receipt confirmation Cash/UPI/Bank.
+- Delivery Partner: active/approved/verified account; online/offline; offer accept/reject; assigned orders only; customer phone and call link; pickup → out-for-delivery → OTP completion; COD collection/remittance.
+- Admin: hidden login gesture; approval queues separated; order/COD/complaint/payout controls; 28-day metrics; audit log; role restrictions.
+- Confirm push/SMS delivery, complaint photo upload (up to 3), Manager/Admin/Customer policy screens, refresh/session behavior, Android WebView/TWA launch, and signed APK.
