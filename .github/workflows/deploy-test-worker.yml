@@ -96,8 +96,8 @@ jobs:
           # expose the deployed Edge Function's own CORS headers, so inspect the
           # actual function response. Invalid credentials must not mutate data.
           RESPONSE_HEADERS=$(curl --silent --show-error --request POST --dump-header - --output /tmp/msh-admin-cors-body "${FUNCTION_URL}?msh-cors-check=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --header "Origin: $BASE_URL" --header "Cache-Control: no-cache, no-store" --header "Pragma: no-cache" --header "Content-Type: application/json" --data '{"email":"ci-cors-probe-invalid@example.invalid","password":"invalid-ci-probe-password"}")
-          printf '%s\\n' "$RESPONSE_HEADERS"
-          printf '%s\\n' "$RESPONSE_HEADERS" | grep -Fqi "Access-Control-Allow-Origin: $BASE_URL"
+          printf '%s\n' "$RESPONSE_HEADERS"
+          printf '%s\n' "$RESPONSE_HEADERS" | grep -Fqi "Access-Control-Allow-Origin: $BASE_URL" || { echo 'Expected Test Worker CORS origin was not returned; function response body follows:'; cat /tmp/msh-admin-cors-body; exit 1; }
           if printf '%s\\n' "$RESPONSE_HEADERS" | grep -Fqi 'Access-Control-Allow-Origin: *'; then
             echo "Wildcard CORS is not allowed"; exit 1
           fi
