@@ -70,8 +70,13 @@ jobs:
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
           for path in / /admin.html /delivery.html /shopping-guides.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json /icons/icon-192.png /icons/icon-512.png; do
             echo "Checking $path"
-            status=$(curl --location --silent --show-error --retry 5 --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
-            echo "$path returned HTTP $status"
+            status=000
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              status=$(curl --location --silent --show-error --retry 2 --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
+              echo "$path attempt $attempt returned HTTP $status"
+              if test "$status" = "200" && test -s /tmp/msh-test-response; then break; fi
+              sleep 3
+            done
             test "$status" = "200"
             test -s /tmp/msh-test-response
           done
