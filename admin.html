@@ -883,6 +883,8 @@ async function loadPayoutReviewRequests(){
 async function markPayoutReviewRequest(id){const {error}=await client.rpc('admin_mark_payout_review_request',{p_request_id:id});if(error){alert('Review আপডেট হয়নি: '+error.message);return;}await loadPayoutReviewRequests();}
 async function loadShopPayouts(){
  const box=$('shopPayouts');if(!box)return;
+ loadPayoutReviewRequests();
+ const reviewRefresh=$('refreshPayoutReviewRequests');if(reviewRefresh&&!reviewRefresh.dataset.bound){reviewRefresh.dataset.bound='1';reviewRefresh.addEventListener('click',loadPayoutReviewRequests);}
  box.innerHTML='<div class="panel">দোকানদারের পাওনা হিসাব লোড হচ্ছে…</div>';
  const {data,error}=await client.rpc('admin_get_shop_payouts');
  if(error){box.innerHTML='<div class="panel">দোকানদারের হিসাব লোড হয়নি: '+escapeHtml(error.message)+'</div>';$('shopPayoutCount').textContent='ত্রুটি';return;}
