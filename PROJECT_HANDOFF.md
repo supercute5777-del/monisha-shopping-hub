@@ -733,3 +733,14 @@ This section records the additional completed work since the prior handoff updat
 - Remaining live checks: customer browse/login/COD checkout/order tracking; manager refresh/session and own-shop packing/product approvals; partner offer/accept/pickup/delivery OTP/COD remittance; partner/customer phone visibility only on assigned active orders; Admin review/complaints/28-day metrics/payout; push/SMS receipt; complaint upload (3 photos); hidden Admin access gesture and all role policy screens; final APK signing/installation/release.
 - Security advisor review still needs attention: leaked-password protection is disabled; authenticated-executable SECURITY DEFINER RPCs need individual role/guard audit (do not blanket revoke); no-policy internal tables need privilege/access-path confirmation. Prior advisor counts were historical and may differ after latest migration/RPC changes; rerun advisor before release.
 - The staging project contains test/demo data. Do not create new test applications/orders unless user explicitly authorizes a test run.
+
+
+## CUSTOMER CART / COD CHECKOUT BLOCKER FIX — 2026-12-17
+- User-provided screenshots showed a Customer account page, product detail page and product card all rendering a non-orderable Customer Preview state.
+- Code audit found stale persisted Shop Manager session state (managerUser.backend) was blocking cart add and checkout even when a valid signed-in Customer (customerUser.role === customer) existed. The product card preview condition had already been corrected in a preceding commit, but actual add(id) and checkout() handlers still independently blocked orders.
+- Fixed index.html add(id) and checkout() guards: only a Manager-only session without a Customer role is blocked; a real signed-in Customer can add the approved live product and proceed to COD checkout even if old manager preview state is cached. Manager-only preview remains blocked from ordering; delivery partner mode restrictions and live UUID/stock checks remain.
+- Commit: fdcf2a8cdc58f9db949b6a0594ce4eb6de6d7e1d (branch fix/test-worker-root-index-fallback-20261216).
+- Prior product-card fix commit: 9601f3d97ad1b5cceb483dad45707c2b963390e7. CI run #911 succeeded for that preceding commit: https://github.com/supercute5777-del/monisha-shopping-hub/actions/runs/49995958291
+- The new handler fix is committed; verify its own GitHub Actions run and Test Worker deployment before telling user it is live. Static CI does not prove real Customer login/cart/COD end-to-end works.
+- Required live test: refresh Test Worker; login with actual Customer account; open approved live product; add to cart; proceed to address form; submit a COD order only if user authorizes/chooses a real test order. Never create an unsolicited test order.
+- Do not modify Main/Production.
