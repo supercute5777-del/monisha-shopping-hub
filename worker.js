@@ -1,11 +1,8 @@
 /**
  * Monisha Shopping Hub — Cloudflare Worker entry point.
- *
- * This first runtime layer deliberately exposes only a health endpoint.
- * Application data/authentication remains protected by Supabase RLS and
- * the existing Edge Functions. Do not place service-role or Turnstile
- * secret values in this file.
- * Security headers are applied to every Worker response before returning it.
+ * App data/authentication remains protected by Supabase RLS and Edge Functions.
+ * Do not place service-role or Turnstile secret values in this file.
+ * Security headers are applied to every Worker response.
  */
 function withSecurityHeaders(response) {
   const headers = new Headers(response.headers);
@@ -14,7 +11,6 @@ function withSecurityHeaders(response) {
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
   headers.set("Strict-Transport-Security", "max-age=15552000");
-  // Narrow CSP directives that do not block existing inline scripts.
   headers.set("Content-Security-Policy", "base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
@@ -32,28 +28,13 @@ export default {
           assetsBound: Boolean(env.ASSETS),
           note: "Runtime is active; Supabase admin approval is not verified by this endpoint."
         },
-        {
-          headers: {
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff"
-          }
-        }
+        { headers: { "Cache-Control": "no-store" } }
       ));
     }
 
-    // The asset binding resolves the app shell at "/" itself. With
-    // run_worker_first enabled, avoid rewriting "/" to "/index.html":
-    // the extra rewrite can trigger an asset redirect loop in the Worker.
+    // Worker-first asset routing lets the response security headers wrap
+    // every page, while the ASSETS binding resolves "/" to index.html.
     if (env.ASSETS) {
-      return withSecurityHeaders(await env.ASSETS.fetch(request));
-    }
-
-    return withSecurityHeaders(new Response(indexResponse.body, {
-          status: indexResponse.status,
-          statusText: indexResponse.statusText,
-          headers: indexResponse.headers
-        }));
-      }
       return withSecurityHeaders(await env.ASSETS.fetch(request));
     }
 
