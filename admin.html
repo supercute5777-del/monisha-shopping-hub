@@ -556,7 +556,7 @@ async function setShopStatus(id,status){
  say('দোকানের অবস্থা পরিবর্তন সফল।');await loadApprovedShops();
 }
 
-document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>showAdminTab(button.dataset.adminTab)));
+document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>{showAdminTab(button.dataset.adminTab);if(button.dataset.adminTab==='reselling')loadResellingData();}));
 async function loadPendingProducts(){
  $('products').innerHTML='<div class="panel">Pending পণ্য লোড হচ্ছে…</div>';
  const {data,error}=await client.from('products').select('*').eq('approval_status','pending').order('created_at',{ascending:false});
