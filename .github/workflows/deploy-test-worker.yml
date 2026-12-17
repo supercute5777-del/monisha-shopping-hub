@@ -45,6 +45,7 @@ jobs:
         run: |
           mkdir -p public
           cp index.html public/index.html
+          cp shopping-guides.html public/shopping-guides.html
           cp admin.html public/admin.html
           cp delivery.html public/delivery.html
           cp firebase-messaging-sw.js public/firebase-messaging-sw.js
@@ -67,7 +68,7 @@ jobs:
         run: |
           set -e
           BASE_URL="https://monisha-shopping-hub-test.supercute5777.workers.dev"
-          for path in / /admin.html /delivery.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json /icons/icon-192.png /icons/icon-512.png; do
+          for path in / /admin.html /delivery.html /shopping-guides.html /manifest.json /firebase-messaging-sw.js /.well-known/assetlinks.json /icons/icon-192.png /icons/icon-512.png; do
             echo "Checking $path"
             status=$(curl --location --silent --show-error --retry 5 --retry-delay 2 -o /tmp/msh-test-response -w "%{http_code}" "$BASE_URL$path")
             echo "$path returned HTTP $status"
