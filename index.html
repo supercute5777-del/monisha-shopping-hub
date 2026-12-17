@@ -2052,6 +2052,7 @@ function mshRenderManagerWorkspace(){
  <section data-msh-manager-section="earnings" hidden>
   <div class="row" style="align-items:center;gap:8px"><div class="section" style="margin:0">📈 গত ২৮ দিনের আয় ও বিক্রির হিসাব</div><button type="button" class="small outline" onclick="mshLoadManagerEarnings()">↻ আবার লোড</button></div>
   <div class="notice">শুধু আপনার দোকানের Delivered এবং Paid অর্ডার গণনা করা হচ্ছে। বিক্রির অঙ্ক পণ্যের বিক্রয়মূল্য (Subtotal); এটি খরচ বাদ দেওয়া নিট লাভ নয়।</div>
+  <div class="msh-mgr-card" id="mshManagerAdminDueSummary"><b>💰 Admin-এর কাছ থেকে দোকানের পাওনা</b><div class="notice">পাওনার হিসাব লোড হচ্ছে…</div></div>
   <div class="msh-mgr-stat" id="mshManagerEarningStats">
    <div class="msh-mgr-card">মোট বিক্রি<strong>লোড হচ্ছে…</strong><small class="muted">গত ২৮ দিন</small></div>
    <div class="msh-mgr-card">সম্পন্ন অর্ডার<strong>—</strong><small class="muted">Delivered + Paid</small></div>
@@ -2117,7 +2118,22 @@ async function mshManagerLoadStats(){
  }catch(err){console.warn('Manager overview stats unavailable:',err.message);}
 }
 
+async function mshLoadManagerAdminDueSummary(){
+ const box=document.getElementById('mshManagerAdminDueSummary');if(!box||!mshManagerSession?.accessToken)return;
+ box.innerHTML='<b>💰 Admin-এর কাছ থেকে দোকানের পাওনা</b><div class="notice">পাওনার হিসাব লোড হচ্ছে…</div>';
+ try{
+  const rows=await mshManagerApi('/rest/v1/rpc/manager_get_shop_payouts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const due=rows.filter(x=>x.payout_status==='pending').reduce((s,x)=>s+Number(x.amount||0),0);
+  const paid=rows.filter(x=>x.payout_status==='paid').reduce((s,x)=>s+Number(x.admin_paid_amount??x.amount??0),0);
+  const awaiting=rows.filter(x=>x.payout_status==='paid'&&x.shop_receipt_status==='awaiting_shop_confirmation').reduce((s,x)=>s+Number(x.amount||0),0);
+  const confirmed=rows.filter(x=>['confirmed','resolved'].includes(x.shop_receipt_status)).reduce((s,x)=>s+Number(x.shop_received_amount??x.amount??0),0);
+  const disputed=rows.filter(x=>x.shop_receipt_status==='disputed').reduce((s,x)=>s+Number(x.amount||0),0);
+  box.innerHTML='<b>💰 Admin-এর কাছ থেকে দোকানের পাওনা</b><div class="tiles" style="margin-top:12px"><div class="tile"><b>Admin-এর কাছে এখনও পাওনা</b><strong>'+money(due)+'</strong><small>Admin payment pending</small></div><div class="tile"><b>Admin পেমেন্ট করেছেন</b><strong>'+money(paid)+'</strong><small>Shop receipt status অনুযায়ী আলাদা</small></div><div class="tile"><b>আপনার Receipt Confirmation বাকি</b><strong>'+money(awaiting)+'</strong><small>Admin Paid, আপনার confirmation অপেক্ষায়</small></div><div class="tile"><b>মিলেছে / Confirmed</b><strong>'+money(confirmed)+'</strong><small>Receipt reconciliation</small></div><div class="tile"><b>অমিল / Admin Review</b><strong>'+money(disputed)+'</strong><small>Disputed payout</small></div></div><p class="muted">এই হিসাব payout ledger-এর verified amount থেকে। বিস্তারিত অর্ডার, Cash/UPI/Bank পদ্ধতি এবং Receipt Confirm করতে “Payments / দোকানের পেমেন্ট” বিভাগ খুলুন।</p>';
+ }catch(e){box.innerHTML='<b>💰 Admin-এর কাছ থেকে দোকানের পাওনা</b><div class="notice">পাওনার হিসাব লোড হয়নি: '+mshEscape(e.message)+'</div><button type="button" class="small outline" onclick="mshLoadManagerAdminDueSummary()">আবার লোড</button>';}
+}
 async function mshLoadManagerEarnings(){
+ mshLoadManagerAdminDueSummary();
  const stats=document.getElementById('mshManagerEarningStats');
  const chart=document.getElementById('mshManagerEarningChart');
  const labels=document.getElementById('mshManagerEarningChartLabels');
