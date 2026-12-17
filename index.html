@@ -384,7 +384,7 @@ function authScreen(mode='signin',next='cart'){
  tab='auth';document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='account'));
  const v=document.getElementById('view');
  v.innerHTML='<div class="section">'+(mode==='signup'?'নতুন গ্রাহক অ্যাকাউন্ট তৈরি করুন':'গ্রাহক সাইন ইন')+'</div>'+
- '<div class="notice">পণ্য দেখা ও কার্টে যোগ করতে অ্যাকাউন্ট লাগবে না। Checkout-এ অর্ডার দিতে Email Verification-সহ নিরাপদ Supabase Account প্রয়োজন।</div>'+
+ (next==='delivery'?'<div class="notice">🚴 শুধু Admin অনুমোদিত ও পরিচয় যাচাইকৃত Delivery Partner অ্যাকাউন্ট দিয়ে Sign In করুন। Customer/Manager ইমেল হলে Partner Dashboard-এ প্রবেশ হবে না। আবেদন করতে Customer Account দিয়ে Sign In করে “ডেলিভারি পার্টনার আবেদন” জমা দিন।</div>':'<div class="notice">পণ্য দেখা ও কার্টে যোগ করতে অ্যাকাউন্ট লাগবে না। Checkout-এ অর্ডার দিতে Email Verification-সহ নিরাপদ Supabase Account প্রয়োজন।</div>')+
  '<div class="panel"><form onsubmit="customerAuth(event,\''+mode+'\',\''+next+'\')">'+
  (mode==='signup'?'<label>আপনার নাম</label><input class="field" name="name" autocomplete="name" required><label>মোবাইল নম্বর</label><input class="field" name="phone" inputmode="tel" pattern="[0-9+() -]{8,20}" required>':'')+
  '<label>ইমেল</label><input class="field" name="email" type="email" autocomplete="email" required>'+
@@ -417,9 +417,15 @@ async function mshSetCustomerSession(auth,expectedRole=null){
  const rows=await response.json().catch(()=>[]);
  if(!response.ok||!Array.isArray(rows)||rows.length!==1)throw new Error('Customer Profile তৈরি হয়নি বা পাওয়া যায়নি। '+(rows?.message||''));
  const profile=rows[0];
- if(expectedRole&&profile.app_role!==expectedRole)throw new Error('এই ইমেলটি '+profile.app_role+' অ্যাকাউন্ট। Delivery Partner Sign In-এর জন্য অনুমোদিত Delivery Partner Account ব্যবহার করুন।');
+ if(expectedRole&&profile.app_role!==expectedRole){const roleName=profile.app_role==='shop_manager'?'Shop Manager':profile.app_role==='customer'?'Customer':profile.app_role==='admin'?'Admin':profile.app_role;throw new Error('এই ইমেলটি '+roleName+' অ্যাকাউন্ট, Delivery Partner নয়। Delivery Partner হিসেবে আবেদন করতে Customer Account দিয়ে Sign In করে “ডেলিভারি পার্টনার আবেদন” জমা দিন; Admin অনুমোদনের পর একই ইমেল দিয়ে Partner Sign In করুন।');}
  if(profile.app_role!=='customer'&&profile.app_role!=='delivery_partner')throw new Error('এই ইমেলটি '+profile.app_role+' অ্যাকাউন্ট। Customer Checkout-এর জন্য আলাদা সক্রিয় Customer Account দিয়ে Sign In করুন।');
  if(profile.account_status!=='active')throw new Error('এই অ্যাকাউন্টটি সক্রিয় নয়। Admin-এর সঙ্গে যোগাযোগ করুন।');
+ if(expectedRole==='delivery_partner'&&profile.app_role==='delivery_partner'){
+  const dpResponse=await fetch(MSH_SUPABASE_URL+'/rest/v1/delivery_partner_profiles?select=approved,identity_verification_status,availability&user_id=eq.'+encodeURIComponent(profile.id),{headers});
+  const dpRows=await dpResponse.json().catch(()=>[]);
+  if(!dpResponse.ok||!Array.isArray(dpRows)||dpRows.length!==1)throw new Error('Delivery Partner আবেদন/প্রোফাইল পাওয়া যায়নি। Admin Dashboard-এ আবেদনটি যাচাই করুন।');
+  if(!dpRows[0].approved||dpRows[0].identity_verification_status!=='verified')throw new Error('আপনার Delivery Partner অ্যাকাউন্ট এখনও Admin অনুমোদিত/পরিচয় যাচাইকৃত নয়। আবেদন Pending থাকলে Admin অনুমোদনের অপেক্ষা করুন।');
+ }
  let previousCustomerId=customerUser?.id||null;try{previousCustomerId=previousCustomerId||JSON.parse(localStorage.getItem('msh_customer')||'null')?.id||null;}catch(e){}
  if(previousCustomerId&&previousCustomerId!==profile.id){cart={};save();}
  mshCustomerSession={user:auth.user,accessToken:auth.access_token,refreshToken:auth.refresh_token};
