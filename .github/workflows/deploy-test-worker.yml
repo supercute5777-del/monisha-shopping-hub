@@ -74,7 +74,10 @@ jobs:
             test "$status" = "200"
             test -s /tmp/msh-test-response
           done
-          curl --location --fail --silent --show-error "$BASE_URL/" -o /tmp/msh-test-index
+          # TWA/WebView start URL must return the app shell without a browser redirect loop.
+          root_status=$(curl --max-redirs 0 --silent --show-error -o /tmp/msh-test-index -w "%{http_code}" "$BASE_URL/")
+          echo "Root start URL without redirects returned HTTP $root_status"
+          test "$root_status" = "200"
           grep -q "hagyetelvyadnuqtqxlr.supabase.co" /tmp/msh-test-index
           curl --location --fail --silent --show-error "$BASE_URL/.well-known/assetlinks.json" -o /tmp/msh-assetlinks.json
           python -c 'import json; d=json.load(open("/tmp/msh-assetlinks.json")); assert any(x.get("target",{}).get("package_name") == "com.monisha.shoppinghub" and "7D:2E:3E:52:0E:2F:64:0A:BA:CB:CE:F3:F2:8D:F9:70:8E:48:D4:06:B2:63:82:E4:E7:D6:30:4E:26:B0:03:30" in x.get("target",{}).get("sha256_cert_fingerprints",[]) and "delegate_permission/common.handle_all_urls" in x.get("relation",[]) for x in d)'
