@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#5b3cc4">
-<title>Monisha Shopping Hub — Admin</title>
+<title>BuyNest — Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js" defer></script>
@@ -283,7 +283,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 </style>
 </head>
 <body><main>
-<header class="head"><h1>🛡️ Monisha Shopping Hub — Admin</h1><div class="sub">দোকান, পণ্য ও ছবি পরিবর্তনের আবেদন যাচাই ও সিদ্ধান্ত</div></header>
+<header class="head"><h1>🛡️ BuyNest — Admin</h1><div class="sub">দোকান, পণ্য ও ছবি পরিবর্তনের আবেদন যাচাই ও সিদ্ধান্ত</div></header>
 <div id="message" class="status">Supabase-এ নিরাপদে সংযোগের চেষ্টা করা হচ্ছে…</div>
 <section id="login" class="panel hidden">
 <h2>Admin লগইন</h2><p class="muted">শুধু Supabase Auth-এ আগে থেকে তৈরি Admin অ্যাকাউন্ট ব্যবহার করুন। এখানে নতুন Admin তৈরি করা যাবে না।</p>
@@ -425,7 +425,7 @@ function adminAttachForegroundPushListener(){
   firebase.messaging().onMessage(async payload=>{
    try{
     const data=payload.data||{};
-    const title=data.title||payload.notification?.title||"Monisha Shopping Hub";
+    const title=data.title||payload.notification?.title||"BuyNest";
     const options={body:data.body||payload.notification?.body||"আপনার Admin Panel-এ নতুন আপডেট এসেছে।",icon:"/icons/icon-192.svg",badge:"/icons/icon-192.svg",data:{url:data.url||"/admin.html"},tag:data.order_id?"msh-admin-order-"+data.order_id:"msh-admin-update",renotify:false};
     const registration=await navigator.serviceWorker.register("/firebase-messaging-sw.js");
     await navigator.serviceWorker.ready;
