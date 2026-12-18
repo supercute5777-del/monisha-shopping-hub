@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#5b3cc4"><link rel="manifest" href="/manifest.json"><title>Monisha Shopping Hub</title>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#5b3cc4"><link rel="manifest" href="/manifest.json"><title>BuyNest</title>
 <script>
 (()=>{try{
  const hash=location.hash||'';
@@ -265,7 +265,7 @@ img{max-width:100%}
 .msh-manager-shop-empty{grid-column:1/-1;padding:18px;text-align:center;color:#666}
 @media(max-width:360px){.msh-manager-shop-products{grid-template-columns:1fr}}
 </style>
-</head><body><div class="app"><header class="top"><div class="brand">🛍️ Monisha Shopping Hub</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
+<script src="/affiliate-catalogue.js" defer></script></head><body><div class="app"><header class="top"><div class="brand">🛍️ BuyNest</div><div class="sub">আপনার কেনাকাটা, এখন আরও সহজ</div><input class="search" id="search" placeholder="পণ্য বা দোকান খুঁজুন… / Search products or shops…" oninput="render()"></header><main class="content" id="view"></main></div><nav class="nav"><div class="navin"><button data-tab="home" onclick="go('home')" class="active"><span>⌂</span>হোম</button><button data-tab="shops" onclick="go('shops')"><span>🏪</span>লোকাল দোকান</button><button data-tab="cart" onclick="go('cart')"><span>🛒</span>কার্ট <b id="cartCount"></b></button><button data-tab="orders" onclick="go('orders')"><span>📦</span>অর্ডার</button><button data-tab="account" onclick="go('account')"><span>👤</span>অ্যাকাউন্ট</button></div></nav>
 <script>
 const products=[
 ['p1','কটন শাড়ি','মহিলাদের পোশাক','₹৬৯৯','👗','মহিলা','শাড়ি'],['p2','মহিলাদের কুর্তি','মহিলাদের পোশাক','₹৪৯৯','👚','মহিলা','কুর্তি'],['p3','মহিলাদের টপ','মহিলাদের পোশাক','₹৩৯৯','👚','মহিলা','টপ'],['p4','পুরুষদের টি-শার্ট','পুরুষদের পোশাক','₹৩৯৯','👕','পুরুষ','টি-শার্ট'],['p5','পুরুষদের শার্ট','পুরুষদের পোশাক','₹৫৯৯','👔','পুরুষ','শার্ট'],['p6','পুরুষদের জিন্স','পুরুষদের পোশাক','₹৮৯৯','👖','পুরুষ','জিন্স'],['p7','ওয়্যারলেস ইয়ারবাড','মোবাইল ও ইলেকট্রনিক্স','₹৯৯৯','🎧','ইলেকট্রনিক্স','অডিও'],['p8','মোবাইল চার্জার','মোবাইল ও ইলেকট্রনিক্স','₹২৯৯','🔌','ইলেকট্রনিক্স','মোবাইল সামগ্রী'],['p9','মিক্সার গ্রাইন্ডার','হোম ও কিচেন','₹১,৪৯৯','🥣','হোম ও কিচেন','রান্নাঘরের সামগ্রী'],['p10','ফেস ওয়াশ','বিউটি ও পার্সোনাল কেয়ার','₹১৯৯','🧴','বিউটি','স্কিন কেয়ার'],['p11','শিশুদের খেলনা','শিশু ও খেলনা','₹২৯৯','🧸','শিশু','খেলনা'],['p12','মিনিকেট চাল ১ কেজি','মুদি ও দৈনন্দিন সামগ্রী','₹৬৫','🍚','মুদি','চাল ও ডাল'],['p13','স্টিলের বোতল','হোম ও কিচেন','₹২৪৯','🧴','হোম ও কিচেন','গৃহস্থালি']];
@@ -412,7 +412,7 @@ function mshAttachForegroundPushListener(){
   const messaging=firebase.messaging();
   messaging.onMessage(async payload=>{
    try{
-    const title=payload.data?.title||"Monisha Shopping Hub";
+    const title=payload.data?.title||"BuyNest";
     const options={body:payload.data?.body||"আপনার অর্ডারের অবস্থা আপডেট হয়েছে।",icon:"/icons/icon-192.svg",data:{url:payload.data?.url||"/?tab=orders"},tag:payload.data?.order_id?"msh-order-"+payload.data.order_id:"msh-order-update",renotify:false};
     await navigator.serviceWorker.register("/firebase-messaging-sw.js");
     const sw=await navigator.serviceWorker.ready;

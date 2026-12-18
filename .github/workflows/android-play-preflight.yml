@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - release/play-store-hardening-20261216
+      - feature/affiliate-catalogue-admin-20261217
     paths:
       - 'android/**'
       - '.github/workflows/android-play-preflight.yml'

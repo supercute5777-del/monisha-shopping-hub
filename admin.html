@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#5b3cc4">
-<title>Monisha Shopping Hub — Admin</title>
+<title>BuyNest — Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js" defer></script>
@@ -283,7 +283,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 </style>
 </head>
 <body><main>
-<header class="head"><h1>🛡️ Monisha Shopping Hub — Admin</h1><div class="sub">দোকান, পণ্য ও ছবি পরিবর্তনের আবেদন যাচাই ও সিদ্ধান্ত</div></header>
+<header class="head"><h1>🛡️ BuyNest — Admin</h1><div class="sub">দোকান, পণ্য ও ছবি পরিবর্তনের আবেদন যাচাই ও সিদ্ধান্ত</div></header>
 <div id="message" class="status">Supabase-এ নিরাপদে সংযোগের চেষ্টা করা হচ্ছে…</div>
 <section id="login" class="panel hidden">
 <h2>Admin লগইন</h2><p class="muted">শুধু Supabase Auth-এ আগে থেকে তৈরি Admin অ্যাকাউন্ট ব্যবহার করুন। এখানে নতুন Admin তৈরি করা যাবে না।</p>
@@ -300,7 +300,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 </form>
 </section>
 <section id="dashboard" class="hidden">
-<div class="panel row"><div><b id="who"></b><div class="muted">Admin session · এই ডিভাইসের লগইন</div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">এই ডিভাইস থেকে লগআউট</button></div></div>
+<div class="panel row"><div><b id="who"></b><div class="muted">Admin session · এই ডিভাইসের লগইন</div><div style="margin-top:8px"><a href="/affiliate-admin.html" style="display:inline-block;background:#4658d8;color:white;padding:10px 13px;border-radius:10px;text-decoration:none;font-weight:700">🛒 Affiliate Catalogue Management →</a></div></div><div><button class="secondary" id="refresh">রিফ্রেশ</button> <button class="secondary" id="logout">এই ডিভাইস থেকে লগআউট</button></div></div>
 <nav class="row" style="margin:14px 0">
 <button class="secondary" data-admin-tab="shops">🏪 দোকানের আবেদন</button>
 <button class="secondary" data-admin-tab="approvedShops">🏬 অনুমোদিত দোকান</button>
@@ -310,7 +310,7 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 <button class="secondary" data-admin-tab="payouts">💸 Partner Payouts</button>
 <button class="secondary" data-admin-tab="shopPayouts">🏪 দোকানদার পেমেন্ট</button>
 <button class="secondary" data-admin-tab="codRemit">💵 COD Cash জমা</button>
-<button class="secondary" data-admin-tab="complaints">🆘 অভিযোগ</button>
+<button class="secondary" data-admin-tab="complaints">🆘 অভিযোগ</button><button class="secondary" data-admin-tab="reselling">🚚 Reselling & Dropshipping</button>
 </nav>
 <section class="panel" id="adminPushPanel">
  <h2>🔔 Admin Notification</h2>
@@ -381,6 +381,27 @@ label{display:block;font-weight:650;color:#354158;margin:9px 0 5px}h2{font-size:
 <div class="row"><h2>💵 Delivery Partner COD Cash জমা</h2><span id="codRemitCount" class="tag">লোড হচ্ছে</span></div>
 <p class="muted">Partner গ্রাহকের কাছ থেকে Cash পেয়েছেন বলে নিশ্চিত করলে এখানে দেখাবে। Main Admin বাস্তবে টাকা হাতে পাওয়ার পরই Received নিশ্চিত করবেন।</p><div id="codRemittances"></div>
 </section>
+<section id="adminTabReselling" class="hidden">
+<div class="row"><h2>🚚 Reselling & Dropshipping</h2><span class="tag">Supplier Product & Order Desk</span></div>
+<p class="muted">এখানে Supplier পণ্য যোগ, নিজের ক্রয়/বিক্রয়মূল্য নির্ধারণ এবং Supplier-কে অর্ডার পাঠানো/Tracking নথিভুক্ত করবেন। Provider-এর API যুক্ত না হওয়া পর্যন্ত Supplier order হাতে পাঠাতে হবে।</p>
+<div class="panel"><h3>কোন বিভাগে কাজ করবেন?</h3><div class="row"><button type="button" id="openReselling" class="secondary">🛍️ Reselling</button><button type="button" id="openDropshipping" class="secondary">🚚 Dropshipping</button></div><p class="muted">যে বাটনে চাপবেন, সেই বিভাগের ফর্ম ও অর্ডার ব্যবস্থাপনা খুলবে।</p></div>
+<div id="resellingWorkspace" class="hidden"><div class="panel"><h3>🛍️ Reselling — নিজের বিক্রয় ও মার্জিন</h3><p>Supplier থেকে পণ্য নিয়ে নিজের বিক্রয়মূল্যে তালিকাভুক্ত করুন।</p><h3>➕ Reselling Product যোগ করুন</h3><form id="resellProductForm">
+<label>পণ্যের নাম *</label><input name="title" required maxlength="180" placeholder="পণ্যের নাম">
+<label>বিভাগ</label><input name="category" placeholder="Fashion, Home, Mobile...">
+<label>Supplier / প্ল্যাটফর্ম *</label><select name="supplier_name" required><option>Bhunel</option><option>UNICSI</option><option>Baapstore</option><option>DeoDap</option><option>Other Supplier</option></select>
+<label>Supplier Product URL</label><input name="supplier_product_url" type="url" placeholder="https://...">
+<label>Supplier SKU / Product Code</label><input name="supplier_sku">
+<label>পণ্যের ছবি URL (ঐচ্ছিক)</label><input name="image_url" type="url" placeholder="https://...">
+<div class="row"><div style="flex:1"><label>ক্রয়মূল্য ₹ *</label><input name="purchase_price" type="number" min="0" step=".01" required></div><div style="flex:1"><label>বিক্রয়মূল্য ₹ *</label><input name="selling_price" type="number" min="0" step=".01" required></div></div>
+<label>ব্যবসার ধরন</label><select name="fulfillment_type"><option value="dropshipping">Dropshipping — Supplier সরাসরি পাঠাবে</option><option value="reselling">Reselling — নিজের পরিচালনায়</option></select>
+<label>স্টক/সাপ্লাই নোট</label><input name="stock_note" placeholder="Supplier stock / availability">
+<label>Catalogue-এ দেখানোর অবস্থা</label><select name="status"><option value="draft">Draft — Admin-এ থাকবে</option><option value="active">Active — Public catalogue</option><option value="hidden">Hidden</option></select>
+<button type="submit">Supplier Product Save</button><div id="resellProductStatus" class="status" role="status"></div>
+</form></div>
+<div class="panel"><div class="row"><h3>📦 Supplier Products</h3><button class="secondary" id="resellRefresh" type="button">Refresh</button></div><div id="resellProductList">Migration প্রয়োগের পর তালিকা আসবে।</div></div>
+</div><div id="dropshippingWorkspace" class="hidden"><div class="panel"><h3>🚚 Dropshipping — Supplier Dispatch & Tracking</h3><p>এখানে Supplier-কে অর্ডার দেওয়া ও Tracking Status নথিভুক্ত করুন। Provider API না থাকলে হাতে Supplier-এর কাছে Order দিতে হবে।</p><h3>🧾 Supplier Fulfillment Order রেকর্ড</h3><p class="muted">Monisha-র customer order থেকে supplier-কে পাঠানো/সাপ্লায়ারের tracking update এখানে নথিভুক্ত হবে। এখন manual record; existing customer checkout থেকে automatic order sync/API dispatch তৈরি হয়নি।</p>
+<form id="supplierOrderForm"><label>Monisha Order Reference *</label><input name="msh_order_ref" required><label>Customer Name</label><input name="customer_name"><label>Customer Phone</label><input name="customer_phone" inputmode="tel"><label>Delivery Address</label><textarea name="delivery_address"></textarea><label>Product Title *</label><input name="product_title" required><label>Quantity</label><input name="qty" type="number" min="1" value="1" required><div class="row"><div style="flex:1"><label>Customer Total ₹</label><input name="customer_total" type="number" min="0" step=".01" value="0"></div><div style="flex:1"><label>Supplier Cost ₹</label><input name="supplier_cost" type="number" min="0" step=".01" value="0"></div></div><label>Supplier *</label><input name="supplier_name" required><label>Supplier Order ID</label><input name="supplier_order_ref"><label>Tracking ID</label><input name="tracking_ref"><label>Status</label><select name="fulfillment_status"><option value="awaiting_supplier">Supplier-কে পাঠানোর অপেক্ষা</option><option value="submitted_to_supplier">Supplier-কে পাঠানো হয়েছে</option><option value="accepted">Supplier গ্রহণ করেছে</option><option value="packed">Packed</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option><option value="returned">Returned</option><option value="supplier_issue">Supplier সমস্যা</option></select><label>Admin Note</label><textarea name="admin_note"></textarea><button type="submit">Fulfillment Record Save</button><div id="supplierOrderStatus" class="status" role="status"></div></form><div id="supplierOrderList"></div></div></div>
+</section>
 <section id="adminTabComplaints" class="hidden">
 <div class="row"><h2>🆘 Customer / Manager / Partner অভিযোগ পরিচালনা</h2><span id="complaintCount" class="tag">লোড হচ্ছে</span></div>
 <p class="muted">Customer, Shop Manager ও Delivery Partner-এর সার্ভার অভিযোগ দেখুন, বার্তার ইতিহাস ও ছবি যাচাই করুন, তদন্তাধীন রাখুন, অতিরিক্ত তথ্য চান অথবা সমাধান / প্রত্যাখ্যান করুন।</p>
@@ -404,7 +425,7 @@ function adminAttachForegroundPushListener(){
   firebase.messaging().onMessage(async payload=>{
    try{
     const data=payload.data||{};
-    const title=data.title||payload.notification?.title||"Monisha Shopping Hub";
+    const title=data.title||payload.notification?.title||"BuyNest";
     const options={body:data.body||payload.notification?.body||"আপনার Admin Panel-এ নতুন আপডেট এসেছে।",icon:"/icons/icon-192.svg",badge:"/icons/icon-192.svg",data:{url:data.url||"/admin.html"},tag:data.order_id?"msh-admin-order-"+data.order_id:"msh-admin-update",renotify:false};
     const registration=await navigator.serviceWorker.register("/firebase-messaging-sw.js");
     await navigator.serviceWorker.ready;
@@ -506,7 +527,7 @@ async function loadApplications(){
  say('দোকানের আবেদন আলাদা তালিকায় সাজানো হয়েছে।');
 }
 function showAdminTab(name){
- ['shops','approvedShops','products','orders','delivery','payouts','shopPayouts','codRemit','complaints'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
+ ['shops','approvedShops','products','orders','delivery','payouts','shopPayouts','codRemit','complaints','reselling'].forEach(key=>{const section=$('adminTab'+key[0].toUpperCase()+key.slice(1));if(section)section.classList.toggle('hidden',key!==name);});
  document.querySelectorAll('[data-admin-tab]').forEach(button=>button.classList.toggle('secondary',button.dataset.adminTab!==name));
 }
 async function loadApprovedShops(){
@@ -536,7 +557,11 @@ async function setShopStatus(id,status){
  say('দোকানের অবস্থা পরিবর্তন সফল।');await loadApprovedShops();
 }
 
-document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>showAdminTab(button.dataset.adminTab)));
+document.querySelectorAll('[data-admin-tab]').forEach(button=>button.addEventListener('click',()=>{showAdminTab(button.dataset.adminTab);if(button.dataset.adminTab==='reselling')loadResellingData();}));
+function showResellingWorkspace(which){$('resellingWorkspace').classList.toggle('hidden',which!=='reselling');$('dropshippingWorkspace').classList.toggle('hidden',which!=='dropshipping');if(which==='reselling')loadResellingData();if(which==='dropshipping')loadResellingData();}
+$('openReselling')?.addEventListener('click',()=>showResellingWorkspace('reselling'));
+$('openDropshipping')?.addEventListener('click',()=>showResellingWorkspace('dropshipping'));
+
 async function loadPendingProducts(){
  $('products').innerHTML='<div class="panel">Pending পণ্য লোড হচ্ছে…</div>';
  const {data,error}=await client.from('products').select('*').eq('approval_status','pending').order('created_at',{ascending:false});
@@ -1035,4 +1060,16 @@ async function boot(){
  await checkSession();
 }
 boot();
+ 
+async function loadResellingData(){
+ const pbox=$('resellProductList'),obox=$('supplierOrderList');if(!pbox||!obox)return;
+ const {data:ps,error:pe}=await client.from('reselling_products').select('*').order('created_at',{ascending:false});
+ pbox.innerHTML=pe?'<div class="status">পণ্য লোড হয়নি: '+escapeHtml(pe.message)+'</div>':(ps||[]).map(p=>'<article class="application"><b>'+escapeHtml(p.title)+'</b><p>Supplier: '+escapeHtml(p.supplier_name)+' · '+escapeHtml(p.fulfillment_type)+' · '+escapeHtml(p.status)+'</p><p>Cost ₹'+Number(p.purchase_price).toFixed(2)+' / Sell ₹'+Number(p.selling_price).toFixed(2)+' / Margin ₹'+(Number(p.selling_price)-Number(p.purchase_price)).toFixed(2)+'</p><button type="button" class="secondary" data-rstatus="'+escapeHtml(p.id)+'" data-status="'+(p.status==='active'?'hidden':'active')+'">'+(p.status==='active'?'Hide':'Activate')+'</button></article>').join('')||'<div class="panel">এখনো Supplier Product যোগ হয়নি।</div>';
+ const {data:os,error:oe}=await client.from('supplier_fulfillment_orders').select('*').order('created_at',{ascending:false}).limit(50);
+ obox.innerHTML=oe?'<div class="status">Fulfillment Orders লোড হয়নি: '+escapeHtml(oe.message)+'</div>':(os||[]).map(o=>'<article class="application"><b>Order '+escapeHtml(o.msh_order_ref)+'</b><p>'+escapeHtml(o.product_title)+' × '+o.qty+' · '+escapeHtml(o.supplier_name)+'</p><p>State: '+escapeHtml(o.fulfillment_status)+' · Supplier Ref: '+escapeHtml(o.supplier_order_ref)+' · Tracking: '+escapeHtml(o.tracking_ref)+'</p><p>Customer ₹'+Number(o.customer_total).toFixed(2)+' / Supplier ₹'+Number(o.supplier_cost).toFixed(2)+'</p></article>').join('')||'<div class="panel">কোনো Supplier Fulfillment Order নেই।</div>';
+ pbox.querySelectorAll('[data-rstatus]').forEach(b=>b.onclick=async()=>{const {error}=await client.from('reselling_products').update({status:b.dataset.status,updated_at:new Date().toISOString()}).eq('id',b.dataset.rstatus);if(error)alert(error.message);else await loadResellingData();});
+}
+$('resellProductForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget),status=$('resellProductStatus');status.textContent='Save হচ্ছে…';try{const {data:{user}}=await client.auth.getUser();const d=Object.fromEntries(['title','category','supplier_name','supplier_product_url','supplier_sku','image_url','purchase_price','selling_price','fulfillment_type','stock_note','status'].map(k=>[k,f.get(k)]));d.purchase_price=Number(d.purchase_price);d.selling_price=Number(d.selling_price);d.created_by=user.id;if(d.supplier_product_url&&!d.supplier_product_url.startsWith('https://'))throw Error('Supplier URL HTTPS হতে হবে');if(d.image_url&&!d.image_url.startsWith('https://'))throw Error('Image URL HTTPS হতে হবে');const {error}=await client.from('reselling_products').insert(d);if(error)throw error;status.textContent='Supplier Product Save হয়েছে।';ev.currentTarget.reset();await loadResellingData();}catch(e){status.textContent='Save ব্যর্থ: '+e.message;}});
+$('supplierOrderForm')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.currentTarget),status=$('supplierOrderStatus');status.textContent='Save হচ্ছে…';try{const {data:{user}}=await client.auth.getUser();const d=Object.fromEntries(['msh_order_ref','customer_name','customer_phone','delivery_address','product_title','qty','customer_total','supplier_cost','supplier_name','supplier_order_ref','tracking_ref','fulfillment_status','admin_note'].map(k=>[k,f.get(k)]));['qty','customer_total','supplier_cost'].forEach(k=>d[k]=Number(d[k]));d.created_by=user.id;const {error}=await client.from('supplier_fulfillment_orders').insert(d);if(error)throw error;status.textContent='Fulfillment record Save হয়েছে।';ev.currentTarget.reset();await loadResellingData();}catch(e){status.textContent='Save ব্যর্থ: '+e.message;}});
+$('resellRefresh')?.addEventListener('click',loadResellingData);
 </script></body></html>
